@@ -1,0 +1,68 @@
+# --- secrets & local config (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+.supabase/
+supabase/.temp/
+supabase/.branches/
+
+# --- candidate data & generated application artifacts (private storage only) ---
+fixtures/private/
+storage/
+uploads/
+*.pdf
+*.docx
+*.doc
+*.rtf
+receipts/
+screenshots/
+!docs/**/*.png
+
+# --- node / next ---
+node_modules/
+.next/
+out/
+.vercel/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+# --- playwright / browser (P6+) ---
+playwright-report/
+test-results/
+.auth/
+
+# --- editors & OS ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# --- logs & local db ---
+*.log
+logs/
+*.sqlite
+*.db
+pg/

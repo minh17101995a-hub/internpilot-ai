@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "application_id": "00000000-0000-4000-8000-000000000001",
+  "package_id": "00000000-0000-4000-8000-000000000002",
+  "approval_id": "00000000-0000-4000-8000-000000000003",
+  "state": "applied",
+  "execution_mode": "assisted",
+  "attempt_key": "mock-0001",
+  "confirmation_reference": "MOCK-CONFIRM-001",
+  "receipt_key": "fixtures/mock-receipt-001",
+  "verified_at": "2026-10-25T00:00:00Z",
+  "error_code": null,
+  "message": "Synthetic assisted flow only. No employer was contacted."
+}

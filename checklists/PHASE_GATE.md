@@ -1,0 +1,14 @@
+# Phase Gate Sign-off (copy for each P0–P7)
+- Phase/prompt:
+- Commit SHA / PR / deployment URL:
+- Files changed:
+- Commands executed / raw test results:
+- Demonstrated user flow / screenshots:
+- Data sources and evidence status (live / fixture / unavailable):
+- Candidate data used (synthetic / protected real):
+- Safety checks (PII, approval, no unauthorized submit, dedup):
+- Acceptance criteria met / blocked:
+- Open risks / severity / mitigations:
+- Rollback / recovery:
+- Owner review decision (approve / changes required):
+- Next prompt to execute:
