@@ -399,28 +399,39 @@ def phase_diagnose(conn: Any) -> None:
         say(f"  {label}: {one(conn, sql, *args)}")
 
 
+def adapter_probe_url(provider: str, token: str) -> str:
+    """The exact first request each live adapter makes (sources/greenhouse.py BASE, sources/lever.py page 0)."""
+    if provider == "greenhouse":
+        return f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"
+    return f"https://api.lever.co/v0/postings/{token}?mode=json&limit=100&skip=0"
+
+
 def phase_live_check() -> None:
-    """Public read-only GETs through the repo's SafeHttpClient. No database access, nothing stored."""
-    say("## live-check (public board identifiers; no DB writes)")
+    """Public read-only GETs of the exact adapter URLs through the repo's SafeHttpClient (5 MB cap, allowlist,
+    SSRF guard, 1 req/s). No database access, nothing stored. Predicts whether the live scan can succeed."""
+    say("## live-check (exact adapter URLs; public GETs; no DB writes)")
     from internpilot.config import Settings  # type: ignore
-    from internpilot.net import HttpError, SafeHttpClient  # type: ignore
+    from internpilot.net import MAX_BYTES, HttpError, SafeHttpClient  # type: ignore
 
     client = SafeHttpClient(allowlist=Settings(SUBMISSION_MODE="disabled").egress_allowlist)
     for provider, token, _cfg in LIVE_BOARDS:
-        url = (f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs" if provider == "greenhouse" else f"https://api.lever.co/v0/postings/{token}?mode=json")
+        url = adapter_probe_url(provider, token)
         try:
             resp = client.get(url)
             body = resp.json()
+            size = f"{len(resp.body) / 1048576:.2f} MB of {MAX_BYTES / 1048576:.0f} MB cap"
             if provider == "greenhouse":
-                total = (body.get("meta") or {}).get("total", len(body.get("jobs", [])))
-                check(f"greenhouse board '{token}' is public", isinstance(body.get("jobs"), list), f"HTTP {getattr(resp, 'status', '?')} jobs_total={total}")
+                n = len(body.get("jobs", [])) if isinstance(body, dict) else 0
+                check(f"greenhouse '{token}' full board (content=true) fits the cap", isinstance(body, dict) and isinstance(body.get("jobs"), list), f"HTTP {resp.status} jobs={n} size={size}")
             else:
-                check(f"lever site '{token}' is public", isinstance(body, list), f"HTTP {getattr(resp, 'status', '?')} postings_returned={len(body) if isinstance(body, list) else '?'}")
+                n = len(body) if isinstance(body, list) else 0
+                more = "more pages follow" if n == 100 else "single page"
+                check(f"lever '{token}' first page (limit=100) fits the cap", isinstance(body, list), f"HTTP {resp.status} postings={n} ({more}) size={size}")
         except HttpError as e:
-            check(f"{provider} '{token}' reachable", False, f"{e.code}: {str(e)[:100]}")
+            check(f"{provider} '{token}' adapter URL usable", False, f"{e.code}: {str(e)[:100]}")
         except Exception as e:  # noqa: BLE001
-            check(f"{provider} '{token}' reachable", False, f"{type(e).__name__}: {str(e)[:100]}")
-    say("  Note: 'public' means the board answers an unauthenticated GET. Read access ≠ permission to apply (docs/SOURCE_INTEGRATION).")
+            check(f"{provider} '{token}' adapter URL usable", False, f"{type(e).__name__}: {str(e)[:100]}")
+    say("  Read access (HTTP 200) is not permission to apply. A board that exceeds the cap will be recorded as failed in the live scan, not hidden.")
 
 
 def phase_live(conn: Any, dsn: str, tag: str, keep_enabled: bool) -> None:

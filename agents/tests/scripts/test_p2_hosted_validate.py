@@ -346,3 +346,26 @@ def test_run_exit_code_reflects_failed_checks(mod, monkeypatch, tmp_path):
     monkeypatch.setattr(mod, "main", main_with_failure)
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     assert mod.run() == 1
+
+
+# ---- live check probes exactly what the adapters will request -----------------------------------------------------
+def test_live_probe_urls_match_adapters(mod):
+    gh = (ROOT / "agents/src/internpilot/sources/greenhouse.py").read_text()
+    lv = (ROOT / "agents/src/internpilot/sources/lever.py").read_text()
+    assert 'BASE = "https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"' in gh
+    assert mod.adapter_probe_url("greenhouse", "stripe") == (
+        "https://boards-api.greenhouse.io/v1/boards/stripe/jobs?content=true"
+    )
+    assert '"us": "https://api.lever.co/v0/postings/{site}"' in lv
+    assert 'f"{base}?mode=json&limit={PAGE}&skip={page * PAGE}"' in lv and "PAGE = 100" in lv
+    assert mod.adapter_probe_url("lever", "palantir") == (
+        "https://api.lever.co/v0/postings/palantir?mode=json&limit=100&skip=0"
+    )
+
+
+def test_live_phase_requires_explicit_approval_flag():
+    src = (ROOT / "scripts" / "p2_hosted_validate.py").read_text()
+    assert "--i-approve-live-read-only-fetch" in src
+    assert "if not a.i_approve_live_read_only_fetch:" in src
+    # real fetching is enabled only in the child worker env for the approved run, never written to agents/.env
+    assert '"ENABLE_REAL_JOB_FETCH": "true"' in src and 'agents/.env").write' not in src

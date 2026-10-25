@@ -44,7 +44,15 @@ Evidence: `checklists/evidence/p2_hosted_20261025.md` (redacted; written by `scr
 | Hosted fixture scan via durable queue, 12 jobs, run + audit, dedupe, idempotency, 0 submissions | **PASS** (20:11:49) |
 | P2-03 live read-only smoke on owner-approved boards (blocking: honesty, not success) | **PENDING owner approval** — boards identified above; not yet scanned into the DB |
 | Exit: Jobs page screenshots with synthetic/live labels | **PENDING** owner signed-in walk-through |
-| Remote backup of branch | **PENDING** — no git remote configured |
+| Remote backup of branch | **DONE** (owner-verified 2026-10-25, see GitHub backup record) |
 
 - Owner review decision: **NO-GO (pending)** — hosted engineering criteria met; P2-03 and the exit screenshots outstanding.
+
+## GitHub backup record (owner-verified, 2026-10-25 ~22:41–22:48 SGT)
+- Primary repository (ongoing development): `github.com/minh17101995a-hub/internpilot-ai` — private; default branch `p2/job-scout`; contains `p1/foundation-profile` at `93a81ca` and `p2/job-scout` at `c7d5d30`; P2 is 3 commits ahead of P1, 0 behind. Verified by the owner on GitHub; the agent has no GitHub access in this session and relied on the owner's check plus local git metadata.
+- Remote `main` in the primary repository holds an unrelated starter-kit history. The local `main` push was rejected (non-fast-forward) and nothing was forced; local `main` (`1cfbbec`) and the remote starter kit are both preserved.
+- Secondary repository `github.com/minh17101995a-hub/minhnguyen-mbai-internpilot-ai` — private; received pushes at 22:41–22:45 SGT before `origin` was repointed (local `FETCH_HEAD` shows its `main`=`1cfbbec`, `p2/job-scout`=`c7d5d30`). Owner decision: keep untouched; not used for development.
+- Local remote-tracking ref `origin/main` was recorded by the push to the secondary repository and does not describe the primary repository's `main` until `git fetch origin` is run.
+- History-wide secret scan before/after the push (agent, 2026-10-25): no `.env` file ever committed (only `.env.example`); none of 17 actual secret values (DB URL/password, secret and publishable keys, project ref, owner id, cron secret) present in any of 177 blobs across all branches.
+- Making `main` canonical later (not done; requires an owner decision): tag the starter kit, compare trees, rename the remote starter-kit branch, then promote `p1` → `p2` into a new `main` through pull requests and protect it. No force-push, no unrelated-history merge. Until then `p2/job-scout` is the development branch.
 - Next prompt to execute after P2 GO: `prompts/P3_Eligibility_Scoring_and_Explainability.md` (not started).
