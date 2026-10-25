@@ -52,15 +52,15 @@ SUBMISSION_MODE=disabled npm run dev
 | lint / typecheck / unit tests (web) | 0 problems / clean / 19 passed |
 | `next build` | OK; all private routes dynamic; proxy active |
 | ruff / mypy / pytest (agents) | clean / clean / 37 passed |
-| P1-03 migrations replayable via Supabase CLI on hosted project | **PENDING owner env** |
+| P1-03 migrations replayable via Supabase CLI on hosted project | PASS (push applied both; second push `up to date`) |
 | P1-04 P0 gap probes now fail | PASS (local harness) |
 | P1-05 approvals/audit immutability | PASS (local harness) |
 | P1-06 eligibility only via attested function | PASS (local harness) |
 | P1-07 fact edits audited, provenance kept | PASS (local harness) |
 | P1-09 no outbound network in tests | PASS (socket guard) |
-| T21 cross-identity isolation | PASS at DB level (local); **hosted PENDING** |
-| T22 signed URL expiry / public URL denied | **PENDING owner env** |
-| P1-10 pg_cron / Vault availability | **PENDING owner env** |
+| T21 cross-identity isolation | PASS at DB level on hosted Postgres 17 (27 tests, rolled back); **API-level PENDING approval + web key** |
+| T22 signed URL expiry / public URL denied | **PENDING** (`scripts/hosted_check.py`, needs approval + publishable key) |
+| P1-10 pg_cron / Vault availability | PASS (pg_cron available, supabase_vault 0.3.1 installed) |
 Full record: `checklists/P1_PHASE_GATE.md`.
 
 ## P2 — Read-only job scout, dedupe, dashboard

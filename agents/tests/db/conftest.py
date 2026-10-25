@@ -7,6 +7,7 @@ validation in docs/PHASE_ACCEPTANCE.md (P1-03..P1-06) is still required.
 from __future__ import annotations
 
 import glob
+import os
 import shutil
 import socket
 import subprocess
@@ -46,6 +47,11 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="session")
 def pg_dsn():
+    hosted = os.environ.get("INTERNPILOT_HOSTED_DSN")
+    if hosted:
+        # Hosted mode: migrations were applied by the Supabase CLI; every test still runs in a rolled-back transaction.
+        yield hosted
+        return
     pg_bin = _find_pg_bin()
     if pg_bin is None:
         pytest.skip("no PostgreSQL binaries found (initdb/pg_ctl)")
