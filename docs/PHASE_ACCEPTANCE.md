@@ -44,11 +44,11 @@ SUBMISSION_MODE=disabled npm run dev
 | P1-10 (non-blocking) | pg_cron and Vault extensions available on the project | dashboard screenshot; if unavailable, record fallback (ADR-004/008) |
 **Exit:** all blocking pass; screenshots of login, profile, placeholder nav; `SUBMISSION_MODE=disabled` shown in Settings.
 
-### P1 record (2026-10-25) — GO (conditional on owner env configuration)
+### P1 record (2026-10-25) — GO
 | Check | Result |
 |---|---|
 | P1-01 repo root + `.env.local` ignored | PASS |
-| P1-02 secret scan | pattern grep only (gitleaks not installed) — **PARTIAL** |
+| P1-02 secret scan | pattern grep only (gitleaks not installed) — **PARTIAL, carried to P2 entry** |
 | lint / typecheck / unit tests (web) | 0 problems / clean / 19 passed |
 | `next build` | OK; all private routes dynamic; proxy active |
 | ruff / mypy / pytest (agents) | clean / clean / 37 passed |
@@ -58,10 +58,10 @@ SUBMISSION_MODE=disabled npm run dev
 | P1-06 eligibility only via attested function | PASS (local harness) |
 | P1-07 fact edits audited, provenance kept | PASS (local harness) |
 | P1-09 no outbound network in tests | PASS (socket guard) |
-| T21 cross-identity isolation | PASS: DB level (27 hosted tests) and API level with real JWTs (`hosted_check.py` 41/0); anonymous API check skipped pending publishable key (anon proven at DB level) |
+| T21 cross-identity isolation | PASS: DB level (27 hosted tests) and API level with real JWTs (`hosted_check.py` 41/0); anon proven at DB level |
 | T22 signed URL expiry / public URL denied | PASS (3 s signed URL → 200 then 400; public URL 400; cross-user sign/download/upload 400) |
 | P1-10 pg_cron / Vault availability | PASS (pg_cron available, supabase_vault 0.3.1 installed) |
-Full record: `checklists/P1_PHASE_GATE.md`.
+Owner registered in `app_owner`; worker heartbeat and web smoke pass with the real env. Full record: `checklists/P1_PHASE_GATE.md`.
 
 ## P2 — Read-only job scout, dedupe, dashboard
 **Entry:** P1 signed; owner supplies ≥2 real Greenhouse/Lever board tokens for *permitted public boards* (UNVERIFIED input) or accepts fixture-only.

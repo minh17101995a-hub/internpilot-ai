@@ -14,7 +14,7 @@
   - Met locally: build/typecheck/lint/tests; P1-01, P1-04, P1-05, P1-06, P1-07, P1-09; DB-level T21 equivalent.
   - Met on hosted (see record below): P1-03 (CLI apply + replay no-op), P1-10 (pg_cron available, Vault installed), T21 at the database level with the real `auth.uid()`.
   - Met on hosted with identities (see record below): API-level T21, T22, worker heartbeat and drain.
-  - **Still open (owner configuration):** web env values, DB password encoding, owner registration, signed-in UI demo; gitleaks install for P1-02.
+  - Owner configuration closed (see record below). Non-blocking carry-overs: gitleaks install (P1-02), owner's own signed-in walk-through.
   - **Blocked (tooling):** P1-02 secret scan used a pattern grep; `gitleaks` is not installed. P1-08 N/A until a Vercel project exists (P7).
 - Open risks / severity / mitigations: local harness ≠ Supabase (medium → hosted run required before sign-off); `auth.users` deletion blocked by immutable audit rows (low → P7 purge procedure); Next.js 16 Cache Components opt-out via `instant=false` on session routes (low); hand-written DB row types instead of generated (low → `supabase gen types` once linked).
 - Rollback / recovery: branch only; `git switch main` discards nothing on main.
@@ -35,5 +35,11 @@
 - Worker on hosted: `--once heartbeat` exit 0 with an `agent_runs` row; `enqueue_system_work('execute_application')` refused with SUBMISSION_DISABLED; `--once drain` processed a queued heartbeat item to `succeeded`.
 - **Skipped (owner config, not code):** anonymous-access API check and `OWNER_USER_ID` match — `apps/web/.env.local` was still the blank template at run time (its mtime never moved past creation), so the secret key served only as the gateway `apikey` while roles came from user JWTs. Anonymous access was separately proven at the DB level (anon role → 0 rows, hosted suite). `agents/.env` still holds a raw `@` in the database password; the script re-encodes it in memory, the worker service cannot.
 - Not run on hosted: `agents/tests/db/test_worker_queue.py` (commits synthetic rows); its behaviour was covered by the worker steps above.
-- Owner review decision (approve / changes required): **GO (conditional)** — engineering gate met; two owner configuration items remain before P2 starts: fill `apps/web/.env.local` (URL, publishable key, `OWNER_USER_ID`) and percent-encode the password in `agents/.env`; register the owner in `app_owner` once `OWNER_USER_ID` is set.
-- Next prompt to execute: `prompts/P2_Job_Scout_and_Deduplication.md` after the two configuration items above are done.
+## Owner configuration closed (2026-10-25 11:57–11:59 SGT)
+- `apps/web/.env.local` (11:57) and `agents/.env` (11:58) now hold real values; both ignored by git; same project URL in both; `@` in the DB password percent-encoded; direct `psql` connection with the stored URL succeeds.
+- `OWNER_USER_ID` matches the single confirmed auth user (gmail, masked). Registered in `public.app_owner` (1 row) with audit event `owner_registered` (actor `system`, note "P1 hosted setup (owner-approved)").
+- Worker with `agents/.env` as stored: `--once heartbeat` exit 0, `agent_runs` heartbeat row written. With `SUBMISSION_MODE=assisted` the worker refuses to start ("SUBMISSION_MODE must be 'disabled' until a P6 go-live decision is recorded").
+- Web with real env: `next build` OK; `/api/health` 200; `/login` 200; `/dashboard` without session → 307 `/login` through the real `getClaims()`; `/api/profile/cv-upload` without session → 401 JSON; no server errors. Signed-in UI walk-through not performed (owner's password is not available to the agent, by design).
+- Open: `gitleaks` not installed (P1-02 pattern grep only); anonymous-access API check can now be re-run with the publishable key present (DB-level anon isolation already proven).
+- Owner review decision (approve / changes required): **GO** — engineering gate met and owner configuration closed; remaining items (gitleaks install, signed-in walk-through by the owner) are non-blocking and carried into P2 entry.
+- Next prompt to execute: `prompts/P2_Job_Scout_and_Deduplication.md` (not started; stopped here at the owner's request).
