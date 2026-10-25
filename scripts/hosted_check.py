@@ -16,10 +16,14 @@ What it does (and undoes):
 from __future__ import annotations
 
 import json
+import os
+import re
 import secrets
+import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -44,6 +48,14 @@ def load_env(*files: Path) -> dict[str, str]:
             if v:
                 env[k.strip()] = v
     return env
+
+
+def encode_db_url(u: str) -> str:
+    """Percent-encode a raw password so libpq parses the URL (the dashboard string may contain '@' or '#')."""
+    m = re.match(r"^(?P<s>[a-z]+)://(?P<u>[^:/]+):(?P<p>.*)@(?P<r>[^@]+)$", u)
+    if not m or "%" in m["p"]:
+        return u
+    return f"{m['s']}://{m['u']}:{urllib.parse.quote(m['p'], safe='')}@{m['r']}"
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -85,13 +97,19 @@ def main() -> int:
     pub = env.get("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
     secret = env.get("SUPABASE_SECRET_KEY")
     dsn = env.get("SUPABASE_DATABASE_URL")
-    missing = [k for k, v in {"SUPABASE_URL/NEXT_PUBLIC_SUPABASE_URL": url, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": pub, "SUPABASE_SECRET_KEY": secret, "SUPABASE_DATABASE_URL": dsn}.items() if not v]
+    missing = [k for k, v in {"SUPABASE_URL/NEXT_PUBLIC_SUPABASE_URL": url, "SUPABASE_SECRET_KEY": secret, "SUPABASE_DATABASE_URL": dsn}.items() if not v]
     if missing:
         print("Missing env names:", ", ".join(missing))
         return 2
-    assert url and pub and secret and dsn
-    anon = Api(url, pub)
+    assert url and secret and dsn
+    dsn = encode_db_url(dsn)
+    gateway_fallback = not pub
+    if gateway_fallback:
+        print("      note: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is empty; using the secret key only as the gateway apikey. "
+              "Roles still come from each user's JWT; the anonymous-access check is SKIPPED.")
+    anon = Api(url, pub or secret)
     admin = Api(url, secret)
+    owner_env = env.get("OWNER_USER_ID")
     tag = secrets.token_hex(4)
     users: dict[str, dict[str, str]] = {}
     created_ids: list[str] = []
@@ -169,11 +187,19 @@ def main() -> int:
         check("A cannot set work_auth_status by direct UPDATE", st in (401, 403, 404), f"HTTP {st}")
         st, body = rest("POST", "/rpc/set_profile_eligibility", {"p_work_auth_status": "owner_confirmed", "p_school_eligibility_status": "unknown", "p_availability_start": None, "p_availability_end": None, "p_attestation": False, "p_attestation_text": None}, A)
         check("eligibility without attestation refused", st >= 400 and "ATTESTATION_REQUIRED" in str(body), f"HTTP {st}")
-        for path in ("/candidate_profiles", "/evidence_facts", "/audit_events", "/app_owner", "/candidate_documents"):
-            st, body = rest("GET", path + "?select=id", None, B)
+        for path in ("/candidate_profiles", "/evidence_facts", "/audit_events", "/app_owner", "/candidate_documents", "/work_items", "/agent_runs"):
+            st, body = rest("GET", path + "?select=owner_id", None, B)
             check(f"T21 B sees nothing in {path}", st == 200 and body == [], f"HTTP {st} rows={len(body) if isinstance(body, list) else '?'}")
-        st, body = rest("GET", "/candidate_profiles?select=id")
-        check("T21 anonymous sees nothing", st in (200, 401) and (body == [] or st == 401), f"HTTP {st}")
+        if gateway_fallback:
+            print("[SKIP] T21 anonymous sees nothing — needs the publishable key (web env file is empty)")
+        else:
+            st, body = rest("GET", "/candidate_profiles?select=id")
+            check("T21 anonymous sees nothing", st in (200, 401) and (body == [] or st == 401), f"HTTP {st}")
+        if owner_env:
+            exists = conn.execute("select exists(select 1 from auth.users where id::text = %s)", (owner_env,)).fetchone()[0]
+            check("OWNER_USER_ID matches an auth user", bool(exists), owner_env[:8] + "…")
+        else:
+            print("[SKIP] OWNER_USER_ID check — value empty in apps/web/.env.local")
         st, body = rest("POST", "/candidate_profiles", {"owner_id": users["A"]["id"], "profile_version": 99}, B)
         check("T21 B cannot insert a profile for A", st in (401, 403), f"HTTP {st}")
         st, body = rest("POST", "/rpc/create_profile_version", {"p_career_brief": {}}, B)
@@ -214,7 +240,23 @@ def main() -> int:
         st, body = anon.call("POST", f"/storage/v1/object/upload/sign/candidate-originals/{users['B']['id']}/{uuid.uuid4()}.pdf", {}, B)
         check("B (not owner) cannot even mint an upload URL", st in (400, 401, 403, 404), f"HTTP {st}")
 
-        # ---- replay check of migrations (CLI history or file apply) ----
+        # ---- worker against hosted, inside the owner window (heartbeat + drain of one system work item) ----
+        wenv = {**os.environ, "SUPABASE_DATABASE_URL": dsn, "SUBMISSION_MODE": "disabled", "WORKER_MODE": "dry_run", "MODEL_CALLS_ENABLED": "false", "WORKER_ID": f"hosted-check-{tag}"}
+        py = str(ROOT / "agents" / ".venv" / "bin" / "python")
+        r = subprocess.run([py, "-m", "internpilot.worker", "--once", "heartbeat"], cwd=ROOT / "agents", env=wenv, capture_output=True, text=True, timeout=120, check=False)
+        check("worker heartbeat against hosted DB", r.returncode == 0 and "heartbeat recorded" in r.stdout, f"exit {r.returncode}")
+        conn.execute("select public.enqueue_system_work(%s,'heartbeat','{}'::jsonb,%s)", (users["A"]["id"], f"hb:{tag}"))
+        try:
+            conn.execute("select public.enqueue_system_work(%s,'execute_application','{}'::jsonb,%s)", (users["A"]["id"], f"exec:{tag}"))
+            check("execute_application refused via system enqueue (hosted)", False, "no error raised")
+        except psycopg.Error as e:
+            check("execute_application refused via system enqueue (hosted)", "SUBMISSION_DISABLED" in str(e), str(e).splitlines()[0][:80])
+        r = subprocess.run([py, "-m", "internpilot.worker", "--once", "drain"], cwd=ROOT / "agents", env=wenv, capture_output=True, text=True, timeout=120, check=False)
+        wi = conn.execute("select status from public.work_items where owner_id = %s and kind = 'heartbeat'", (users["A"]["id"],)).fetchone()
+        check("worker drains a queued heartbeat item", r.returncode == 0 and wi is not None and wi[0] == "succeeded", f"exit {r.returncode} status={wi[0] if wi else None}")
+        hb = conn.execute("select count(*) from public.agent_runs where owner_id = %s and run_type = 'heartbeat'", (users["A"]["id"],)).fetchone()[0]
+        check("heartbeat rows recorded in agent_runs", hb >= 1, f"rows={hb}")
+
         return 0 if all(ok for _, ok, _ in RESULTS) else 1
     finally:
         # ---- 6. cleanup (disposable project): object, rows, users; restore previous owner ----

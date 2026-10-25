@@ -44,7 +44,7 @@ SUBMISSION_MODE=disabled npm run dev
 | P1-10 (non-blocking) | pg_cron and Vault extensions available on the project | dashboard screenshot; if unavailable, record fallback (ADR-004/008) |
 **Exit:** all blocking pass; screenshots of login, profile, placeholder nav; `SUBMISSION_MODE=disabled` shown in Settings.
 
-### P1 record (2026-10-25, in progress)
+### P1 record (2026-10-25) — GO (conditional on owner env configuration)
 | Check | Result |
 |---|---|
 | P1-01 repo root + `.env.local` ignored | PASS |
@@ -58,8 +58,8 @@ SUBMISSION_MODE=disabled npm run dev
 | P1-06 eligibility only via attested function | PASS (local harness) |
 | P1-07 fact edits audited, provenance kept | PASS (local harness) |
 | P1-09 no outbound network in tests | PASS (socket guard) |
-| T21 cross-identity isolation | PASS at DB level on hosted Postgres 17 (27 tests, rolled back); **API-level PENDING approval + web key** |
-| T22 signed URL expiry / public URL denied | **PENDING** (`scripts/hosted_check.py`, needs approval + publishable key) |
+| T21 cross-identity isolation | PASS: DB level (27 hosted tests) and API level with real JWTs (`hosted_check.py` 41/0); anonymous API check skipped pending publishable key (anon proven at DB level) |
+| T22 signed URL expiry / public URL denied | PASS (3 s signed URL → 200 then 400; public URL 400; cross-user sign/download/upload 400) |
 | P1-10 pg_cron / Vault availability | PASS (pg_cron available, supabase_vault 0.3.1 installed) |
 Full record: `checklists/P1_PHASE_GATE.md`.
 
