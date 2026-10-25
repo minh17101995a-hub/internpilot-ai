@@ -352,7 +352,8 @@ def test_run_exit_code_reflects_failed_checks(mod, monkeypatch, tmp_path):
 def test_live_probe_urls_match_adapters(mod):
     gh = (ROOT / "agents/src/internpilot/sources/greenhouse.py").read_text()
     lv = (ROOT / "agents/src/internpilot/sources/lever.py").read_text()
-    assert 'BASE = "https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"' in gh
+    assert 'BOARD = "https://boards-api.greenhouse.io/v1/boards/{token}/jobs"' in gh
+    assert 'BASE = BOARD + "?content=true"' in gh
     assert mod.adapter_probe_url("greenhouse", "stripe") == (
         "https://boards-api.greenhouse.io/v1/boards/stripe/jobs?content=true"
     )
@@ -369,3 +370,16 @@ def test_live_phase_requires_explicit_approval_flag():
     assert "if not a.i_approve_live_read_only_fetch:" in src
     # real fetching is enabled only in the child worker env for the approved run, never written to agents/.env
     assert '"ENABLE_REAL_JOB_FETCH": "true"' in src and 'agents/.env").write' not in src
+
+
+# ---- live scope is exactly the owner's authorisation --------------------------------------------------------------
+def test_live_scope_is_exactly_the_four_authorised_boards(mod):
+    assert sorted((p, t) for p, t, _ in mod.LIVE_BOARDS) == [
+        ("greenhouse", "anthropic"),
+        ("greenhouse", "databricks"),
+        ("greenhouse", "stripe"),
+        ("lever", "palantir"),
+    ]
+    src = (ROOT / "scripts" / "p2_hosted_validate.py").read_text()
+    assert "only the four owner-authorised live sources are enabled" in src
+    assert "live scan NOT started" in src

@@ -21,7 +21,7 @@ from psycopg.rows import tuple_row
 from .config import Settings
 from .net import SafeHttpClient
 from .sources import LIVE_PROVIDERS, REGISTRY, SourceConfig, SourceRunResult
-from .text import sha256_text
+from .text import location_signal, sha256_text
 
 STALE_AFTER_MISSES = 3
 
@@ -104,7 +104,16 @@ def run_scan(
     ).fetchall()
     summaries: list[SourceSummary] = []
     for sid, provider, token, config in sources:
-        src = SourceConfig(str(sid), provider, token, config or {})
+        # descriptions already stored for this source, with the source `updated_at` they were obtained at
+        known = {
+            str(ext): upd
+            for ext, upd in cur.execute(
+                "select external_job_id, raw_metadata->>'jd_source_updated_at' from public.jobs "
+                "where owner_id=%s and source_id=%s and description_sha256 is not null",
+                (owner_id, sid),
+            ).fetchall()
+        }
+        src = SourceConfig(str(sid), provider, token, config or {}, known_descriptions=known)
         summary = SourceSummary(str(sid), provider, token, "failed")
         adapter = REGISTRY.get(provider)
         if adapter is None:
@@ -247,11 +256,24 @@ def _persist_source_result(
                        values (%(o)s, %(s)s, %(e)s, %(k)s, %(co)s, %(t)s, %(l)s, %(u)s, %(d)s, %(sha)s, 'open', %(it)s, %(now)s, %(now)s, %(meta)s::jsonb, 0)
                        on conflict (owner_id, source_id, external_job_id) do update set
                          title = excluded.title, location = excluded.location, original_url = excluded.original_url,
-                         description_text = case when public.jobs.description_sha256 is distinct from excluded.description_sha256 then excluded.description_text else public.jobs.description_text end,
-                         description_sha256 = excluded.description_sha256,
+                         -- a record without a description never erases one stored earlier (listing-only rescans)
+                         description_text = case
+                           when excluded.description_sha256 is null then public.jobs.description_text
+                           when public.jobs.description_sha256 is distinct from excluded.description_sha256 then excluded.description_text
+                           else public.jobs.description_text end,
+                         description_sha256 = coalesce(excluded.description_sha256, public.jobs.description_sha256),
                          internship_type = excluded.internship_type,
                          status = case when public.jobs.status = 'closed' then 'closed' else 'open' end,
-                         last_seen_at = excluded.last_seen_at, consecutive_misses = 0, raw_metadata = excluded.raw_metadata
+                         last_seen_at = excluded.last_seen_at, consecutive_misses = 0,
+                         raw_metadata = case
+                           when excluded.description_sha256 is null and public.jobs.description_sha256 is not null
+                           then excluded.raw_metadata || jsonb_build_object(
+                                  'jd_preserved', true,
+                                  'jd_source_updated_at', public.jobs.raw_metadata->'jd_source_updated_at',
+                                  'limitations', jsonb_build_array(
+                                    'description kept from an earlier scan; not refreshed in this run ('
+                                    || coalesce(excluded.raw_metadata->>'jd_status', 'not provided') || ')'))
+                           else excluded.raw_metadata end
                        returning (xmax = 0) as inserted, (description_sha256 is not distinct from %(sha)s and title = %(t)s) as same""",
                     {
                         "o": owner_id,
@@ -270,6 +292,9 @@ def _persist_source_result(
                             {
                                 "limitations": rec.get("limitations", []),
                                 "provider": rec["source"]["provider"],
+                                # explicit-evidence Singapore signal for discovery triage; never eligibility
+                                "location_signal": location_signal(rec.get("location")),
+                                **result.meta.get(rec["external_job_id"], {}),
                             }
                         ),
                     },
@@ -283,8 +308,12 @@ def _persist_source_result(
             summary.inserted += 1
         else:
             summary.updated += 1
-    if result.status == "ok":
-        # only a successful scan may count a job as missing
+    listing_complete = (
+        result.listing_complete if result.listing_complete is not None else result.status == "ok"
+    )
+    if listing_complete and result.status in ("ok", "partial"):
+        # only a scan whose listing is complete may count a job as missing (a Greenhouse fallback run can be
+        # `partial` because some descriptions were not fetched while its listing is complete)
         if seen:
             cur.execute(
                 "update public.jobs set consecutive_misses = consecutive_misses + 1 where owner_id=%s and source_id=%s and status='open' and not (external_job_id = any(%s))",
@@ -305,7 +334,12 @@ def _persist_source_result(
         (
             now,
             result.status,
-            (f"{result.error_code}: {result.error_message}" if result.error_code else None),
+            (
+                f"{result.error_code}: {result.error_message}"
+                if result.error_code
+                # a partial run without a contract error code still records why it is partial
+                else (result.error_message if result.status != "ok" else None)
+            ),
             run_id,
             src.id,
         ),
@@ -326,6 +360,8 @@ def _persist_source_result(
                     "invalid": summary.invalid,
                     "staled": summary.staled,
                     "error_code": result.error_code,
+                    "note": (result.error_message or "")[:500] or None,
+                    "listing_complete": listing_complete,
                 }
             ),
         ),

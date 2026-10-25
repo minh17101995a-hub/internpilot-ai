@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from ..net import HttpError, SafeHttpClient
-from ..text import classify_internship, html_to_text, normalize_ws
+from ..text import classify_internship, html_to_text, normalize_location, normalize_ws
 from .base import SourceConfig, SourceRunResult, source_block, validate_job_record
 
 BASES = {
@@ -45,6 +45,12 @@ class LeverAdapter:
             raw.extend(data)
             if len(data) < PAGE:
                 break
+        else:
+            # every page was full: more postings may exist beyond MAX_PAGES * PAGE — never a silent truncation
+            res.status = "partial"
+            res.error_message = (
+                f"stopped after {MAX_PAGES} pages ({MAX_PAGES * PAGE} postings); more may exist"
+            )
         res.fetched = len(raw)
         for p in raw:
             rec = self._map(p, source, company, now)
@@ -56,11 +62,18 @@ class LeverAdapter:
                 res.invalid.append("; ".join(errs)[:200])
                 continue
             res.items.append(rec)
+            res.meta[rec["external_job_id"]] = {
+                "fetch_mode": "paginated",
+                "jd_status": "included" if rec["description_text"] else "missing",
+                "source_updated_at": None,  # Lever's public postings API documents no update timestamp
+                "jd_source_updated_at": None,
+            }
         if res.status != "partial":
             res.status = "ok" if not res.invalid else "partial"
         for rec in res.items:
             rec["source"]["count"] = len(res.items)
             rec["source"]["status"] = res.status
+            rec["source"]["error"] = res.error_message[:500] if res.error_message else None
         return res
 
     def _map(
@@ -100,7 +113,7 @@ class LeverAdapter:
             "canonical_key": f"lever:{source.site_token}:{p['id']}",
             "company": company,
             "title": str(p["text"]).strip()[:300],
-            "location": (str(cats.get("location")).strip()[:200] if cats.get("location") else None),
+            "location": normalize_location(cats.get("location")) if cats.get("location") else None,
             "original_url": str(p["hostedUrl"]),
             "description_text": text,
             "internship_type": classify_internship(str(p["text"]), commitment),

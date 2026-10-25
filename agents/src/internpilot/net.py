@@ -24,6 +24,9 @@ MAX_BYTES = 5 * 1024 * 1024
 REDIRECT_CODES = {301, 302, 303, 307, 308}
 
 
+SIZE_CAP_MESSAGE = "response exceeds size cap"
+
+
 class HttpError(Exception):
     """Classified failure. `code` is one of the A1 error codes from docs/04_AGENT_CONTRACTS.md."""
 
@@ -31,6 +34,12 @@ class HttpError(Exception):
         super().__init__(f"{code}: {message}")
         self.code = code
         self.status = status
+        self.message = message
+
+
+def is_size_cap(e: HttpError) -> bool:
+    """True only for the client's own response-size refusal (not for any other INVALID_RESPONSE)."""
+    return e.code == "INVALID_RESPONSE" and e.message == SIZE_CAP_MESSAGE
 
 
 @dataclass
@@ -131,7 +140,7 @@ class SafeHttpClient:
                 continue
             if 200 <= resp.status < 300:
                 if len(resp.body) > self.max_bytes:
-                    raise HttpError("INVALID_RESPONSE", "response exceeds size cap", resp.status)
+                    raise HttpError("INVALID_RESPONSE", SIZE_CAP_MESSAGE, resp.status)
                 return resp
             raise HttpError(self._classify(resp.status), f"HTTP {resp.status}", resp.status)
         raise HttpError("SOURCE_BLOCKED", "too many redirects")

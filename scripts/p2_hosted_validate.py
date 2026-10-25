@@ -414,7 +414,7 @@ def phase_live_check() -> None:
     SSRF guard, 1 req/s). No database access, nothing stored. Predicts whether the live scan can succeed."""
     say("## live-check (exact adapter URLs; public GETs; no DB writes)")
     from internpilot.config import Settings  # type: ignore
-    from internpilot.net import MAX_BYTES, HttpError, SafeHttpClient  # type: ignore
+    from internpilot.net import MAX_BYTES, HttpError, SafeHttpClient, is_size_cap  # type: ignore
 
     client = SafeHttpClient(allowlist=Settings(SUBMISSION_MODE="disabled").egress_allowlist)
     for provider, token, _cfg in LIVE_BOARDS:
@@ -426,11 +426,23 @@ def phase_live_check() -> None:
             if provider == "greenhouse":
                 n = len(body.get("jobs", [])) if isinstance(body, dict) else 0
                 check(f"greenhouse '{token}' full board (content=true) fits the cap", isinstance(body, dict) and isinstance(body.get("jobs"), list), f"HTTP {resp.status} jobs={n} size={size}")
+                say("    adapter will use the single full-board request")
             else:
                 n = len(body) if isinstance(body, list) else 0
                 more = "more pages follow" if n == 100 else "single page"
                 check(f"lever '{token}' first page (limit=100) fits the cap", isinstance(body, list), f"HTTP {resp.status} postings={n} ({more}) size={size}")
         except HttpError as e:
+            if provider == "greenhouse" and is_size_cap(e):
+                say(f"  greenhouse '{token}': full board exceeds the cap → adapter falls back to the listing")
+                try:
+                    lresp = client.get(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs")
+                    lbody = lresp.json()
+                    n = len(lbody.get("jobs", [])) if isinstance(lbody, dict) else 0
+                    lsize = f"{len(lresp.body) / 1048576:.2f} MB of {MAX_BYTES / 1048576:.0f} MB cap"
+                    check(f"greenhouse '{token}' listing fallback fits the cap", isinstance(lbody, dict) and isinstance(lbody.get("jobs"), list), f"HTTP {lresp.status} jobs={n} size={lsize}; up to 50 description requests per run")
+                except HttpError as e2:
+                    check(f"greenhouse '{token}' listing fallback usable", False, f"{e2.code}: {str(e2)[:100]}")
+                continue
             check(f"{provider} '{token}' adapter URL usable", False, f"{e.code}: {str(e)[:100]}")
         except Exception as e:  # noqa: BLE001
             check(f"{provider} '{token}' adapter URL usable", False, f"{type(e).__name__}: {str(e)[:100]}")
@@ -441,13 +453,29 @@ def phase_live(conn: Any, dsn: str, tag: str, keep_enabled: bool) -> None:
     say("## live (read-only smoke on four public boards; owner-approved run)")
     owner = one(conn, "select owner_id from public.app_owner limit 1")
     ids = [upsert_source(conn, owner, p, t, c, "P2 live read-only smoke (owner-approved)") for p, t, c in LIVE_BOARDS]
+    enabled_live = sorted(f"{r[0]}:{r[1]}" for r in conn.execute("select provider, site_token from public.job_sources where owner_id=%s and enabled and provider in ('greenhouse','lever')", (owner,)).fetchall())
+    authorised = sorted(f"{p}:{t}" for p, t, _ in LIVE_BOARDS)
+    if not check("only the four owner-authorised live sources are enabled", enabled_live == authorised, ", ".join(enabled_live)):
+        say("  live scan NOT started: unexpected live sources are enabled")
+        return
     before = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
     _wid, _run = enqueue_and_drain(conn, owner, f"scan_manual:p2-live:{tag}", f"live-{tag}", {"WORKER_MODE": "live_readonly", "ENABLE_REAL_JOB_FETCH": "true"}, dsn)
     after = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
     say(f"  live jobs inserted this run: {after - before}")
     for sid in ids:
-        r = conn.execute("select provider, site_token, last_status, last_error, (select count(*) from public.jobs j where j.source_id=s.id), (select count(*) from public.jobs j where j.source_id=s.id and j.internship_type is not null and j.internship_type<>'unknown') from public.job_sources s where id=%s", (sid,)).fetchone()
-        say(f"  {r[0]}:{r[1]} last_status={r[2]} jobs={r[4]} classified_internship_like={r[5]} error={str(r[3] or '')[:120]}")
+        r = conn.execute("select provider, site_token, last_status, last_error from public.job_sources where id=%s", (sid,)).fetchone()
+        n = one(conn, "select count(*) from public.jobs where source_id=%s", sid)
+        with_jd = one(conn, "select count(*) from public.jobs where source_id=%s and description_text is not null", sid)
+        say(f"  {r[0]}:{r[1]} last_status={r[2]} jobs={n} with_description={with_jd} without_description={n - with_jd}")
+        if r[3]:
+            say(f"    reason: {str(r[3])[:300]}")
+        for label, col in (("fetch_mode", "raw_metadata->>'fetch_mode'"), ("jd_status", "raw_metadata->>'jd_status'"),
+                           ("location_signal", "raw_metadata->>'location_signal'"), ("internship_type", "internship_type")):
+            dist = conn.execute(f"select coalesce({col}, '(none)'), count(*) from public.jobs where source_id=%s group by 1 order by 2 desc", (sid,)).fetchall()
+            say(f"    {label}: " + ", ".join(f"{k}={v}" for k, v in dist))
+        check(f"{r[0]}:{r[1]} outcome recorded truthfully (ok/partial/failed/blocked, never silently zero)", r[2] in ("ok", "partial", "failed", "blocked") and (n > 0 or r[2] in ("failed", "blocked")), f"last_status={r[2]} jobs={n}")
+    sg = one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider in ('greenhouse','lever') and j.raw_metadata->>'location_signal'='singapore'", owner)
+    say(f"  live postings naming Singapore in their location: {sg} (discovery signal only; eligibility and fit are P3)")
     a, b = dupes(conn, owner)
     check("no duplicate (source_id, external_job_id) after live scan", a == 0, f"dupes={a}")
     check("no duplicate canonical_key after live scan", b == 0, f"dupes={b}")
