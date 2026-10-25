@@ -449,46 +449,77 @@ def phase_live_check() -> None:
     say("  Read access (HTTP 200) is not permission to apply. A board that exceeds the cap will be recorded as failed in the live scan, not hidden.")
 
 
-def phase_live(conn: Any, dsn: str, tag: str, keep_enabled: bool) -> None:
-    say("## live (read-only smoke on four public boards; owner-approved run)")
+FIXTURE_KEY = f"{FIXTURE[0]}:{FIXTURE[1]}"
+LIVE_PROVIDERS_SQL = "('greenhouse','lever','gmail_alert','career_page')"
+
+
+def disable_live_sources(dsn: str, owner: Any, reason: str) -> tuple[int, int]:
+    """Disable every live (network) source on a *fresh* connection, so it works even if the run's connection broke.
+    Returns (disabled now, still enabled afterwards)."""
+    with connect(dsn) as c:
+        with c.transaction():
+            n = len(c.execute(f"update public.job_sources set enabled=false where owner_id=%s and enabled and provider in {LIVE_PROVIDERS_SQL} returning id", (owner,)).fetchall())
+            c.execute("select public.log_audit(%s,'system','job_source_disabled','job_source',null,%s::jsonb)", (owner, json.dumps({"reason": reason, "disabled": n})))
+        left = one(c, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDERS_SQL}", owner)
+    return n, left
+
+
+def phase_live(conn: Any, dsn: str, tag: str) -> None:
+    """One-time, owner-approved, read-only discovery on exactly the four LIVE_BOARDS. Live sources are always disabled
+    again afterwards (finally), including when the guard refuses, the worker fails or times out, or an exception occurs."""
+    say("## live (one-time read-only discovery on four owner-authorised public boards)")
     owner = one(conn, "select owner_id from public.app_owner limit 1")
-    ids = [upsert_source(conn, owner, p, t, c, "P2 live read-only smoke (owner-approved)") for p, t, c in LIVE_BOARDS]
-    enabled_live = sorted(f"{r[0]}:{r[1]}" for r in conn.execute("select provider, site_token from public.job_sources where owner_id=%s and enabled and provider in ('greenhouse','lever')", (owner,)).fetchall())
-    authorised = sorted(f"{p}:{t}" for p, t, _ in LIVE_BOARDS)
-    if not check("only the four owner-authorised live sources are enabled", enabled_live == authorised, ", ".join(enabled_live)):
-        say("  live scan NOT started: unexpected live sources are enabled")
-        return
-    before = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
-    _wid, _run = enqueue_and_drain(conn, owner, f"scan_manual:p2-live:{tag}", f"live-{tag}", {"WORKER_MODE": "live_readonly", "ENABLE_REAL_JOB_FETCH": "true"}, dsn)
-    after = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
-    say(f"  live jobs inserted this run: {after - before}")
-    for sid in ids:
-        r = conn.execute("select provider, site_token, last_status, last_error from public.job_sources where id=%s", (sid,)).fetchone()
-        n = one(conn, "select count(*) from public.jobs where source_id=%s", sid)
-        with_jd = one(conn, "select count(*) from public.jobs where source_id=%s and description_text is not null", sid)
-        say(f"  {r[0]}:{r[1]} last_status={r[2]} jobs={n} with_description={with_jd} without_description={n - with_jd}")
-        if r[3]:
-            say(f"    reason: {str(r[3])[:300]}")
-        for label, col in (("fetch_mode", "raw_metadata->>'fetch_mode'"), ("jd_status", "raw_metadata->>'jd_status'"),
-                           ("location_signal", "raw_metadata->>'location_signal'"), ("internship_type", "internship_type")):
-            dist = conn.execute(f"select coalesce({col}, '(none)'), count(*) from public.jobs where source_id=%s group by 1 order by 2 desc", (sid,)).fetchall()
-            say(f"    {label}: " + ", ".join(f"{k}={v}" for k, v in dist))
-        check(f"{r[0]}:{r[1]} outcome recorded truthfully (ok/partial/failed/blocked, never silently zero)", r[2] in ("ok", "partial", "failed", "blocked") and (n > 0 or r[2] in ("failed", "blocked")), f"last_status={r[2]} jobs={n}")
-    sg = one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider in ('greenhouse','lever') and j.raw_metadata->>'location_signal'='singapore'", owner)
-    say(f"  live postings naming Singapore in their location: {sg} (discovery signal only; eligibility and fit are P3)")
-    a, b = dupes(conn, owner)
-    check("no duplicate (source_id, external_job_id) after live scan", a == 0, f"dupes={a}")
-    check("no duplicate canonical_key after live scan", b == 0, f"dupes={b}")
-    check("fixture jobs still 12 and labelled synthetic", one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider='fixture'", owner) == 12)
-    safety_counts(conn, owner)
-    if not keep_enabled:
-        require_idle(conn, "disable live sources")
-        with conn.transaction():
-            conn.execute("update public.job_sources set enabled=false where owner_id=%s and provider in ('greenhouse','lever')", (owner,))
-            conn.execute("select public.log_audit(%s,'system','job_source_disabled','job_source',null,%s::jsonb)", (owner, json.dumps({"reason": "P2 live smoke finished; fixture-first policy restored"})))
-        say("  live sources disabled again (fixture-first policy); jobs already stored remain, labelled by provider")
-    else:
-        say("  live sources left ENABLED; the daily scan will report them as blocked while agents/.env has ENABLE_REAL_JOB_FETCH=false")
+    outcome = "aborted before the worker ran"
+    try:
+        ids = [upsert_source(conn, owner, p, t, c, "P2 live read-only smoke (owner-approved)") for p, t, c in LIVE_BOARDS]
+        enabled = sorted(f"{r[0]}:{r[1]}" for r in conn.execute("select provider, site_token from public.job_sources where owner_id=%s and enabled", (owner,)).fetchall())
+        allowed = sorted([f"{p}:{t}" for p, t, _ in LIVE_BOARDS] + [FIXTURE_KEY])
+        extra = [e for e in enabled if e not in allowed]
+        if not check("enabled sources are only the four authorised boards (+ the local synthetic fixture)", not extra, ", ".join(enabled)):
+            say(f"  live scan NOT started: unexpected enabled sources {extra}")
+            return
+        before = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
+        _wid, _run = enqueue_and_drain(conn, owner, f"scan_manual:p2-live:{tag}", f"live-{tag}", {"WORKER_MODE": "live_readonly", "ENABLE_REAL_JOB_FETCH": "true"}, dsn)
+        outcome = "worker run finished"
+        after = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
+        say(f"  jobs inserted this run (all sources): {after - before}")
+        totals = {"postings": 0, "singapore": 0, "internship": 0, "with_description": 0, "without_description": 0}
+        by_status: dict[str, list[str]] = {}
+        for sid in ids:
+            r = conn.execute("select provider, site_token, last_status, last_error from public.job_sources where id=%s", (sid,)).fetchone()
+            key = f"{r[0]}:{r[1]}"
+            n = one(conn, "select count(*) from public.jobs where source_id=%s", sid)
+            sg = one(conn, "select count(*) from public.jobs where source_id=%s and raw_metadata->>'location_signal'='singapore'", sid)
+            it = one(conn, "select count(*) from public.jobs where source_id=%s and internship_type='internship'", sid)
+            jd = one(conn, "select count(*) from public.jobs where source_id=%s and description_text is not null", sid)
+            for k, v in (("postings", n), ("singapore", sg), ("internship", it), ("with_description", jd), ("without_description", n - jd)):
+                totals[k] += v
+            by_status.setdefault(str(r[2]), []).append(key)
+            say(f"  {key}: status={r[2]} postings={n} singapore={sg} internship_classified={it} with_description={jd} without_description={n - jd}")
+            if r[3]:
+                say(f"    reason: {str(r[3])[:300]}")
+            for label, col in (("fetch_mode", "raw_metadata->>'fetch_mode'"), ("jd_status", "raw_metadata->>'jd_status'"),
+                               ("location_signal", "raw_metadata->>'location_signal'"), ("internship_type", "internship_type")):
+                dist = conn.execute(f"select coalesce({col}, '(none)'), count(*) from public.jobs where source_id=%s group by 1 order by 2 desc", (sid,)).fetchall()
+                say(f"    {label}: " + ", ".join(f"{k}={v}" for k, v in dist))
+            check(f"{key} outcome recorded truthfully (ok/partial/failed/blocked, never silently zero)", r[2] in ("ok", "partial", "failed", "blocked") and (n > 0 or r[2] in ("failed", "blocked")), f"last_status={r[2]} postings={n}")
+        say("  LIVE SUMMARY (four authorised boards; discovery only — eligibility and fit are P3):")
+        say(f"    total postings={totals['postings']}  singapore_location={totals['singapore']}  internship_classified={totals['internship']}  "
+            f"description_available={totals['with_description']}  description_missing={totals['without_description']}")
+        say("    sources by status: " + "; ".join(f"{k}={', '.join(v)}" for k, v in sorted(by_status.items())))
+        a, b = dupes(conn, owner)
+        check("no duplicate (source_id, external_job_id) after live scan", a == 0, f"dupes={a}")
+        check("no duplicate canonical_key after live scan", b == 0, f"dupes={b}")
+        check("fixture jobs still 12 and labelled synthetic", one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider='fixture'", owner) == 12)
+        safety_counts(conn, owner)
+    finally:
+        try:
+            n, left = disable_live_sources(dsn, owner, f"P2 one-time live smoke ended ({outcome}); fixture-first policy restored")
+            check("live sources disabled after the run (always, via finally)", left == 0, f"disabled={n} still_enabled={left}")
+            say("  stored jobs remain, labelled by provider; agents/.env still has ENABLE_REAL_JOB_FETCH=false")
+        except Exception as e:  # noqa: BLE001 - must be visible, never swallowed
+            check("live sources disabled after the run (always, via finally)", False, f"{type(e).__name__}: {str(e).splitlines()[0][:120] if str(e) else ''}")
+            say("  ACTION REQUIRED: disable greenhouse/lever sources in Settings → Sources")
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -497,7 +528,6 @@ def main() -> int:
     ap.add_argument("--phase", choices=["connect", "diagnose", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
     ap.add_argument("--apply", action="store_true", help="migrate: actually push 003 (otherwise dry run)")
     ap.add_argument("--i-approve-live-read-only-fetch", action="store_true", help="required for --phase live")
-    ap.add_argument("--keep-live-sources-enabled", action="store_true")
     a = ap.parse_args()
     tag = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     say(f"# P2 hosted validation — phase={a.phase} apply={a.apply} — {datetime.now().astimezone().isoformat(timespec='seconds')}")
@@ -533,7 +563,7 @@ def main() -> int:
             if a.phase == "live":
                 if not a.i_approve_live_read_only_fetch:
                     say("refusing: --phase live requires --i-approve-live-read-only-fetch (owner approval)"); return 3
-                phase_live(conn, dsn, tag, a.keep_live_sources_enabled)
+                phase_live(conn, dsn, tag)
         finally:
             conn.rollback(); conn.close()
 

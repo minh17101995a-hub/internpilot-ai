@@ -381,5 +381,96 @@ def test_live_scope_is_exactly_the_four_authorised_boards(mod):
         ("lever", "palantir"),
     ]
     src = (ROOT / "scripts" / "p2_hosted_validate.py").read_text()
-    assert "only the four owner-authorised live sources are enabled" in src
+    assert "enabled sources are only the four authorised boards" in src
     assert "live scan NOT started" in src
+
+
+# ---- live sources are always disabled afterwards (normal, refused, failing and exception paths) ------------------
+class _GuardConn:
+    """Answers the enabled-sources guard query; nothing else is expected before the worker step."""
+
+    def __init__(self, enabled_rows):
+        self.enabled_rows = enabled_rows
+
+    def execute(self, sql, args=None):
+        rows = self.enabled_rows
+
+        class C:
+            def fetchall(self_inner):
+                return rows
+
+            def fetchone(self_inner):
+                return None
+
+        return C()
+
+
+def _live_harness(mod, monkeypatch, enabled_rows, drain):
+    calls = {"disable": [], "drain": 0}
+    monkeypatch.setattr(mod, "one", lambda conn, sql, *a: OWNER if "app_owner" in sql else 0)
+    monkeypatch.setattr(mod, "upsert_source", lambda conn, owner, p, t, c, note: f"{p}:{t}")
+
+    def fake_drain(*a, **k):
+        calls["drain"] += 1
+        return drain()
+
+    monkeypatch.setattr(mod, "enqueue_and_drain", fake_drain)
+    monkeypatch.setattr(
+        mod,
+        "disable_live_sources",
+        lambda dsn, owner, reason: calls["disable"].append(reason) or (4, 0),
+    )
+    return _GuardConn(enabled_rows), calls
+
+
+AUTHORISED_ROWS = [
+    ("greenhouse", "anthropic"),
+    ("greenhouse", "databricks"),
+    ("greenhouse", "stripe"),
+    ("lever", "palantir"),
+    ("fixture", "synthetic-board"),
+]
+
+
+def test_live_sources_disabled_when_worker_step_raises(mod, monkeypatch):
+    def boom():
+        raise RuntimeError("worker timed out")
+
+    conn, calls = _live_harness(mod, monkeypatch, AUTHORISED_ROWS, boom)
+    with pytest.raises(RuntimeError, match="worker timed out"):
+        mod.phase_live(conn, DSN, "t")
+    assert calls["drain"] == 1 and len(calls["disable"]) == 1
+    assert "aborted before the worker ran" in calls["disable"][0]
+    assert any(
+        n.startswith("live sources disabled after the run") and ok for n, ok, _ in mod.RESULTS
+    )
+
+
+def test_live_scan_refused_and_sources_disabled_when_extra_source_enabled(mod, monkeypatch):
+    rows = [*AUTHORISED_ROWS, ("greenhouse", "someothercorp")]
+    conn, calls = _live_harness(mod, monkeypatch, rows, lambda: ("w", None))
+    mod.phase_live(conn, DSN, "t")
+    assert calls["drain"] == 0, "worker must not run when an unauthorised source is enabled"
+    assert len(calls["disable"]) == 1
+    assert any("only the four authorised boards" in n and not ok for n, ok, _ in mod.RESULTS)
+
+
+def test_failed_disable_is_reported_not_swallowed(mod, monkeypatch):
+    conn, _calls = _live_harness(
+        mod, monkeypatch, [*AUTHORISED_ROWS, ("lever", "x")], lambda: ("w", None)
+    )
+
+    def broken(dsn, owner, reason):
+        raise ConnectionError("pooler unreachable")
+
+    monkeypatch.setattr(mod, "disable_live_sources", broken)
+    mod.phase_live(conn, DSN, "t")
+    assert any(
+        n.startswith("live sources disabled after the run") and not ok for n, ok, _ in mod.RESULTS
+    )
+    assert any("ACTION REQUIRED" in line for line in mod.LINES)
+
+
+def test_no_option_keeps_live_sources_enabled():
+    src = (ROOT / "scripts" / "p2_hosted_validate.py").read_text()
+    assert "--keep-live-sources-enabled" not in src and "keep_enabled" not in src
