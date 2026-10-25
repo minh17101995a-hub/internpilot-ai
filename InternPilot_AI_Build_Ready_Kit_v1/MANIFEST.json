@@ -1,0 +1,178 @@
+{
+  "name": "InternPilot AI Build-Ready Kit",
+  "version": "1.0",
+  "created_utc": "2026-10-25",
+  "count": 34,
+  "files": [
+    {
+      "path": ".env.example",
+      "bytes": 669,
+      "sha256": "d67a8ec60133701d7b1e9933a342ce7689fd061cd14f31c5d07140c22444d71d"
+    },
+    {
+      "path": "00_START_WITH_P0.md",
+      "bytes": 1654,
+      "sha256": "e12dd8c06d3965e83cb06133ae5bcc6b62537e00dfe77af4c7a992675f62edaa"
+    },
+    {
+      "path": "ALL_8_CLAUDE_CODE_PROMPTS.md",
+      "bytes": 20651,
+      "sha256": "2a4fadaf7e34f7898cb9e373a72a84e97090505724d46d1e6434c6f155d0be01"
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes": 2562,
+      "sha256": "591787aba385bdb27be9ecffa36df1b71f9e983591923725597b6bd13d3c2b78"
+    },
+    {
+      "path": "HUONG_DAN_BAT_DAU_VI.md",
+      "bytes": 2696,
+      "sha256": "525da6a0a1caedba40c968568103ec46df39662004f6d5a51429a6349557c821"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4951,
+      "sha256": "90b8d630f5915c888f1ed2738c7d0e2f910f6da9dfe2edf6a07680491f612f2b"
+    },
+    {
+      "path": "checklists/PHASE_GATE.md",
+      "bytes": 557,
+      "sha256": "aef73975afa162045e08f9287cfabbe5f7b2aef0e3ef50b04cebf712c1e6bc03"
+    },
+    {
+      "path": "contracts/evaluation.schema.json",
+      "bytes": 2488,
+      "sha256": "810063f30f39181775fbcd019d9ed6897807929a2802d06f9b6794562ecf5d1c"
+    },
+    {
+      "path": "contracts/job_record.schema.json",
+      "bytes": 2393,
+      "sha256": "ef9fcd6b85d1cb377c39ae15533a2a5a4b7191dd3954f38acf9142a21b40c235"
+    },
+    {
+      "path": "contracts/resume_package.schema.json",
+      "bytes": 2036,
+      "sha256": "ac6714db3d5fab90ef0517abdf47607c6aa08e2039b746c0c0e63f5753c7618c"
+    },
+    {
+      "path": "contracts/submission_result.schema.json",
+      "bytes": 1657,
+      "sha256": "613826878c5269f246d99bb1196d9ec52da30a53af01be2d278ea5da5d5e1d76"
+    },
+    {
+      "path": "db/migrations/001_initial.sql",
+      "bytes": 12505,
+      "sha256": "71cb0dda33099aae465bdcb32a845d431075a21f3834af5afddbfa5612c26ace"
+    },
+    {
+      "path": "docs/01_PRD.md",
+      "bytes": 7401,
+      "sha256": "9a80fbd36dcc86bfe0888cb643b9f93c3bcba9797d54b03b6185f2e210704b89"
+    },
+    {
+      "path": "docs/02_ARCHITECTURE.md",
+      "bytes": 6139,
+      "sha256": "56224ea97c185689d1f344bfbc08c58ffa8282ce0b3ecca1ab264a2059ad016a"
+    },
+    {
+      "path": "docs/03_DATA_MODEL.md",
+      "bytes": 3736,
+      "sha256": "d233de44d1e262d6fd56a6b20cecd256819e22333dccf541d27c5ff8734ee46f"
+    },
+    {
+      "path": "docs/04_AGENT_CONTRACTS.md",
+      "bytes": 4456,
+      "sha256": "8821c2c7b4aa16c82db4f9787a5820ff55aa2d43e1d9b4ac32ea09a9d396c44a"
+    },
+    {
+      "path": "docs/05_TEST_PLAN.md",
+      "bytes": 5231,
+      "sha256": "8809641f0011c10725c04f1f72b09f56a273ceb280a7b8dd1fb743c19d6146f8"
+    },
+    {
+      "path": "docs/06_SECURITY_AND_POLICY.md",
+      "bytes": 4334,
+      "sha256": "f3ef796ad0901327ad6f4e0e15bd5f62410b4a803cbea4e1cdb3e70eef50a038"
+    },
+    {
+      "path": "docs/07_DEPLOY_RUNBOOK.md",
+      "bytes": 3366,
+      "sha256": "2d5a7d8f41979213f20141e663127e0407ea788dce8491e524baea6b6e5c7c83"
+    },
+    {
+      "path": "docs/08_ROADMAP.md",
+      "bytes": 2615,
+      "sha256": "740167c39fd444b61d94fb3112daf2559b369164d0fedbd641d8171592ea3d2b"
+    },
+    {
+      "path": "docs/09_CANDIDATE_INPUT_CHECKLIST.md",
+      "bytes": 2015,
+      "sha256": "5740aa721dc46f6b9c923aeb0320bd20411efb8226dd9d6e3561a3a11a839fd1"
+    },
+    {
+      "path": "docs/10_SOURCE_REFERENCES.md",
+      "bytes": 2031,
+      "sha256": "556ff87b1af2560b1327696d98d6427009edeee5945e668df45baad6ee5d1fa5"
+    },
+    {
+      "path": "fixtures/career_brief.example.json",
+      "bytes": 651,
+      "sha256": "e229339c93195db5458432bc840c825455fc9a7474c7e077b4f02ed4d7eb508f"
+    },
+    {
+      "path": "fixtures/mock_jobs.json",
+      "bytes": 2264,
+      "sha256": "442e1bd1d5a3e9e6ab81af199e8707c5ffd7adc288ba53e73c41ab48e949c9d8"
+    },
+    {
+      "path": "fixtures/mock_submission_result.json",
+      "bytes": 517,
+      "sha256": "6569e56a6dec40493877bc7e94e7b7fc73e55a5c7603e1af856855908f752e2a"
+    },
+    {
+      "path": "prompts/P0_Architecture_and_Contract_Freeze.md",
+      "bytes": 2763,
+      "sha256": "bfa175d9cecebd8a117bf869b3032f4d1df7bc6de3724ccf026907ab9dfca5b6"
+    },
+    {
+      "path": "prompts/P1_Foundation_Profile_and_Data.md",
+      "bytes": 2730,
+      "sha256": "e0911ac82f05de62e5fb7260724b0fe71e67f1a888739872502645ee65fb6621"
+    },
+    {
+      "path": "prompts/P2_Job_Scout_and_Deduplication.md",
+      "bytes": 2659,
+      "sha256": "a1cc6cbdbc4048c2c0d485c424dab1943d37c716daa3f0f49cab8ab70597705e"
+    },
+    {
+      "path": "prompts/P3_Eligibility_Scoring_and_Explainability.md",
+      "bytes": 2286,
+      "sha256": "bd5ace28fa977655dfdae63a8fb6a87e676a011876036b50797c10bdac9cb1cf"
+    },
+    {
+      "path": "prompts/P4_Evidence_Based_CV_Tailoring.md",
+      "bytes": 2369,
+      "sha256": "4550495ceaf8c60fa3af858ca8079e35489ccaa0e9def663eef9810d9f3dd73c"
+    },
+    {
+      "path": "prompts/P5_Approval_Dashboard_and_Audit.md",
+      "bytes": 2154,
+      "sha256": "df3367258054ca7401ab95f9430c4330172954e21cce09eeb87d9bb38b388623"
+    },
+    {
+      "path": "prompts/P6_Execution_Adapters_and_Tracking.md",
+      "bytes": 2786,
+      "sha256": "b88800607ba0729555558e68e980016c618f1ab1ed06d69aed0e8a73c7cf59e5"
+    },
+    {
+      "path": "prompts/P7_Deploy_UAT_and_Operations.md",
+      "bytes": 2763,
+      "sha256": "c2b05c5b5bc42c4a40b171c3b6878ddf2885136e7a10b7deba47916951e2b73c"
+    },
+    {
+      "path": "scripts/validate_kit.py",
+      "bytes": 2003,
+      "sha256": "4bb7b0fb4908c8f87d1675b7e704a5f91dd57ba9cbbf216914d4c3811946554f"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "fixture": true,
+  "profile_label": "Synthetic career brief - NOT A VERIFIED RESUME",
+  "target_market": "Singapore",
+  "target_start": "2027-01",
+  "target_duration_months": 6,
+  "tracks": [
+    "AI Product Strategy",
+    "AI Transformation",
+    "Innovation Strategy",
+    "Growth/Fintech Strategy"
+  ],
+  "excluded_tracks": [
+    "Software Engineering only",
+    "Machine Learning Research only"
+  ],
+  "work_authorization": "UNKNOWN_REQUIRES_OWNER_CONFIRMATION",
+  "school_eligibility": "UNKNOWN_REQUIRES_OWNER_CONFIRMATION",
+  "candidate_facts": [],
+  "approval_policy": "PER_JOB_EXACT_PACKAGE_REQUIRED",
+  "live_submission_enabled": false
+}

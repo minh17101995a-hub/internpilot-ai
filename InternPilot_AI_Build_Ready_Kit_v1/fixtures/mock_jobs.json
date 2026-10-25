@@ -1,0 +1,71 @@
+[
+  {
+    "schema_version": "1.0",
+    "source": {
+      "provider": "fixture",
+      "source_key": "synthetic-board",
+      "status": "ok",
+      "checked_at": "2026-10-25T00:00:00Z",
+      "count": 3,
+      "error": null
+    },
+    "external_job_id": "fixture-001",
+    "canonical_key": "fixture:example-001",
+    "company": "Example Labs",
+    "title": "AI Strategy Intern",
+    "location": "Singapore",
+    "original_url": "https://example.org/careers/example-001",
+    "description_text": "Internship focused on AI strategy. Must be current student. Dates unspecified.",
+    "internship_type": "unknown",
+    "last_observed_at": "2026-10-25T00:00:00Z",
+    "limitations": [
+      "Synthetic fixture: do not use for real applications"
+    ]
+  },
+  {
+    "schema_version": "1.0",
+    "source": {
+      "provider": "fixture",
+      "source_key": "synthetic-board",
+      "status": "ok",
+      "checked_at": "2026-10-25T00:00:00Z",
+      "count": 3,
+      "error": null
+    },
+    "external_job_id": "fixture-002",
+    "canonical_key": "fixture:example-002",
+    "company": "Example Fintech",
+    "title": "Machine Learning Engineer",
+    "location": "Singapore",
+    "original_url": "https://example.org/careers/example-002",
+    "description_text": "Full-time engineering job requiring advanced ML deployment. Not an internship.",
+    "internship_type": "non_internship",
+    "last_observed_at": "2026-10-25T00:00:00Z",
+    "limitations": [
+      "Synthetic fixture: do not use for real applications"
+    ]
+  },
+  {
+    "schema_version": "1.0",
+    "source": {
+      "provider": "fixture",
+      "source_key": "synthetic-board",
+      "status": "ok",
+      "checked_at": "2026-10-25T00:00:00Z",
+      "count": 3,
+      "error": null
+    },
+    "external_job_id": "fixture-003",
+    "canonical_key": "fixture:example-003",
+    "company": "Example Product",
+    "title": "Innovation Project Intern",
+    "location": "Singapore",
+    "original_url": "https://example.org/careers/example-003",
+    "description_text": "Six-month Singapore business innovation internship, Jan-Jun 2027.",
+    "internship_type": "internship",
+    "last_observed_at": "2026-10-25T00:00:00Z",
+    "limitations": [
+      "Synthetic fixture: do not use for real applications"
+    ]
+  }
+]
