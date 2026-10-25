@@ -332,6 +332,8 @@ def phase_fixture(conn: Any, dsn: str, tag: str) -> None:
     before_runs = one(conn, "select count(*) from public.agent_runs where owner_id=%s and run_type like 'scan_%%'", owner)
     before_audit = one(conn, "select count(*) from public.audit_events where owner_id=%s and event_type='scan_completed'", owner)
 
+    pre_existing = one(conn, "select count(*) from public.jobs where owner_id=%s and source_id=%s", owner, sid)
+    say(f"  fixture jobs already present before scan 1: {pre_existing}")
     say("  -- scan 1")
     _wid1, run1 = enqueue_and_drain(conn, owner, f"scan_manual:p2-hosted:{tag}:1", f"{tag}-1", {"WORKER_MODE": "dry_run", "ENABLE_REAL_JOB_FETCH": "false"}, dsn)
     n = one(conn, "select count(*) from public.jobs where owner_id=%s and source_id=%s", owner, sid)
@@ -361,7 +363,8 @@ def phase_fixture(conn: Any, dsn: str, tag: str) -> None:
     check("consecutive_misses all 0 (all 12 re-seen)" + gate, persisted and one(conn, "select coalesce(max(consecutive_misses),0) from public.jobs where owner_id=%s and source_id=%s", owner, sid) == 0)
     check("no job marked stale/closed by discovery" + gate, persisted and one(conn, "select count(*) from public.jobs where owner_id=%s and source_id=%s and status<>'open'", owner, sid) == 0)
     if run1:
-        check("first scan inserted 12", (run1[2] or {}).get("inserted") == 12, json.dumps(run1[2]))
+        expected = 12 - pre_existing
+        check(f"first scan inserted {expected} (12 minus {pre_existing} already present)", (run1[2] or {}).get("inserted") == expected, json.dumps(run1[2]))
     say("  -- re-delivery of the same work item key is a no-op")
     require_idle(conn, "re-enqueue")
     n_items_before = one(conn, "select count(*) from public.work_items where owner_id=%s and idempotency_key=%s", owner, f"scan_manual:p2-hosted:{tag}:2")
