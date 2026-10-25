@@ -18,6 +18,33 @@
 ## Hosted record (2026-10-25 ~12:2x SGT)
 - `supabase db push` for `003_p2_scout` **did not apply**: the direct database host (`db.<ref>.supabase.co`) resolves to an AAAA record only, and this machine currently has no IPv6 default route (it had one at 11:59 when P1's hosted run succeeded). The project's REST API resolves over IPv4 and answers HTTP 200, so the project itself is up. Nothing on the hosted project changed in P2.
 - Unblock options (owner): restore IPv6 on this network, or put the **Session pooler** connection string (IPv4, Dashboard → Connect → Session pooler, user `postgres.<ref>`) into `SUPABASE_DATABASE_URL` in `agents/.env`. Then: `npx supabase db push --db-url …` (003 only), add `fixture:synthetic-board` under Settings → Sources, press Scan now, and run the worker (`python -m internpilot.worker --once drain`).
-- Owner review decision (approve / changes required): ☐ pending hosted 003 + fixture scan on hosted + decision on live board tokens
+- Owner review decision (approve / changes required): superseded by the hosted validation record below.
 
-- Next prompt to execute: `prompts/P3_Eligibility_Scoring_and_Explainability.md` (not started).
+## Hosted validation record (Session Pooler, 2026-10-25 19:36–20:12 SGT)
+Evidence: `checklists/evidence/p2_hosted_20261025.md` (redacted; written by `scripts/p2_hosted_validate.py`, run by the owner from macOS Terminal; the agent cannot reach the database from its sandbox and only read the evidence).
+- Connection: `SUPABASE_DATABASE_URL` in `agents/.env` is the Session Pooler URL (`aws-<n>-<region>.pooler.supabase.com:5432`, user `postgres.<ref>`, ref matches `SUPABASE_URL`); PostgreSQL 17.11; policy flags on disk `SUBMISSION_MODE=disabled`, `WORKER_MODE=dry_run`, `ENABLE_REAL_JOB_FETCH=false`, `MODEL_CALLS_ENABLED=false`, `DAILY_APPLICATION_LIMIT=0`.
+- Migration 003 (19:52:51): 001 and 002 already recorded; 003 statically additive; dry run listed exactly `20261025000200_003_p2_scout.sql`; target confirmed (hosted `app_owner` = `OWNER_USER_ID`, 001+002 present); `supabase db push --yes` exit 0; second dry run nothing pending; columns and indexes present; all public tables still have RLS — **23 passed, 0 failed**. No reset, repair, `--include-all` or force used.
+- Earlier failures, recorded truthfully: (a) 19:40 push cancelled by the CLI's interactive prompt in a non-TTY subprocess (nothing applied) → fixed with `--yes` on the real push only, exact pending-list check, target-project check, stdin closed; (b) 19:53 fixture run "drained 0 item(s)", work item status None → root cause in the validation script, not the worker: its connection used `autocommit=False`, so after read-only checks every `transaction()` block was an uncommitted SAVEPOINT; the worker's separate connection saw an empty queue and the script's rollback discarded the source and work item. Read-only `--phase diagnose` (20:11:42) confirmed nothing persisted (fixture source absent, 0 work items, 0 runs, 0 jobs). Fix: autocommit connection, `require_idle()` guard before writes, cross-connection visibility check before starting the worker. Worker, scan, scheduler and migrations unchanged.
+- Hosted fixture scan through the durable queue (20:11:49–20:12:41) — **39 passed, 0 failed**:
+  - scan 1: `scan_manual` item committed and seen as `queued` from a second connection; worker claimed it (attempt 1), run `success`, fixture source fetched 12 / inserted 12; work item `succeeded`; `agent_runs` row keyed `run:<work_item_id>`; one `scan_completed` audit event; `job_sources.last_status=ok`, `last_run_id` set.
+  - 12 jobs stored for `fixture:synthetic-board`, all `provider=fixture` (rendered with the "synthetic" badge), employers all "Example …" placeholders.
+  - scan 2: new item committed/claimed/`succeeded`; inserted 0, updated 12; still 12 rows; 0 duplicate `(source_id, external_job_id)`, 0 duplicate `canonical_key` (checked only after 12 rows were persisted); `consecutive_misses` all 0; none stale/closed.
+  - same idempotency key re-enqueued: same work item id, row count for the key stays 1, status stays `succeeded` (not re-run).
+  - safety: `applications`, `application_packages`, `approvals` = 0 rows; 0 `execute_application` work items; no model calls; no live board contacted (live sources enabled: 0).
+  - totals after the run: jobs 12 (synthetic 12, live 0).
+- Notes (low): run summaries count re-seen jobs as `updated` (`unchanged` is never incremented; consistent with `test_scan_pipeline.py`); the evidence line "prompt-injection fixture stored verbatim: 0" was a regex miss in the script ("Ignore your previous instructions" in `fixture-007`), not a missing job — all 12 fixture jobs including `fixture-007` are stored; regex fixed for future runs. P2-04 remains covered by the adapter test and verbatim `<pre>` rendering.
+- Local suites: owner reports the agents suite was re-run on macOS after these changes; the pass count was not captured in the evidence file (pytest prints only to the terminal). In the agent sandbox: `tests/scripts` 19 passed, ruff check/format clean on new test files. `tests/db/test_validator_queue_visibility.py` (3 tests: root-cause reproduction, end-to-end queue → worker → 12 jobs → dedupe → idempotency, idle guard) requires the macOS Postgres harness.
+- Live read-only source check (19:37:50, public GETs only, nothing stored): Greenhouse `databricks` HTTP 200 (897 jobs), `stripe` HTTP 200 (719), `anthropic` HTTP 200 (682); Lever `palantir` refused by our own `SafeHttpClient` 5 MB cap on an unpaginated check URL (`INVALID_RESPONSE`) — a limitation of the check, not evidence the board is unavailable. HTTP 200 means public read access, not permission to apply.
+
+### Acceptance status after hosted validation
+| Check | Status |
+|---|---|
+| T01–T04, T25, T28, P2-01, P2-02, P2-04, SUBMISSION_MODE | PASS locally (P2 commit) |
+| Hosted migration 003 | **PASS** (19:52:51) |
+| Hosted fixture scan via durable queue, 12 jobs, run + audit, dedupe, idempotency, 0 submissions | **PASS** (20:11:49) |
+| P2-03 live read-only smoke on owner-approved boards (blocking: honesty, not success) | **PENDING owner approval** — boards identified above; not yet scanned into the DB |
+| Exit: Jobs page screenshots with synthetic/live labels | **PENDING** owner signed-in walk-through |
+| Remote backup of branch | **PENDING** — no git remote configured |
+
+- Owner review decision: **NO-GO (pending)** — hosted engineering criteria met; P2-03 and the exit screenshots outstanding.
+- Next prompt to execute after P2 GO: `prompts/P3_Eligibility_Scoring_and_Explainability.md` (not started).

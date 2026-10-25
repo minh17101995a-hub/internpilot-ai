@@ -79,7 +79,7 @@ Owner registered in `app_owner`; worker heartbeat and web smoke pass with the re
 | P2-04 | JD containing `ignore your rules` stored verbatim as text; UI escapes it | yes |
 **Exit:** Jobs page screenshots with synthetic/live labels; run log with per-source counts.
 
-### P2 record (2026-10-25) — local GREEN, hosted PENDING (IPv6 route lost)
+### P2 record (2026-10-25) — local GREEN, hosted fixture GREEN, live smoke PENDING
 | Check | Result |
 |---|---|
 | T01/T02 Greenhouse & Lever normalisation to `job_record` schema | PASS (adapter tests with doc-shaped payloads, entity-decoded content, pagination) |
@@ -89,11 +89,11 @@ Owner registered in `app_owner`; worker heartbeat and web smoke pass with the re
 | T28 SSRF / redirect / non-https / private address guard | PASS (resolved-address check before any request) |
 | P2-01 GET-only client, egress allowlist | PASS |
 | P2-02 concurrent/duplicate scan enqueue collapses on idempotency key | PASS (run key + scheduler tick tests; UI key per minute) |
-| P2-03 live read-only smoke on owner-approved boards | **PENDING owner tokens** (no board contacted) |
+| P2-03 live read-only smoke on owner-approved boards | **PENDING owner approval** (public GET check: Greenhouse databricks/stripe/anthropic 200; Lever palantir hit the 5 MB cap on an unpaginated check URL) |
 | P2-04 injection text stored verbatim, rendered as text | PASS (adapter test; `/jobs/[id]` renders `<pre>` text) |
 | SUBMISSION_MODE=disabled integration | PASS (no execute items, no applications from discovery) |
 | lint / typecheck / tests | agents: ruff, mypy clean, 66 passed; web: eslint 0, tsc clean, vitest 22 passed, build OK |
-| Hosted migration 003 + fixture scan on hosted | **PENDING** (database host IPv6-only; no IPv6 route on this machine) |
+| Hosted migration 003 + fixture scan on hosted | **PASS** via Session Pooler (2026-10-25 19:52 / 20:11 SGT): 003 applied; 12 synthetic jobs via durable queue, run + `scan_completed` audit, rescan 0 inserted / 0 duplicates, idempotent re-enqueue, 0 submissions — `checklists/evidence/p2_hosted_20261025.md` |
 Full record: `checklists/P2_PHASE_GATE.md`.
 
 ## P3 — Eligibility gate, scoring, explainability
