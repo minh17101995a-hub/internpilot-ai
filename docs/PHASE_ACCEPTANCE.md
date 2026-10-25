@@ -44,6 +44,25 @@ SUBMISSION_MODE=disabled npm run dev
 | P1-10 (non-blocking) | pg_cron and Vault extensions available on the project | dashboard screenshot; if unavailable, record fallback (ADR-004/008) |
 **Exit:** all blocking pass; screenshots of login, profile, placeholder nav; `SUBMISSION_MODE=disabled` shown in Settings.
 
+### P1 record (2026-10-25, in progress)
+| Check | Result |
+|---|---|
+| P1-01 repo root + `.env.local` ignored | PASS |
+| P1-02 secret scan | pattern grep only (gitleaks not installed) — **PARTIAL** |
+| lint / typecheck / unit tests (web) | 0 problems / clean / 19 passed |
+| `next build` | OK; all private routes dynamic; proxy active |
+| ruff / mypy / pytest (agents) | clean / clean / 37 passed |
+| P1-03 migrations replayable via Supabase CLI on hosted project | **PENDING owner env** |
+| P1-04 P0 gap probes now fail | PASS (local harness) |
+| P1-05 approvals/audit immutability | PASS (local harness) |
+| P1-06 eligibility only via attested function | PASS (local harness) |
+| P1-07 fact edits audited, provenance kept | PASS (local harness) |
+| P1-09 no outbound network in tests | PASS (socket guard) |
+| T21 cross-identity isolation | PASS at DB level (local); **hosted PENDING** |
+| T22 signed URL expiry / public URL denied | **PENDING owner env** |
+| P1-10 pg_cron / Vault availability | **PENDING owner env** |
+Full record: `checklists/P1_PHASE_GATE.md`.
+
 ## P2 — Read-only job scout, dedupe, dashboard
 **Entry:** P1 signed; owner supplies ≥2 real Greenhouse/Lever board tokens for *permitted public boards* (UNVERIFIED input) or accepts fixture-only.
 **Startup (expected):** `ENABLE_REAL_JOB_FETCH=false pytest agents/tests/scout` then `ENABLE_REAL_JOB_FETCH=true WORKER_MODE=live_readonly python -m agents.worker --once scan_manual`.

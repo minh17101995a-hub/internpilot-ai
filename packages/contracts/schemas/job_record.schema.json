@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://internpilot.example/schemas/job_record/1.0",
+  "title": "job_record",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "greenhouse",
+            "lever",
+            "gmail_alert",
+            "career_page",
+            "manual",
+            "fixture"
+          ]
+        },
+        "source_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "partial",
+            "blocked",
+            "failed"
+          ]
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "source_key",
+        "status",
+        "checked_at",
+        "count"
+      ],
+      "additionalProperties": false
+    },
+    "external_job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonical_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "company": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "location": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "original_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "description_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "internship_type": {
+      "type": "string",
+      "enum": [
+        "internship",
+        "non_internship",
+        "unknown"
+      ]
+    },
+    "last_observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "source",
+    "external_job_id",
+    "canonical_key",
+    "company",
+    "title",
+    "original_url",
+    "internship_type",
+    "last_observed_at"
+  ],
+  "additionalProperties": false
+}

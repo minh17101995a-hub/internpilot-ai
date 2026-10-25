@@ -76,3 +76,9 @@ Contracts themselves: all four parse and `Draft202012Validator.check_schema` pas
 6. Triggers: immutability (`approvals`, `audit_events`, frozen package/resume columns), transition table, `updated_at`.
 7. Functions (SECURITY DEFINER, owner-checked, `SET search_path = public, pg_temp`): `approve_package`, `reject_package`, `request_package_revision`, `confirm_application_receipt`, `verify_fact`, `set_profile_eligibility`, `upsert_job_source`, `enqueue_work_item`, `enqueue_system_work` (pg_cron only, `SECURITY DEFINER` owned by a role pg_cron can use).
 8. Storage buckets + policies (§4). 9. Narrow `authenticated` UPDATE policies (G-RL1). 10. Revoke UPDATE/DELETE on `approvals`, `audit_events` from all roles except the migration owner.
+
+## 7. P1 implementation notes (2026-10-25)
+- `002_p0_review.sql` implements §6 and is exercised by `agents/tests/db` on a throwaway local PostgreSQL (stubbed `auth`/`storage` schemas). Hosted validation on a disposable Supabase project remains a P1 gate item.
+- `answers_sha256` is computed by the component that creates the package (worker, P4) using canonical JSON (`apps/web/src/lib/hash.ts` ↔ worker implementation in P4) and is protected by the frozen-columns trigger; `package_sha256` is recomputed inside the database (`compute_package_sha256`) from stored components and verified on approval. Hash parity between SQL and TypeScript is tested (`test_hash_parity.py`, `hash.test.ts`).
+- Consequence of immutable `audit_events`: deleting the owner's `auth.users` row cascades into `audit_events` and is refused by the trigger. Owner deletion / retention purge needs a dedicated, audited procedure (P7 runbook), never an ad-hoc `DELETE`.
+- Record-null gotcha fixed during P1: PL/pgSQL `record IS NOT NULL` is false when any column is null; functions use `FOUND` instead.
