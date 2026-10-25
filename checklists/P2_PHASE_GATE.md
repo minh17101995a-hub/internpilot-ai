@@ -74,3 +74,7 @@ Evidence: `checklists/evidence/p2_hosted_20261025.md` (redacted; written by `scr
 
 ## Open item tracked separately (not resolved)
 - **Next.js `Date.now()` blocking-route issue** (owner-reported; not reproduced, diagnosed or fixed by the agent). Context: `apps/web/next.config.ts` sets `cacheComponents: true`; server-rendered code that reads the clock includes `relativeAge()` in `apps/web/src/lib/format.ts` (default `now = Date.now()`, used by `/jobs`) and the heartbeat staleness check in `apps/web/src/lib/db/profile.ts` (line ~116). These are candidates, not a confirmed cause. Status: **OPEN**. It may affect the `/jobs` screenshot exit criterion; fix and verify separately (`next build`, signed-in render of `/jobs` and `/dashboard`) before P2 sign-off relies on those screenshots.
+
+## Live ingestion status (checked 2026-10-26 00:12–00:19 SGT)
+- Owner reported the one-time live read-only run complete. **No live-run entry exists in `checklists/evidence/p2_hosted_20261026.md`** (last entry: the 00:06 probe; file unchanged since 00:06). The script tests ran on macOS at 00:11:49 SGT; no live result could be verified. P2-03 remains **PENDING evidence**; no live counts are recorded here.
+- Hardening after this check: a Ctrl-C now records the interruption in the evidence file (exit 130) instead of exiting silently; `--phase diagnose` (read-only) now reports every source's enabled state and last status, jobs per provider with description counts, the five latest scan runs, unfinished work items, and checks that no live source is enabled. Script tests: 27 passed.

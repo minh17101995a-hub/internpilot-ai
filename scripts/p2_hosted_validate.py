@@ -400,6 +400,16 @@ def phase_diagnose(conn: Any) -> None:
     }
     for label, (sql, args) in q.items():
         say(f"  {label}: {one(conn, sql, *args)}")
+    for prov, tok, en, st, chk, err in conn.execute("select provider, site_token, enabled, last_status, last_checked_at, last_error from public.job_sources where owner_id=%s order by provider, site_token", (owner,)).fetchall():
+        say(f"  source {prov}:{tok} enabled={en} last_status={st} last_checked_at={chk} reason={str(err or '')[:160]}")
+    for prov, n, jd in conn.execute("select coalesce(raw_metadata->>'provider','?'), count(*), count(description_text) from public.jobs where owner_id=%s group by 1 order by 1", (owner,)).fetchall():
+        say(f"  jobs provider={prov} count={n} with_description={jd}")
+    for rid, rt, st, started, finished in conn.execute("select id, run_type, status, started_at, finished_at from public.agent_runs where owner_id=%s and run_type like 'scan_%%' order by started_at desc limit 5", (owner,)).fetchall():
+        say(f"  recent run {str(rid)[:8]}… {rt} status={st} started={started} finished={finished}")
+    for wid, kind, st, att, key in conn.execute("select id, kind, status, attempts, idempotency_key from public.work_items where owner_id=%s and status not in ('succeeded') order by created_at desc limit 10", (owner,)).fetchall():
+        say(f"  unfinished work_item {str(wid)[:8]}… {kind} status={st} attempts={att} key={key}")
+    live_on = one(conn, "select count(*) from public.job_sources where owner_id=%s and enabled and provider in ('greenhouse','lever','gmail_alert','career_page')", owner)
+    check("no live source is enabled", live_on == 0, f"enabled live sources={live_on}")
 
 
 def adapter_probe_url(provider: str, token: str) -> str:
@@ -587,6 +597,11 @@ def run() -> int:
 
     try:
         code = main()
+    except KeyboardInterrupt:
+        # phase_live's finally has already tried to disable live sources; record the interruption, then exit 130
+        check("script completed without an exception", False, "KeyboardInterrupt (interrupted by the operator)")
+        write_evidence()
+        return 130
     except Exception as e:  # noqa: BLE001 - recorded as a failure, never swallowed silently
         check("script completed without an exception", False, f"{type(e).__name__}: {str(e).splitlines()[0][:160] if str(e) else ''}")
         say("  traceback (redacted):\n" + "\n".join("    " + l for l in traceback.format_exc().rstrip().splitlines()[-12:]))

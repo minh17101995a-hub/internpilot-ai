@@ -474,3 +474,14 @@ def test_failed_disable_is_reported_not_swallowed(mod, monkeypatch):
 def test_no_option_keeps_live_sources_enabled():
     src = (ROOT / "scripts" / "p2_hosted_validate.py").read_text()
     assert "--keep-live-sources-enabled" not in src and "keep_enabled" not in src
+
+
+def test_ctrl_c_still_writes_evidence(mod, monkeypatch, tmp_path):
+    def interrupted():
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(mod, "main", interrupted)
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    assert mod.run() == 130
+    text = next((tmp_path / "checklists" / "evidence").glob("p2_hosted_*.md")).read_text()
+    assert "KeyboardInterrupt" in text
