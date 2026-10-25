@@ -11,14 +11,17 @@ No model calls and no outbound network happen in this module.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 import time
 from collections.abc import Callable
+from datetime import UTC
 from typing import Any
 
-from . import db
+from . import db, scheduler
 from .config import Settings, load_settings
+from .scan import run_scan
 
 log = logging.getLogger("internpilot.worker")
 
@@ -29,7 +32,24 @@ def handle_heartbeat(conn: Any, settings: Settings, item: db.WorkItem) -> None:
     db.record_heartbeat(conn, item.owner_id, settings.WORKER_ID, settings.redacted())
 
 
-HANDLERS: dict[str, Handler] = {"heartbeat": handle_heartbeat}
+def handle_scan(conn: Any, settings: Settings, item: db.WorkItem) -> None:
+    summary = run_scan(conn, settings, item.owner_id, item.kind, run_key=f"run:{item.id}")
+    conn.commit()
+    log.info(
+        "scan %s run=%s status=%s sources=%s",
+        item.kind,
+        summary.run_id,
+        summary.status,
+        [(s.provider, s.status, s.inserted, s.updated, s.error_code) for s in summary.sources],
+    )
+
+
+HANDLERS: dict[str, Handler] = {
+    "heartbeat": handle_heartbeat,
+    "scan_daily": handle_scan,
+    "scan_priority": handle_scan,
+    "scan_manual": handle_scan,
+}
 
 
 def process_one(conn: Any, settings: Settings) -> bool:
@@ -73,7 +93,7 @@ def process_one(conn: Any, settings: Settings) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="internpilot-worker")
     g = parser.add_mutually_exclusive_group(required=True)
-    g.add_argument("--once", choices=["heartbeat", "drain"])
+    g.add_argument("--once", choices=["heartbeat", "drain", "scan"])
     g.add_argument("--loop", action="store_true")
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -104,8 +124,18 @@ def main(argv: list[str] | None = None) -> int:
                 n += 1
             log.info("drained %s item(s)", n)
             return 0
+        if args.once == "scan":
+            from datetime import datetime
+
+            key = f"scan_manual:{owner}:{datetime.now(UTC):%Y-%m-%dT%H:%M}"
+            summary = run_scan(conn, settings, owner, "scan_manual", run_key=key)
+            conn.commit()
+            print(json.dumps(summary.as_dict(), indent=2))
+            return 0 if summary.status != "failed" else 1
         while True:
             db.record_heartbeat(conn, owner, settings.WORKER_ID, settings.redacted())
+            for kind in scheduler.tick(conn, settings, owner):
+                log.info("scheduler enqueued %s", kind)
             while process_one(conn, settings):
                 pass
             time.sleep(settings.WORKER_POLL_SECONDS)

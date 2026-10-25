@@ -27,7 +27,7 @@ def test_heartbeat_and_queue_semantics(pg_dsn):
                 "select public.enqueue_system_work(%s,'heartbeat','{}'::jsonb,'hb:1')", (A,)
             )
             conn.execute(
-                "select public.enqueue_system_work(%s,'scan_daily','{}'::jsonb,'scan:1')", (A,)
+                "select public.enqueue_system_work(%s,'render_package','{}'::jsonb,'rp:1')", (A,)
             )
             conn.commit()
             # two workers: each claim gets a different item; a third claim gets nothing
@@ -48,11 +48,11 @@ def test_heartbeat_and_queue_semantics(pg_dsn):
                 for r in conn.execute("select kind, status from public.work_items").fetchall()
             }
             assert rows["heartbeat"] == "succeeded"
-            assert rows["scan_daily"] == "queued", (
+            assert rows["render_package"] == "queued", (
                 "unhandled kinds are retried (bounded), not dropped"
             )
             err = conn.execute(
-                "select last_error from public.work_items where kind='scan_daily'"
+                "select last_error from public.work_items where kind='render_package'"
             ).fetchone()["last_error"]
             assert err.startswith("NOT_IMPLEMENTED")
         finally:

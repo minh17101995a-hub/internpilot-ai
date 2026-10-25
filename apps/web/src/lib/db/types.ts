@@ -51,4 +51,38 @@ export type AuditEventRow = {
   metadata: Record<string, unknown>;
 };
 
-export type AgentRunRow = { id: string; run_type: string; started_at: string; finished_at: string | null; status: string; result_summary: Record<string, unknown> };
+export type AgentRunRow = { id: string; run_type: string; started_at: string; finished_at: string | null; status: string; result_summary: Record<string, unknown>; source_summary?: Record<string, unknown>; errors?: unknown[] };
+
+export type JobSourceRow = {
+  id: string;
+  provider: "greenhouse" | "lever" | "gmail_alert" | "career_page" | "manual" | "fixture";
+  site_token: string;
+  config: Record<string, unknown>;
+  enabled: boolean;
+  last_checked_at: string | null;
+  last_status: "never" | "ok" | "partial" | "blocked" | "failed";
+  last_error: string | null;
+  last_run_id: string | null;
+  created_at: string;
+};
+
+export type JobRow = {
+  id: string;
+  source_id: string;
+  external_job_id: string;
+  canonical_key: string;
+  employer: string;
+  title: string;
+  location: string | null;
+  original_url: string;
+  description_text: string | null;
+  description_sha256: string | null;
+  status: "open" | "unverified" | "stale" | "closed";
+  internship_type: "internship" | "non_internship" | "unknown";
+  first_seen_at: string;
+  last_seen_at: string;
+  last_verified_at: string | null;
+  raw_metadata: { limitations?: string[]; provider?: string };
+  consecutive_misses: number;
+  job_sources?: { provider: JobSourceRow["provider"]; site_token: string } | null;
+};

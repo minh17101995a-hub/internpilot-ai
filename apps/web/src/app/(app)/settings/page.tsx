@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireOwner } from "@/lib/auth/require-owner";
 import { submissionModeForDisplay } from "@/lib/env";
 import { Badge, Card } from "@/components/ui";
@@ -28,7 +29,8 @@ export default async function SettingsPage() {
         </ul>
       </Card>
       <Card title="Sources, schedule, notifications">
-        <p className="text-sm text-zinc-600 dark:text-zinc-300"><Badge tone="warn">Not built yet</Badge> Source configuration arrives in P2, notification destinations in P5.</p>
+        <p className="text-sm"><Link className="underline" href="/settings/sources">Job sources</Link> — read-only Greenhouse / Lever boards and the synthetic fixture.</p>
+        <p className="mt-1 text-xs text-zinc-500">Schedule: daily 08:00 SGT from the worker scheduler (00:00 UTC). Notification destinations arrive in P5.</p>
       </Card>
     </div>
   );
