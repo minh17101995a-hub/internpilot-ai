@@ -33,13 +33,14 @@ Evidence: `checklists/evidence/p2_hosted_20261025.md` (redacted; written by `scr
   - safety: `applications`, `application_packages`, `approvals` = 0 rows; 0 `execute_application` work items; no model calls; no live board contacted (live sources enabled: 0).
   - totals after the run: jobs 12 (synthetic 12, live 0).
 - Notes (low): run summaries count re-seen jobs as `updated` (`unchanged` is never incremented; consistent with `test_scan_pipeline.py`); the evidence line "prompt-injection fixture stored verbatim: 0" was a regex miss in the script ("Ignore your previous instructions" in `fixture-007`), not a missing job — all 12 fixture jobs including `fixture-007` are stored; regex fixed for future runs. P2-04 remains covered by the adapter test and verbatim `<pre>` rendering.
-- Local suites: owner reports the agents suite was re-run on macOS after these changes; the pass count was not captured in the evidence file (pytest prints only to the terminal). In the agent sandbox: `tests/scripts` 19 passed, ruff check/format clean on new test files. `tests/db/test_validator_queue_visibility.py` (3 tests: root-cause reproduction, end-to-end queue → worker → 12 jobs → dedupe → idempotency, idle guard) requires the macOS Postgres harness.
+- Local suites (owner-run on macOS, 2026-10-25 23:04 SGT; evidence `checklists/evidence/p2_local_pytest.txt`, `p2_local_vitest.txt`): agents `pytest` **90 passed** (90 result markers, no F/E/s; = 66 P2 + 21 `tests/scripts` + 3 `tests/db/test_validator_queue_visibility.py` on the local Postgres harness; summary line suppressed by `-q` addopts), web `vitest` **22 passed** (5 files). Earlier note: the first post-fix run was not captured. In the agent sandbox: `tests/scripts` 19 passed, ruff check/format clean on new test files. `tests/db/test_validator_queue_visibility.py` (3 tests: root-cause reproduction, end-to-end queue → worker → 12 jobs → dedupe → idempotency, idle guard) requires the macOS Postgres harness.
 - Live read-only source check (19:37:50, public GETs only, nothing stored): Greenhouse `databricks` HTTP 200 (897 jobs), `stripe` HTTP 200 (719), `anthropic` HTTP 200 (682); Lever `palantir` refused by our own `SafeHttpClient` 5 MB cap on an unpaginated check URL (`INVALID_RESPONSE`) — a limitation of the check, not evidence the board is unavailable. HTTP 200 means public read access, not permission to apply.
 
 ### Acceptance status after hosted validation
 | Check | Status |
 |---|---|
 | T01–T04, T25, T28, P2-01, P2-02, P2-04, SUBMISSION_MODE | PASS locally (P2 commit) |
+| Final local suites | **PASS** — pytest 90, vitest 22 (23:04 SGT); adapter/net/config tests re-run by the agent in an isolated venv: 28 passed, 1 environment-only failure (DNS-less sandbox) |
 | Hosted migration 003 | **PASS** (19:52:51) |
 | Hosted fixture scan via durable queue, 12 jobs, run + audit, dedupe, idempotency, 0 submissions | **PASS** (20:11:49) |
 | P2-03 live read-only smoke on owner-approved boards (blocking: honesty, not success) | **PENDING owner approval** — boards identified above; not yet scanned into the DB |
