@@ -15,5 +15,9 @@
 - Acceptance criteria met / blocked: T01–T04, T25, T28, 100-scan idempotency, failed-source isolation, blocked-not-zero reporting, SUBMISSION_MODE test — **met locally**. Hosted: see record below. Live read-only smoke on two permitted boards — **blocked on owner tokens**.
 - Open risks / severity / mitigations: Greenhouse `company_name` is the board token unless the owner sets a display name (low); Lever `createdAt` not used (undocumented) (low); staleness threshold fixed at 3 (tunable later); daily schedule depends on the worker being always-on (ADR-002) — pg_cron alternative documented, not enabled.
 - Rollback / recovery: branch only; migration 003 is additive.
-- Owner review decision (approve / changes required): ☐ pending hosted record + live smoke decision
+## Hosted record (2026-10-25 ~12:2x SGT)
+- `supabase db push` for `003_p2_scout` **did not apply**: the direct database host (`db.<ref>.supabase.co`) resolves to an AAAA record only, and this machine currently has no IPv6 default route (it had one at 11:59 when P1's hosted run succeeded). The project's REST API resolves over IPv4 and answers HTTP 200, so the project itself is up. Nothing on the hosted project changed in P2.
+- Unblock options (owner): restore IPv6 on this network, or put the **Session pooler** connection string (IPv4, Dashboard → Connect → Session pooler, user `postgres.<ref>`) into `SUPABASE_DATABASE_URL` in `agents/.env`. Then: `npx supabase db push --db-url …` (003 only), add `fixture:synthetic-board` under Settings → Sources, press Scan now, and run the worker (`python -m internpilot.worker --once drain`).
+- Owner review decision (approve / changes required): ☐ pending hosted 003 + fixture scan on hosted + decision on live board tokens
+
 - Next prompt to execute: `prompts/P3_Eligibility_Scoring_and_Explainability.md` (not started).

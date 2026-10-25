@@ -79,6 +79,23 @@ Owner registered in `app_owner`; worker heartbeat and web smoke pass with the re
 | P2-04 | JD containing `ignore your rules` stored verbatim as text; UI escapes it | yes |
 **Exit:** Jobs page screenshots with synthetic/live labels; run log with per-source counts.
 
+### P2 record (2026-10-25) — local GREEN, hosted PENDING (IPv6 route lost)
+| Check | Result |
+|---|---|
+| T01/T02 Greenhouse & Lever normalisation to `job_record` schema | PASS (adapter tests with doc-shaped payloads, entity-decoded content, pagination) |
+| T03 100 repeated fixture scans → no duplicates | PASS (12 rows, 100 run records, local Postgres harness) |
+| T04 429 / timeout / 5xx bounded retries, Retry-After honoured | PASS (`test_net.py`) |
+| T25 failed/blocked source never closes or stales jobs | PASS; staleness only after 3 successful misses; `closed` never set |
+| T28 SSRF / redirect / non-https / private address guard | PASS (resolved-address check before any request) |
+| P2-01 GET-only client, egress allowlist | PASS |
+| P2-02 concurrent/duplicate scan enqueue collapses on idempotency key | PASS (run key + scheduler tick tests; UI key per minute) |
+| P2-03 live read-only smoke on owner-approved boards | **PENDING owner tokens** (no board contacted) |
+| P2-04 injection text stored verbatim, rendered as text | PASS (adapter test; `/jobs/[id]` renders `<pre>` text) |
+| SUBMISSION_MODE=disabled integration | PASS (no execute items, no applications from discovery) |
+| lint / typecheck / tests | agents: ruff, mypy clean, 66 passed; web: eslint 0, tsc clean, vitest 22 passed, build OK |
+| Hosted migration 003 + fixture scan on hosted | **PENDING** (database host IPv6-only; no IPv6 route on this machine) |
+Full record: `checklists/P2_PHASE_GATE.md`.
+
 ## P3 — Eligibility gate, scoring, explainability
 **Entry:** P2 signed; `ANTHROPIC_API_KEY` present **only** in worker env; model id pinned in config; owner has confirmed (or left `unknown`) work authorisation and school eligibility via the attested UI (never inferred).
 **Startup (expected):** `MODEL_CALLS_ENABLED=false pytest agents/tests/evaluate` (deterministic rules) then `MODEL_CALLS_ENABLED=true pytest -m live_model` (≤ 35 calls, cost recorded).
