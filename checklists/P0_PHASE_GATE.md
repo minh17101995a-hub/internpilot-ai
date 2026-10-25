@@ -1,6 +1,6 @@
 # Phase Gate Sign-off — P0 Architecture & Contract Freeze
 - Phase/prompt: P0 — `prompts/P0_Architecture_and_Contract_Freeze.md`
-- Commit SHA / PR / deployment URL: **none** — the kit folder is not a git repository (its parent `~` is an uncommitted stray repo); nothing committed; nothing deployed.
+- Commit SHA / PR / deployment URL: import commit `6b7b5bf` in new private repo `~/code/internpilot-ai` (created 2026-10-25 after P0 review; the original Downloads kit folder was never a repo). No remote yet; nothing deployed.
 - Files changed: created `docs/ADR_DECISIONS.md`, `docs/API_ENDPOINTS.md`, `docs/DB_REVIEW.md`, `docs/SOURCE_INTEGRATION.md`, `docs/SUBMISSION_POLICY.md`, `docs/PHASE_ACCEPTANCE.md`, `docs/OWNER_INPUTS_UNVERIFIED.md`, `docs/evidence/P0_db_probes.sql`, `docs/evidence/P0_supabase_auth_stub.sql`, `docs/evidence/P0_db_probe_output.txt`, `checklists/P0_PHASE_GATE.md`. No kit file modified; `MANIFEST.json` not updated (new files are unlisted by design until the owner regenerates it).
 - Commands executed / raw test results: see `docs/PHASE_ACCEPTANCE.md` → P0 record and `docs/evidence/P0_db_probe_output.txt`. Kit validator PASS; manifest 34/34 OK; migration applies (exit 0), replay fails on policies; 11 schema gaps found by probe; 5 documentation pages fetched.
 - Demonstrated user flow / screenshots: none (design only).
