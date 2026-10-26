@@ -162,3 +162,107 @@ def test_bench_reports_timings_headroom_and_flags_rows_synthetic(pg_dsn, owner, 
         "benchmark source disabled afterwards",
     ):
         assert expected in names
+
+
+# ---- dry-run-first cleanup of exactly the benchmark rows ---------------------------------------------------------
+def _seed_bench(pg_dsn, v, rows):
+    with v.connect(pg_dsn) as conn:
+        v.phase_bench(conn, pg_dsn, "seed", rows)
+    v.RESULTS.clear()
+    v.LINES.clear()
+
+
+def _counts(pg_dsn):
+    return q(
+        pg_dsn,
+        "select (select count(*) from public.jobs where owner_id=%s and employer='Example Benchmark Co'),"
+        " (select count(*) from public.jobs where owner_id=%s and employer<>'Example Benchmark Co'),"
+        " (select count(*) from public.audit_events where owner_id=%s and event_type='benchmark_rows_deleted')",
+        B,
+        B,
+        B,
+    )[0]
+
+
+def test_cleanup_dry_run_changes_nothing(pg_dsn, owner, v):
+    _seed_bench(pg_dsn, v, 40)
+    before = _counts(pg_dsn)
+    with v.connect(pg_dsn) as conn:
+        v.phase_cleanup_bench(conn, approve=False, expected=40)
+    assert _counts(pg_dsn) == before
+    assert any("DRY RUN complete" in line for line in v.LINES)
+    assert all(ok for n, ok, _ in v.RESULTS if n.startswith("precondition"))
+
+
+def test_cleanup_deletes_exactly_the_benchmark_rows_and_audits(pg_dsn, owner, v):
+    _seed_bench(pg_dsn, v, 40)
+    with psycopg.connect(pg_dsn, autocommit=True) as c:  # an unrelated synthetic board must survive
+        c.execute(
+            "insert into public.job_sources(owner_id, provider, site_token, enabled, config) values (%s,'fixture','synthetic-board',false,'{}'::jsonb)",
+            (B,),
+        )
+    others_before = _counts(pg_dsn)[1]
+    with v.connect(pg_dsn) as conn:
+        v.phase_cleanup_bench(conn, approve=True, expected=40)
+    assert [n for n, ok, _ in v.RESULTS if not ok] == []
+    bench, others, audits = _counts(pg_dsn)
+    assert (bench, audits) == (0, 1)
+    assert others == others_before, "no other job touched"
+    assert (
+        q(
+            pg_dsn,
+            "select enabled from public.job_sources where owner_id=%s and site_token='synthetic-bench'",
+            B,
+        )[0][0]
+        is False
+    )
+
+
+def test_cleanup_refuses_when_count_differs(pg_dsn, owner, v):
+    _seed_bench(pg_dsn, v, 40)
+    before = _counts(pg_dsn)
+    with v.connect(pg_dsn) as conn:
+        v.phase_cleanup_bench(conn, approve=True, expected=2400)
+    assert _counts(pg_dsn) == before
+    assert any(n == "precondition: exactly 2400 rows in scope" and not ok for n, ok, _ in v.RESULTS)
+
+
+def test_cleanup_refuses_when_a_benchmark_job_is_referenced(pg_dsn, owner, v):
+    """applications/job_evaluations cascade on job delete: any reference must block the cleanup."""
+    _seed_bench(pg_dsn, v, 40)
+    with psycopg.connect(pg_dsn, autocommit=True) as c:
+        job_id = c.execute(
+            "select id from public.jobs where owner_id=%s and employer='Example Benchmark Co' limit 1",
+            (B,),
+        ).fetchone()[0]
+        c.execute(
+            "set session_replication_role = replica"
+        )  # bypass the profile FK for this synthetic reference only
+        c.execute(
+            "insert into public.job_evaluations(owner_id, job_id, profile_id, eligibility) values (%s,%s,%s,'needs_review')",
+            (B, job_id, uuid.uuid4()),
+        )
+    before = _counts(pg_dsn)
+    with v.connect(pg_dsn) as conn:
+        v.phase_cleanup_bench(conn, approve=True, expected=40)
+    assert _counts(pg_dsn) == before
+    assert any("job_evaluations" in n and not ok for n, ok, _ in v.RESULTS)
+
+
+def test_cleanup_refuses_while_the_benchmark_source_is_enabled(pg_dsn, owner, v):
+    _seed_bench(pg_dsn, v, 40)
+    with psycopg.connect(pg_dsn, autocommit=True) as c:
+        c.execute(
+            "update public.job_sources set enabled=true where owner_id=%s and site_token='synthetic-bench'",
+            (B,),
+        )
+    before = _counts(pg_dsn)
+    with v.connect(pg_dsn) as conn:
+        v.phase_cleanup_bench(conn, approve=True, expected=40)
+    assert _counts(pg_dsn) == before
+
+
+def test_only_generated_fixtures_are_synthetic_not_manual_jobs():
+    from internpilot.scan import SYNTHETIC_PROVIDERS
+
+    assert SYNTHETIC_PROVIDERS == frozenset({"fixture"})

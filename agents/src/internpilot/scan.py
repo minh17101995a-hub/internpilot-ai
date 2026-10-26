@@ -26,7 +26,9 @@ from .sources import LIVE_PROVIDERS, REGISTRY, SourceConfig, SourceRunResult
 from .text import location_signal, sha256_text
 
 STALE_AFTER_MISSES = 3
-SYNTHETIC_PROVIDERS = frozenset({"fixture", "manual"})  # same set the web UI labels "synthetic"
+# Only generated fixtures are synthetic. Manually added jobs are NOT synthetic by default: a future controlled workflow
+# will let the owner verify genuine manual opportunities (P3 must exclude synthetic and unverified manual records).
+SYNTHETIC_PROVIDERS = frozenset({"fixture"})
 
 
 @dataclass

@@ -704,6 +704,65 @@ def phase_bench(conn: Any, dsn: str, tag: str, rows: int) -> None:
             say("  synthetic rows remain (provider=fixture, raw_metadata.synthetic=true, employer 'Example Benchmark Co')")
 
 
+BENCH_EMPLOYER = "Example Benchmark Co"
+BENCH_EXPECTED_ROWS = 2400
+JOB_REFERENCING_TABLES = ("job_evaluations", "resume_versions", "application_packages", "applications", "approvals")
+
+
+def phase_cleanup_bench(conn: Any, approve: bool, expected: int = BENCH_EXPECTED_ROWS) -> None:
+    """Delete exactly the synthetic benchmark rows (dry run unless approved). Scope: jobs of the disabled
+    fixture:synthetic-bench source with employer 'Example Benchmark Co', external ids 'bench-*', provider fixture.
+    Refuses if anything references those jobs (applications/job_evaluations would otherwise cascade), if the count
+    differs from `expected`, or if any scan could be running. Keeps the source row and all run/audit history."""
+    say(f"## cleanup-bench ({'APPROVED: will execute' if approve else 'DRY RUN: no changes'}; expected {expected} rows)")
+    owner = one(conn, "select owner_id from public.app_owner limit 1")
+    src = conn.execute("select id, enabled from public.job_sources where owner_id=%s and provider=%s and site_token=%s",
+                       (owner, *BENCH_SOURCE)).fetchone()
+    if not check("benchmark source exists", src is not None):
+        return
+    sid, enabled = src
+    scope = ("from public.jobs where owner_id=%s and source_id=%s and employer=%s and external_job_id like 'bench-%%' "
+             "and raw_metadata->>'provider' = 'fixture'")
+    args = (owner, sid, BENCH_EMPLOYER)
+    n = one(conn, "select count(*) " + scope, *args)
+    others_on_source = one(conn, "select count(*) from public.jobs where source_id=%s", sid) - n
+    say(f"  benchmark source {str(sid)[:8]}… enabled={enabled}; rows in scope={n}; other rows on that source={others_on_source}")
+    ok = True
+    ok &= check("precondition: benchmark source is disabled", enabled is False)
+    ok &= check(f"precondition: exactly {expected} rows in scope", n == expected, f"rows={n}")
+    ok &= check("precondition: no out-of-scope rows on the benchmark source", others_on_source == 0, f"others={others_on_source}")
+    for t in JOB_REFERENCING_TABLES:
+        refs = one(conn, f"select count(*) from public.{t} r where r.job_id in (select id {scope})", *args)
+        ok &= check(f"precondition: no {t} rows reference benchmark jobs (would cascade or block)", refs == 0, f"rows={refs}")
+    ok &= check("precondition: no queued or leased work items", one(conn, "select count(*) from public.work_items where owner_id=%s and status in ('queued','leased')", owner) == 0)
+    ok &= check("precondition: no agent run is still running", one(conn, "select count(*) from public.agent_runs where owner_id=%s and status='running'", owner) == 0)
+    ok &= check("precondition: no worker database session is open", not _worker_sessions(conn))
+    ok &= check("precondition: per-owner scan lock is free", _scan_lock_free(conn, owner))
+    ok &= check("precondition: no live source is enabled", one(conn, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDER_SET}", owner) == 0)
+    total_before = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
+    say("  plan (one transaction, nothing else touched):")
+    say(f"    1. delete {scope.replace('%s', '?').replace('%%', '%')} — expect exactly {expected} rows, otherwise roll back")
+    say("    2. append audit event benchmark_rows_deleted (entity: the benchmark source) with the count")
+    say(f"    kept: the disabled benchmark source row, all other jobs ({total_before - n}), all work items, agent runs and audit history")
+    if not ok:
+        say("  REFUSED: preconditions not met; nothing changed")
+        return
+    if not approve:
+        say("  DRY RUN complete: nothing changed. Re-run with --i-approve-cleanup to execute this plan.")
+        return
+    require_idle(conn, "cleanup-bench")
+    with conn.transaction():
+        deleted = conn.execute("delete " + scope + " returning id", args).rowcount
+        if deleted != expected:
+            raise RuntimeError(f"cleanup guard failed: deleted {deleted}, expected {expected}; rolled back")
+        conn.execute("select public.log_audit(%s,'system','benchmark_rows_deleted','job_source',%s,%s::jsonb)",
+                     (owner, sid, json.dumps({"deleted": deleted, "employer": BENCH_EMPLOYER,
+                                              "procedure": "p2_hosted_validate --phase cleanup-bench (owner-approved)"})))
+    check("benchmark rows removed", one(conn, "select count(*) " + scope, *args) == 0)
+    check("all other jobs unchanged", one(conn, "select count(*) from public.jobs where owner_id=%s", owner) == total_before - expected)
+    check("benchmark source row kept (disabled)", one(conn, "select enabled from public.job_sources where id=%s", sid) is False)
+
+
 def phase_live_check() -> None:
     """Public read-only GETs of the exact adapter URLs through the repo's SafeHttpClient (5 MB cap, allowlist,
     SSRF guard, 1 req/s). No database access, nothing stored. Predicts whether the live scan can succeed."""
@@ -820,7 +879,7 @@ def phase_live(conn: Any, dsn: str, tag: str) -> None:
 # ----------------------------------------------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "bench", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
+    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "bench", "cleanup-bench", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
     ap.add_argument("--apply", action="store_true", help="migrate: actually push 003 (otherwise dry run)")
     ap.add_argument("--i-approve-live-read-only-fetch", action="store_true", help="required for --phase live")
     ap.add_argument("--worker-timeout", type=int, default=2700, help="seconds before SIGTERM (then SIGKILL after 60 s)")
@@ -828,6 +887,7 @@ def main() -> int:
     ap.add_argument("--i-approve-recovery", action="store_true", help="recover: execute the shown plan (otherwise dry run)")
     ap.add_argument("--expect-run", action="append", help="recover: approved agent_run id (repeatable); required to execute")
     ap.add_argument("--bench-rows", type=int, default=2400, help=f"bench: synthetic rows (max {BENCH_MAX_ROWS})")
+    ap.add_argument("--i-approve-cleanup", action="store_true", help="cleanup-bench: execute (otherwise dry run)")
     a = ap.parse_args()
     WORKER["timeout"] = max(60, a.worker_timeout)
     tag = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -859,6 +919,8 @@ def main() -> int:
                 if not a.work_item:
                     say("refusing: --phase recover needs --work-item <id prefix>"); return 2
                 phase_recover(conn, dsn, a.work_item, a.i_approve_recovery, a.expect_run)
+            if a.phase == "cleanup-bench":
+                phase_cleanup_bench(conn, a.i_approve_cleanup)
             if a.phase == "bench":
                 have = {r[0] for r in conn.execute("select version from supabase_migrations.schema_migrations").fetchall()}
                 if MIG["003"] in have:
