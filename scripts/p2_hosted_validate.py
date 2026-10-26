@@ -487,10 +487,32 @@ def _runs_for_item(conn: Any, owner: Any, item_id: Any) -> list[Any]:
         (owner, f"run:{item_id}", f"run:{item_id}:a%")).fetchall()
 
 
-def phase_investigate(conn: Any) -> None:
+def show_work_item(conn: Any, owner: Any, item_id: str) -> None:
+    """Read-only: one work item in any status, all its runs, and the audit events that reference them."""
+    if not check("work item id is a full UUID", re.fullmatch(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", item_id) is not None, item_id[:40]):
+        return
+    row = conn.execute("select id, kind, status, attempts, leased_by, lease_expires_at, finished_at, last_error, idempotency_key "
+                       "from public.work_items where owner_id=%s and id=%s", (owner, item_id)).fetchone()
+    if not check("work item exists", row is not None):
+        return
+    say(f"  work_item {row[0]} kind={row[1]} status={row[2]} attempts={row[3]} leased_by={row[4]} lease_expires_at={row[5]} finished_at={row[6]}")
+    say(f"    last_error={row[7]}")
+    runs = _runs_for_item(conn, owner, row[0])
+    for rid, rkey, rst, started, finished, ssum, errs in runs:
+        say(f"  agent_run {rid} key={rkey} status={rst} started={started} finished={finished} errors={json.dumps(errs)[:300]}")
+    ids = [row[0]] + [r[0] for r in runs]
+    for occurred, actor, et, ent, eid, meta in conn.execute(
+            "select occurred_at, actor, event_type, entity_type, entity_id, metadata from public.audit_events "
+            "where owner_id=%s and entity_id = any(%s) order by occurred_at", (owner, ids)).fetchall():
+        say(f"  audit {occurred} actor={actor} {et} {ent}={str(eid)[:8]}… metadata={json.dumps(meta)[:200]}")
+
+
+def phase_investigate(conn: Any, item_id: str | None = None) -> None:
     """Read-only: everything needed to decide whether an unfinished work item is safe to recover."""
     say("## investigate (read-only)")
     owner = one(conn, "select owner_id from public.app_owner limit 1")
+    if item_id:
+        show_work_item(conn, owner, item_id)
     items = conn.execute(
         "select id, kind, idempotency_key, status, attempts, max_attempts, leased_by, lease_expires_at, "
         "extract(epoch from now() - lease_expires_at), created_at, last_error, run_after "
@@ -815,7 +837,7 @@ def main() -> int:
             if a.phase == "diagnose":
                 phase_diagnose(conn)
             if a.phase == "investigate":
-                phase_investigate(conn)
+                phase_investigate(conn, a.work_item)
             if a.phase == "recover":
                 if not a.work_item:
                     say("refusing: --phase recover needs --work-item <id prefix>"); return 2

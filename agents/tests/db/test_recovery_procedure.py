@@ -246,3 +246,24 @@ def test_execute_refuses_wrong_run_id(pg_dsn, stuck, v):
     with v.connect(pg_dsn) as conn:
         v.phase_recover(conn, pg_dsn, str(wid), approve=True, expect_runs=[str(uuid.uuid4())])
     assert state(pg_dsn, wid, rid) == before
+
+
+def test_investigate_shows_a_recovered_item_its_run_and_audit_events(pg_dsn, stuck, v):
+    wid, rid = stuck
+    with v.connect(pg_dsn) as conn:
+        v.phase_recover(conn, pg_dsn, str(wid), approve=True, expect_runs=[str(rid)])
+    v.LINES.clear()
+    before = state(pg_dsn, wid, rid)
+    with v.connect(pg_dsn) as conn:
+        v.phase_investigate(conn, str(wid))
+    assert state(pg_dsn, wid, rid) == before, "read-only"
+    text = "\n".join(v.LINES)
+    assert f"work_item {wid}" in text and "status=dead" in text and "INTERRUPTED" in text
+    assert f"agent_run {rid}" in text and "status=failed" in text
+    assert "work_item_recovered" in text and "agent_run_marked_failed" in text
+
+
+def test_investigate_item_view_rejects_partial_ids(pg_dsn, stuck, v):
+    with v.connect(pg_dsn) as conn:
+        v.phase_investigate(conn, "051cd0d1")
+    assert any(n == "work item id is a full UUID" and not ok for n, ok, _ in v.RESULTS)
