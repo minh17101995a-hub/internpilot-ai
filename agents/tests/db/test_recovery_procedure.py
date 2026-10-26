@@ -112,7 +112,7 @@ def test_recover_dry_run_changes_nothing(pg_dsn, stuck, v):
 def test_recover_executes_guarded_transition_with_audit_and_no_deletes(pg_dsn, stuck, v):
     wid, rid = stuck
     with v.connect(pg_dsn) as conn:
-        v.phase_recover(conn, pg_dsn, str(wid)[:8], approve=True)
+        v.phase_recover(conn, pg_dsn, str(wid)[:8], approve=True, expect_runs=[str(rid)])
     (item_status, last_error, finished), (run_status, errors), audits, counts = state(
         pg_dsn, wid, rid
     )
@@ -206,3 +206,43 @@ def test_validation_refuses_to_drain_while_another_item_is_claimable(pg_dsn, stu
         _wid, run = v.enqueue_and_drain(conn, D, "scan_manual:p2-hosted:guard", "guard", {}, pg_dsn)
     assert started == [] and run is None
     assert any(n.startswith("no other claimable work items") and not ok for n, ok, _ in v.RESULTS)
+
+
+# ---- execution is bound to the owner-approved run id ------------------------------------------------------------
+def test_execute_requires_expect_run(pg_dsn, stuck, v):
+    wid, rid = stuck
+    before = state(pg_dsn, wid, rid)
+    with v.connect(pg_dsn) as conn:
+        v.phase_recover(conn, pg_dsn, str(wid), approve=True)
+    assert state(pg_dsn, wid, rid) == before
+    assert any(
+        n == "precondition: --expect-run names the approved run(s)" and not ok
+        for n, ok, _ in v.RESULTS
+    )
+
+
+def test_execute_refuses_when_unfinished_runs_differ_from_approval(pg_dsn, stuck, v):
+    wid, rid = stuck
+    with psycopg.connect(
+        pg_dsn, autocommit=True
+    ) as c:  # a second unfinished run appeared after approval
+        c.execute(
+            "insert into public.agent_runs(owner_id, run_type, status, idempotency_key) values (%s,'scan_manual','running',%s)",
+            (D, f"run:{wid}:a2"),
+        )
+    before = state(pg_dsn, wid, rid)
+    with v.connect(pg_dsn) as conn:
+        v.phase_recover(conn, pg_dsn, str(wid), approve=True, expect_runs=[str(rid)])
+    assert state(pg_dsn, wid, rid) == before
+    assert any(
+        n == "precondition: unfinished runs are exactly the approved run(s)" and not ok
+        for n, ok, _ in v.RESULTS
+    )
+
+
+def test_execute_refuses_wrong_run_id(pg_dsn, stuck, v):
+    wid, rid = stuck
+    before = state(pg_dsn, wid, rid)
+    with v.connect(pg_dsn) as conn:
+        v.phase_recover(conn, pg_dsn, str(wid), approve=True, expect_runs=[str(uuid.uuid4())])
+    assert state(pg_dsn, wid, rid) == before

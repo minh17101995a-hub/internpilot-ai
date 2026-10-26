@@ -10,6 +10,7 @@ Invariants (docs/03_DATA_MODEL.md INV-08, docs/02 "Job identity and freshness"):
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -42,6 +43,9 @@ class SourceSummary:
     staled: int = 0
     error_code: str | None = None
     error_message: str | None = None
+    discover_ms: int = 0  # fetching + parsing (network for live providers)
+    persist_ms: int = 0  # database writes for this source
+    duration_ms: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         return self.__dict__.copy()
@@ -121,6 +125,7 @@ def run_scan(
         }
         src = SourceConfig(str(sid), provider, token, config or {}, known_descriptions=known)
         summary = SourceSummary(str(sid), provider, token, "failed")
+        t_start = time.monotonic()
         adapter = REGISTRY.get(provider)
         if adapter is None:
             summary.status, summary.error_code, summary.error_message = (
@@ -162,6 +167,7 @@ def run_scan(
                     error_code="ADAPTER_ERROR",
                     error_message=f"{type(e).__name__}: {e}"[:200],
                 )
+        t_discovered = time.monotonic()
         try:
             with conn.transaction():
                 _persist_source_result(conn, cur, owner_id, run_id, src, result, summary, now)
@@ -176,6 +182,10 @@ def run_scan(
                     "update public.job_sources set last_checked_at=%s, last_status='failed', last_error=%s, last_run_id=%s where id=%s",
                     (now, summary.error_message, run_id, sid),
                 )
+        t_end = time.monotonic()
+        summary.discover_ms = int((t_discovered - t_start) * 1000)
+        summary.persist_ms = int((t_end - t_discovered) * 1000)
+        summary.duration_ms = int((t_end - t_start) * 1000)
         summaries.append(summary)
         if on_source_done is not None:
             on_source_done(run_id, summaries)

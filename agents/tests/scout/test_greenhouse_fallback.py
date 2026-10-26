@@ -379,3 +379,26 @@ def test_location_signal_uses_explicit_evidence_only(loc, signal):
 )
 def test_detail_priority_keeps_relevant_non_intern_titles_reachable(title, tier):
     assert detail_priority(title) == tier
+
+
+# ---- synthetic benchmark generator ---------------------------------------------------------------------------------
+def test_benchmark_generator_is_synthetic_schema_valid_and_bounded():
+    from internpilot.sources import FixtureAdapter
+    from internpilot.sources.fixture import MAX_GENERATED
+
+    res = FixtureAdapter().discover(
+        SourceConfig("b", "fixture", "synthetic-bench", {"generate": 250}), Fake({}).client(), NOW
+    )
+    assert res.status == "ok" and len(res.items) == 250 and res.fetched == 250
+    assert len({r["external_job_id"] for r in res.items}) == 250
+    assert all(
+        r["company"] == "Example Benchmark Co"
+        and r["original_url"].startswith("https://example.invalid/")
+        for r in res.items
+    )
+    assert all(validate_job_record(r) == [] for r in res.items)
+    assert sum(r["internship_type"] == "internship" for r in res.items) == 25
+    big = FixtureAdapter().discover(
+        SourceConfig("b", "fixture", "synthetic-bench", {"generate": 99999}), Fake({}).client(), NOW
+    )
+    assert len(big.items) == MAX_GENERATED

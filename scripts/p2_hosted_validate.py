@@ -347,7 +347,9 @@ def enqueue_and_drain(conn: Any, owner: Any, key: str, tag: str, extra_env: dict
     if run:
         say(f"  run {str(run[0])[:8]}… status={run[1]} result={json.dumps(run[2])}")
         for sid, s in (run[3] or {}).items():
-            say(f"    source {s.get('provider')}:{s.get('site_token')} status={s.get('status')} fetched={s.get('fetched')} inserted={s.get('inserted')} updated={s.get('updated')} unchanged={s.get('unchanged')} invalid={s.get('invalid')} error={s.get('error_code')} {str(s.get('error_message') or '')[:100]}")
+            say(f"    source {s.get('provider')}:{s.get('site_token')} status={s.get('status')} fetched={s.get('fetched')} inserted={s.get('inserted')} updated={s.get('updated')} unchanged={s.get('unchanged')} invalid={s.get('invalid')} error={s.get('error_code')} discover_ms={s.get('discover_ms')} persist_ms={s.get('persist_ms')} {str(s.get('error_message') or '')[:100]}")
+        wall = one(conn, "select extract(epoch from finished_at - started_at) from public.agent_runs where id=%s", run[0])
+        say(f"  run wall time: {float(wall):.1f} s" if wall is not None else "  run wall time: unfinished")
     return wid, run
 
 
@@ -523,7 +525,7 @@ def phase_investigate(conn: Any) -> None:
     safety_counts(conn, owner)
 
 
-def phase_recover(conn: Any, dsn: str, prefix: str, approve: bool) -> None:
+def phase_recover(conn: Any, dsn: str, prefix: str, approve: bool, expect_runs: list[str] | None = None) -> None:
     """Owner-approved terminal transition for an interrupted scan work item: item leased -> dead, its unfinished runs
     running -> failed (INTERRUPTED), plus append-only audit events. Never deletes, resets or re-runs anything."""
     say(f"## recover (work item {prefix}…; {'APPROVED: will execute' if approve else 'DRY RUN: no changes'})")
@@ -540,7 +542,15 @@ def phase_recover(conn: Any, dsn: str, prefix: str, approve: bool) -> None:
     say(f"  work_item {iid} kind={kind} status={st} attempts={att} leased_by={by} lease_expires_at={exp} key={key}")
     for r in runs:
         say(f"  unfinished agent_run {r[0]} key={r[1]} started={r[3]}")
-    ok = True
+    found = sorted(str(r[0]) for r in runs)
+    if expect_runs is not None:
+        ok_runs = check("precondition: unfinished runs are exactly the approved run(s)",
+                        found == sorted(e.lower() for e in expect_runs), f"found={found}")
+    else:
+        ok_runs = not approve  # a dry run may omit --expect-run; executing requires it
+        if approve:
+            check("precondition: --expect-run names the approved run(s)", False, f"found={found}")
+    ok = ok_runs
     ok &= check("precondition: kind is a scan", kind in ("scan_manual", "scan_daily", "scan_priority"), kind)
     ok &= check("precondition: item is leased (not terminal)", st == "leased", st)
     ok &= check(f"precondition: lease expired at least {RECOVERY_MIN_EXPIRED_SECONDS} s ago",
@@ -595,6 +605,64 @@ def adapter_probe_url(provider: str, token: str) -> str:
     if provider == "greenhouse":
         return f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"
     return f"https://api.lever.co/v0/postings/{token}?mode=json&limit=100&skip=0"
+
+
+BENCH_SOURCE = ("fixture", "synthetic-bench")
+BENCH_MAX_ROWS = 5000
+LIVE_ROWS_ESTIMATE = 2500  # ~896 + 719 + 682 Greenhouse listings (00:06 probe) + Palantir postings
+
+
+def phase_bench(conn: Any, dsn: str, tag: str, rows: int) -> None:
+    """Synthetic volume benchmark through the real worker queue (no network, no live source): measures batched write
+    throughput over the Session Pooler before any new live run. Rows are clearly synthetic ('Example Benchmark Co',
+    provider=fixture) and remain stored; the benchmark source is disabled again afterwards (finally)."""
+    rows = max(1, min(int(rows), BENCH_MAX_ROWS))
+    say(f"## bench ({rows} synthetic rows through the worker queue; no network)")
+    owner = one(conn, "select owner_id from public.app_owner limit 1")
+    if not check("no live source is enabled", one(conn, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDER_SET}", owner) == 0):
+        say("  benchmark NOT started")
+        return
+    sid = None
+    try:
+        sid = upsert_source(conn, owner, *BENCH_SOURCE, {"generate": rows}, "P2 synthetic write benchmark (owner-reviewed)")
+        enabled = sorted(f"{r[0]}:{r[1]}" for r in conn.execute("select provider, site_token from public.job_sources where owner_id=%s and enabled", (owner,)).fetchall())
+        if not check("only synthetic (fixture) sources are enabled", all(e.startswith("fixture:") for e in enabled), ", ".join(enabled)):
+            return
+        before = one(conn, "select count(*) from public.jobs where source_id=%s", sid)
+        results = []
+        for n, label in ((1, "first scan"), (2, "rescan (updates)")):
+            _wid, run = enqueue_and_drain(conn, owner, f"scan_manual:p2-bench:{tag}:{n}", f"bench-{tag}-{n}",
+                                          {"WORKER_MODE": "dry_run", "ENABLE_REAL_JOB_FETCH": "false"}, dsn)
+            if run is None:
+                say("  benchmark stopped: the scan did not complete")
+                return
+            src = (run[3] or {}).get(str(sid), {})
+            wall = one(conn, "select extract(epoch from finished_at - started_at) from public.agent_runs where id=%s", run[0])
+            persist_s = (src.get("persist_ms") or 0) / 1000
+            rate = (src.get("inserted", 0) + src.get("updated", 0)) / persist_s if persist_s else float("inf")
+            say(f"  {label}: run wall={float(wall or 0):.1f} s; bench source persist={persist_s:.1f} s, inserted={src.get('inserted')}, "
+                f"updated={src.get('updated')}, ~{rate:.0f} rows/s")
+            results.append((src, persist_s))
+        after = one(conn, "select count(*) from public.jobs where source_id=%s", sid)
+        check(f"bench source holds exactly {rows} rows", after == rows, f"rows={after}")
+        check("first scan inserted the missing rows only", results[0][0].get("inserted") == rows - before, f"inserted={results[0][0].get('inserted')} expected={rows - before}")
+        check("rescan inserted 0 (idempotent)", results[1][0].get("inserted") == 0)
+        a, b = dupes(conn, owner)
+        check("no duplicate (source_id, external_job_id)", a == 0, f"dupes={a}")
+        check("no duplicate canonical_key", b == 0, f"dupes={b}")
+        per_row = max(r[1] for r in results) / rows
+        projected = per_row * LIVE_ROWS_ESTIMATE
+        say(f"  projection for the live scan: ~{LIVE_ROWS_ESTIMATE} rows x {per_row * 1000:.1f} ms/row ≈ {projected:.0f} s of writes "
+            f"(previously ~1,000 ms/row ≈ 2,500 s); plus ~3–5 min of rate-limited fetching")
+        check("projected live write time fits well inside the 2,400 s scan deadline (< 600 s)", projected < 600, f"{projected:.0f} s")
+        safety_counts(conn, owner)
+    finally:
+        if sid is not None:
+            require_idle(conn, "disable bench source")
+            with conn.transaction():
+                conn.execute("update public.job_sources set enabled=false where id=%s", (sid,))
+                conn.execute("select public.log_audit(%s,'system','job_source_disabled','job_source',%s,%s::jsonb)", (owner, sid, json.dumps({"reason": "P2 benchmark finished"})))
+            say("  benchmark source disabled; synthetic rows remain (provider=fixture, shown with the synthetic badge)")
 
 
 def phase_live_check() -> None:
@@ -713,12 +781,14 @@ def phase_live(conn: Any, dsn: str, tag: str) -> None:
 # ----------------------------------------------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
+    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "bench", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
     ap.add_argument("--apply", action="store_true", help="migrate: actually push 003 (otherwise dry run)")
     ap.add_argument("--i-approve-live-read-only-fetch", action="store_true", help="required for --phase live")
     ap.add_argument("--worker-timeout", type=int, default=2700, help="seconds before SIGTERM (then SIGKILL after 60 s)")
     ap.add_argument("--work-item", help="recover: id prefix of the interrupted work item")
     ap.add_argument("--i-approve-recovery", action="store_true", help="recover: execute the shown plan (otherwise dry run)")
+    ap.add_argument("--expect-run", action="append", help="recover: approved agent_run id (repeatable); required to execute")
+    ap.add_argument("--bench-rows", type=int, default=2400, help=f"bench: synthetic rows (max {BENCH_MAX_ROWS})")
     a = ap.parse_args()
     WORKER["timeout"] = max(60, a.worker_timeout)
     tag = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -749,7 +819,11 @@ def main() -> int:
             if a.phase == "recover":
                 if not a.work_item:
                     say("refusing: --phase recover needs --work-item <id prefix>"); return 2
-                phase_recover(conn, dsn, a.work_item, a.i_approve_recovery)
+                phase_recover(conn, dsn, a.work_item, a.i_approve_recovery, a.expect_run)
+            if a.phase == "bench":
+                have = {r[0] for r in conn.execute("select version from supabase_migrations.schema_migrations").fetchall()}
+                if MIG["003"] in have:
+                    phase_bench(conn, dsn, tag, a.bench_rows)
             if a.phase in ("migrate", "all"):
                 phase_migrate(conn, dsn, a.apply, web_env)
             if a.phase in ("fixture", "all"):
