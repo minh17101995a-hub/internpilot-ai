@@ -1,4 +1,5 @@
 # Phase Gate Sign-off — P2 Read-only Job Scout, Schedule & Dashboard (2026-10-25)
+> **Current status (2026-10-26 closure review): NO-GO pending — data-quality gate PASSED; signed-in UI 5/6 PASS; synthetic job detail, browser-level anonymous/console checks and one read-only safety breakdown still pending. See "P2 closure review" at the end. Earlier sections are kept as history.**
 - Phase/prompt: P2 — `prompts/P2_Job_Scout_and_Deduplication.md` on branch `p2/job-scout` (from `p1/foundation-profile`)
 - Commit SHA / PR / deployment URL: see `git log`; no PR, no deployment.
 - Files changed:
@@ -164,3 +165,56 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=live 11:00:46; diag
 - Hardened before execution (tests: `test_cleanup_flag_mismatch.py` 6 passed, `test_breakdown_phase.py` 3 passed, agents suite 193 passed + 5 environment-only failures in the partial cloud copy): FK coverage read from the catalogue; precondition that every flag mismatch lies inside the cleanup scope; keep-set fingerprint (non-bench jobs, per-source counts, job_sources incl. config, work_items, agent_runs, existing audit rows) compared inside the delete transaction (rollback on any change) and again after commit; breakdown gains mismatch detail, the 12-row fixture checks, `--expect-real`, `--post-cleanup`.
 - Status: cleanup **NOT executed** — awaiting separate owner approval. Acceptance after cleanup: `--phase breakdown --expect-real 2607 --post-cleanup` with 0 failures.
 - P3 planning flag (discovery coverage, not eligibility): the four current boards yielded only 4 internship-classified Singapore postings. The 98 Singapore postings and 75 internship-classified postings are discovery counts, not 98 or 75 eligible opportunities; most real rows lack a JD (1,911 `not_fetched`, 237 `limit_reached`, listing fallback) and 2,273 have `internship_type=unknown`. Broader Singapore-relevant sources are needed before P3 conclusions about volume.
+
+## P2 closure review (2026-10-26)
+
+### Live discovery (one-time, owner-approved, 11:00–11:04 SGT) — P2-03 PASS
+- Boards: greenhouse databricks 896 listed / anthropic 682 / stripe 720 (all `partial`: full board with descriptions exceeds the 5 MB cap → bounded listing fallback, 50 detail requests per board) and lever palantir 309 (`ok`, descriptions inline). 2,607 real postings inserted, 12 fixture rows updated; live sources disabled again afterwards (4/4).
+- JD coverage (real): 459 with JD; 1,911 `not_fetched`, 237 `limit_reached` (listing fallback). internship_type: 75 internship, 259 non_internship, 2,273 unknown.
+- Singapore (explicit `location_signal`): 98 real postings, 14 with JD. **Real Singapore ∩ internship-classified: 4, all with JD** (Palantir "Software Engineer, Internship"; Stripe "Financial Data Analyst Intern, Technical Operations", "Integration Reliability Engineer Intern, Technical Operations", "Software Engineer, Intern"). Discovery facts only — not eligibility or fit (P3).
+
+### Worker recovery and hosted benchmark
+- Interrupted first live scan (SIGKILL at 900 s) recovered with owner approval for exactly work item `051cd0d1…` / run `84cb9eef…`; reliability fixes (batched upserts, heartbeat lease, deadline, advisory lock, fenced completion, per-attempt run keys, redaction) recorded above.
+- Hosted benchmark: 2,400 synthetic rows inserted in 7.1 s (~338 rows/s), rescan 2,400 updated / 0 inserted (~365 rows/s), 0 duplicates, 33/33.
+
+### Data-quality gate — PASS (evidence `checklists/evidence/p2_hosted_20261026.md`)
+- Pre-condition: macOS `pytest agents/tests` 206 tests, all passed, 0 skipped (`p2_local_pytest_precleanup.txt`; the captured file ends at `[100%]` without pytest's summary line).
+- Fresh dry run 12:27:56 SGT: 27/27, including catalogue FK coverage (5 tables), 0 references, all 2,400 mismatches inside scope, keep-set fingerprints.
+- Approved cleanup executed 12:28:14 SGT: **37/37** — exactly 2,400 benchmark rows deleted in one transaction; keep-set (2,619 other jobs, per-source counts, 6 sources incl. config, 8 work items, 9 agent runs, 37 prior audit rows) unchanged in-transaction and after commit; one `benchmark_rows_deleted` audit event; mismatches after = 0.
+- Breakdown 12:28:36 SGT `--expect-real 2607 --post-cleanup`: **20/20** — real 2,607; synthetic 12 (= the original board); mismatches 0; benchmark source kept, disabled, 0 rows; audit event present.
+- Later re-run of the chain (12:30–12:31 SGT): the dry run correctly REFUSED (rows in scope = 0, expected 2,400) and nothing executed; breakdown again 20/20.
+- Not yet in the post-cleanup evidence: explicit counts applications / application_packages / approvals / submission_receipts / job_evaluations / resume_versions = 0 and "no live source enabled". Last explicit evidence: 0 at 11:04 SGT (live phase); since then only the cleanup ran, and its keep-set shows work items/runs unchanged. The breakdown now asserts these counts — **PENDING one read-only re-run** (`--phase breakdown --expect-real 2607 --post-cleanup`).
+
+### Signed-in UI acceptance (owner, macOS, `npm run dev`; screenshots `docs/p2_*.png`)
+| Check | Result | Evidence / note |
+|---|---|---|
+| `/dashboard` renders signed in, no Blocking Route | PASS | `docs/p2_dashboard.png`; DB owner configured; submission disabled; latest run partial 2,607/12 |
+| `/jobs` list, provenance, type, status, JD availability | PASS | `docs/p2_jobs.png`; sources panel labels synthetic vs live and disabled |
+| `/jobs/[id]` real job detail | PASS | `docs/p2_job_detail_real.png` (Databricks, greenhouse provenance, https original link, ext id, canonical key, JD hash, verbatim JD, P3/P4 "Not built yet") |
+| `/settings` | PASS | `docs/p2_settings.png`; names only; worker secrets absent from web env |
+| `/settings/sources` | PASS | `docs/p2_settings_sources.png`; 4 live sources disabled; board enabled; bench disabled |
+| `/jobs/[id]` synthetic fixture detail | **PENDING** | needs "synthetic fixture — not a real posting" badge screenshot |
+| Anonymous access blocked (real Supabase, browser) | **PENDING** | agent-verified only with placeholder env (`next dev`, 307 → /login, `/api/jobs` 401) |
+| No hydration / console errors | **PENDING** | screenshots show the Next dev indicator without an issue badge; console not captured |
+| Filters interaction | NOT VERIFIED (non-blocking) | controls render; no interaction evidence |
+| `/login` page | NOT CAPTURED (non-blocking) | sign-in succeeded, so the flow works |
+
+### Observations from the screenshots (no code changed in this review)
+- Dashboard copy is stale: "The worker only records heartbeats in P1. Discovery runs arrive in P2."
+- Heartbeat 25/10/2026 11:59 SGT shown `alive` (36 h threshold): the badge means "a heartbeat within 36 h", not that a worker is running now. Date format differs from the rest of the UI (`toLocaleString` vs `sgt()`).
+- `fixture:synthetic-bench` still offers **Enable**; enabling it and scanning would regenerate 2,400 synthetic rows. Keep it disabled (P3 excludes synthetic rows regardless).
+- Web UI still labels `manual` as synthetic (`apps/web/src/lib/db/jobs.ts`), unlike the worker (fixture only). No manual rows exist; align when the manual workflow is built.
+- Jobs list shows at most 50 rows (`Jobs (50+)`); queue line shows one historical `dead` item (the recovered interrupted scan).
+- No secret values, emails or credentials visible; PNG metadata stripped before adding to `docs/`.
+
+### Final automated checks (2026-10-26, unchanged web code since `9bb6466`)
+- Web: `tsc` 0, `eslint` 0 (in place on the Mac tree); `vitest` 30/30 and `next build` exit 0 (Linux copy without `.env*`).
+- Validator DB tests (local Postgres): breakdown, cleanup and bench suites 21 passed.
+
+### Remaining risks and limitations
+- Discovery coverage: four boards → 4 real Singapore internship-classified postings; most rows lack a JD or a type. Not a pool of eligible opportunities; broader Singapore-relevant sources needed (P3 planning input, not a P2 defect).
+- Greenhouse boards exceed the response cap; descriptions are bounded to 50 per board per scan.
+- Single owner, dev database; no deployment; branch not pushed since the earlier owner-approved push.
+
+### Decision
+- **P2: NO-GO (pending)** until: (1) synthetic job detail screenshot PASS; (2) browser check that an anonymous window is redirected from `/dashboard`, `/jobs`, `/jobs/<id>`, `/settings/sources` and that the console/terminal show no hydration or Blocking Route errors; (3) read-only breakdown re-run passes with the new safety counts. All other mandatory exit criteria are verified. P3 not started.

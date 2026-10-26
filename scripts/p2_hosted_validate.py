@@ -932,6 +932,12 @@ def phase_breakdown(conn: Any, expect_real: int | None = None, post_cleanup: boo
         for prov, tok, flag, n in q("flag_mismatch_detail"):
             say(f"    mismatch detail: {prov}:{tok} raw_metadata.synthetic={flag} → {n}")
         fixture_integrity_checks(conn, owner)
+        # submission / downstream safeguards (read-only counts): discovery must never create any of these
+        safety_counts(conn, owner)
+        for t in ("job_evaluations", "resume_versions"):
+            check(f"{t} rows = 0 (P3/P4 not started)", one(conn, f"select count(*) from public.{t} where owner_id=%s", owner) == 0)
+        live_on = one(conn, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDER_SET}", owner)
+        check("no live source is enabled", live_on == 0, f"enabled live sources={live_on}")
         if expect_real is not None:
             real = one(conn, f"with b as ({BD_BASE}) select count(*) from b where not synthetic and src_provider <> 'manual'", owner)
             check(f"real (public ATS) postings = {expect_real} (kept intact)", real == expect_real, f"real={real}")
