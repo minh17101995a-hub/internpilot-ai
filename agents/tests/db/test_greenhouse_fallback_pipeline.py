@@ -154,6 +154,9 @@ def test_fallback_persists_listing_only_records_with_provenance(db):
         for v in r.values()
     )
     assert r["1"]["meta"]["jd_source_updated_at"] == "U1"
+    assert all(v["meta"]["synthetic"] is False for v in r.values()), (
+        "real-board records are not synthetic"
+    )
     src = db.execute(
         "select last_status, last_error from public.job_sources where id=%s", (sid,)
     ).fetchone()

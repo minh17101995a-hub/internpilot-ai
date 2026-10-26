@@ -26,6 +26,7 @@ from .sources import LIVE_PROVIDERS, REGISTRY, SourceConfig, SourceRunResult
 from .text import location_signal, sha256_text
 
 STALE_AFTER_MISSES = 3
+SYNTHETIC_PROVIDERS = frozenset({"fixture", "manual"})  # same set the web UI labels "synthetic"
 
 
 @dataclass
@@ -301,6 +302,8 @@ def _upsert_params(
             {
                 "limitations": rec.get("limitations", []),
                 "provider": rec["source"]["provider"],
+                # explicit flag for downstream phases (P3 must never evaluate synthetic records as real jobs)
+                "synthetic": rec["source"]["provider"] in SYNTHETIC_PROVIDERS,
                 # explicit-evidence Singapore signal for discovery triage; never eligibility
                 "location_signal": location_signal(rec.get("location")),
                 **result.meta.get(rec["external_job_id"], {}),

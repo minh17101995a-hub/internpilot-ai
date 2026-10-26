@@ -658,12 +658,18 @@ def phase_bench(conn: Any, dsn: str, tag: str, rows: int) -> None:
             if run is None:
                 say("  benchmark stopped: the scan did not complete")
                 return
+            if not check(f"{label}: agent run finished with status success", run[1] == "success", f"status={run[1]}"):
+                say("  benchmark stopped: the run did not succeed")
+                return
             src = (run[3] or {}).get(str(sid), {})
             wall = one(conn, "select extract(epoch from finished_at - started_at) from public.agent_runs where id=%s", run[0])
             persist_s = (src.get("persist_ms") or 0) / 1000
-            rate = (src.get("inserted", 0) + src.get("updated", 0)) / persist_s if persist_s else float("inf")
-            say(f"  {label}: run wall={float(wall or 0):.1f} s; bench source persist={persist_s:.1f} s, inserted={src.get('inserted')}, "
-                f"updated={src.get('updated')}, ~{rate:.0f} rows/s")
+            discover_s = (src.get("discover_ms") or 0) / 1000
+            processed = src.get("inserted", 0) + src.get("updated", 0)
+            rate = processed / persist_s if persist_s else float("inf")
+            say(f"  {label}: run wall={float(wall or 0):.1f} s; bench source discover={discover_s:.2f} s, write={persist_s:.1f} s, "
+                f"source total={(src.get('duration_ms') or 0) / 1000:.1f} s; inserted={src.get('inserted')}, updated={src.get('updated')}, "
+                f"~{rate:.0f} rows/s")
             results.append((src, persist_s))
         after = one(conn, "select count(*) from public.jobs where source_id=%s", sid)
         check(f"bench source holds exactly {rows} rows", after == rows, f"rows={after}")
@@ -677,6 +683,16 @@ def phase_bench(conn: Any, dsn: str, tag: str, rows: int) -> None:
         say(f"  projection for the live scan: ~{LIVE_ROWS_ESTIMATE} rows x {per_row * 1000:.1f} ms/row ≈ {projected:.0f} s of writes "
             f"(previously ~1,000 ms/row ≈ 2,500 s); plus ~3–5 min of rate-limited fetching")
         check("projected live write time fits well inside the 2,400 s scan deadline (< 600 s)", projected < 600, f"{projected:.0f} s")
+        fetch_estimate = 300  # ~150 rate-limited Greenhouse detail requests + 3 listings + ~3 MB oversize refusals + Lever pages
+        total = projected + fetch_estimate
+        say(f"  headroom: projected writes {projected:.0f} s + ~{fetch_estimate} s fetching ≈ {total:.0f} s vs "
+            f"WORKER_SCAN_MAX_SECONDS 2400 s (headroom {2400 - total:.0f} s) and validator timeout 2700 s")
+        # nothing left behind: no unfinished items or runs, no worker sessions, scan lock free
+        check("no unfinished work items remain", one(conn, "select count(*) from public.work_items where owner_id=%s and status in ('queued','leased')", owner) == 0)
+        check("no agent run is still running", one(conn, "select count(*) from public.agent_runs where owner_id=%s and status='running'", owner) == 0)
+        check("no worker database session is open", not _worker_sessions(conn))
+        check("per-owner scan lock is free", _scan_lock_free(conn, owner))
+        check("benchmark rows are flagged synthetic", one(conn, "select count(*) from public.jobs where source_id=%s and coalesce((raw_metadata->>'synthetic')::boolean, false)", sid) == rows)
         safety_counts(conn, owner)
     finally:
         if sid is not None:
@@ -684,7 +700,8 @@ def phase_bench(conn: Any, dsn: str, tag: str, rows: int) -> None:
             with conn.transaction():
                 conn.execute("update public.job_sources set enabled=false where id=%s", (sid,))
                 conn.execute("select public.log_audit(%s,'system','job_source_disabled','job_source',%s,%s::jsonb)", (owner, sid, json.dumps({"reason": "P2 benchmark finished"})))
-            say("  benchmark source disabled; synthetic rows remain (provider=fixture, shown with the synthetic badge)")
+            check("benchmark source disabled afterwards", one(conn, "select enabled from public.job_sources where id=%s", sid) is False)
+            say("  synthetic rows remain (provider=fixture, raw_metadata.synthetic=true, employer 'Example Benchmark Co')")
 
 
 def phase_live_check() -> None:

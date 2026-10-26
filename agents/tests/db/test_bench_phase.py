@@ -139,3 +139,26 @@ def test_bench_source_disabled_even_when_the_scan_fails(pg_dsn, owner, v, monkey
 
 def test_bench_rows_are_bounded(pg_dsn, owner, v):
     assert v.BENCH_MAX_ROWS == 5000
+
+
+def test_bench_reports_timings_headroom_and_flags_rows_synthetic(pg_dsn, owner, v):
+    with v.connect(pg_dsn) as conn:
+        v.phase_bench(conn, pg_dsn, "t5", 120)
+    assert [n for n, ok, _ in v.RESULTS if not ok] == []
+    text = "\n".join(v.LINES)
+    assert "discover=" in text and "write=" in text and "rows/s" in text and "headroom:" in text
+    flagged = q(
+        pg_dsn,
+        "select count(*) from public.jobs where owner_id=%s and (raw_metadata->>'synthetic')::boolean",
+        B,
+    )
+    assert flagged[0][0] == 120
+    names = [n for n, _, _ in v.RESULTS]
+    for expected in (
+        "no unfinished work items remain",
+        "no agent run is still running",
+        "no worker database session is open",
+        "per-owner scan lock is free",
+        "benchmark source disabled afterwards",
+    ):
+        assert expected in names
