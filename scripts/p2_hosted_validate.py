@@ -9,6 +9,7 @@ Run from the repo root with the agents venv (macOS Terminal):
     agents/.venv/bin/python scripts/p2_hosted_validate.py --phase fixture            # synthetic board, two scans, no dupes
     agents/.venv/bin/python scripts/p2_hosted_validate.py --phase live-check         # public board ids, NO DB writes
     agents/.venv/bin/python scripts/p2_hosted_validate.py --phase live --i-approve-live-read-only-fetch
+    agents/.venv/bin/python scripts/p2_hosted_validate.py --phase breakdown          # read-only data breakdown
 
 Policy: reads `agents/.env` but never modifies it, never prints secret values, only GETs public endpoints,
 never enqueues or executes `execute_application`, never resets or drops anything. Live fetching happens only in a
@@ -707,6 +708,29 @@ def phase_bench(conn: Any, dsn: str, tag: str, rows: int) -> None:
 BENCH_EMPLOYER = "Example Benchmark Co"
 BENCH_EXPECTED_ROWS = 2400
 JOB_REFERENCING_TABLES = ("job_evaluations", "resume_versions", "application_packages", "applications", "approvals")
+FLAG_MISMATCH_SQL = ("select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id and s.owner_id=j.owner_id "
+                     "where j.owner_id=%s and (s.provider='fixture') <> (coalesce(j.raw_metadata->>'synthetic','') = 'true')")
+
+
+def _fk_tables_referencing_jobs(conn: Any) -> set[str]:
+    """Every table with a foreign key to public.jobs, read from the catalogue (so a future table cannot be missed)."""
+    rows = conn.execute(
+        "select distinct c.conrelid::regclass::text from pg_constraint c "
+        "where c.contype='f' and c.confrelid='public.jobs'::regclass").fetchall()
+    return {r[0].removeprefix("public.") for r in rows}
+
+
+def _keep_fingerprint(conn: Any, owner: Any, bench_sid: Any, audit_max: int) -> dict[str, Any]:
+    """Counts + content hashes of everything the cleanup must leave untouched (audit rows up to `audit_max`)."""
+    q = lambda sql, *a: conn.execute(sql, a).fetchone()  # noqa: E731
+    return {
+        "jobs outside the benchmark source": q("select count(*), md5(coalesce(string_agg(j::text, '|' order by j.id), '')) from public.jobs j where owner_id=%s and source_id<>%s", owner, bench_sid),
+        "jobs per source (non-benchmark)": q("select md5(coalesce(string_agg(source_id::text||':'||n, ',' order by source_id), '')) from (select source_id, count(*) n from public.jobs where owner_id=%s and source_id<>%s group by 1) x", owner, bench_sid),
+        "job_sources (all, incl. config)": q("select count(*), md5(coalesce(string_agg(s::text, '|' order by s.id), '')) from public.job_sources s where owner_id=%s", owner),
+        "work_items": q("select count(*), md5(coalesce(string_agg(w::text, '|' order by w.id), '')) from public.work_items w where owner_id=%s", owner),
+        "agent_runs": q("select count(*), md5(coalesce(string_agg(r::text, '|' order by r.id), '')) from public.agent_runs r where owner_id=%s", owner),
+        "audit_events (existing rows)": q("select count(*), md5(coalesce(string_agg(a::text, '|' order by a.id), '')) from public.audit_events a where owner_id=%s and id <= %s", owner, audit_max),
+    }
 
 
 def phase_cleanup_bench(conn: Any, approve: bool, expected: int = BENCH_EXPECTED_ROWS) -> None:
@@ -731,7 +755,10 @@ def phase_cleanup_bench(conn: Any, approve: bool, expected: int = BENCH_EXPECTED
     ok &= check("precondition: benchmark source is disabled", enabled is False)
     ok &= check(f"precondition: exactly {expected} rows in scope", n == expected, f"rows={n}")
     ok &= check("precondition: no out-of-scope rows on the benchmark source", others_on_source == 0, f"others={others_on_source}")
-    for t in JOB_REFERENCING_TABLES:
+    fk_tables = _fk_tables_referencing_jobs(conn)
+    ok &= check("precondition: every table with a foreign key to jobs is covered by the reference checks",
+                fk_tables <= set(JOB_REFERENCING_TABLES), f"fk tables={sorted(fk_tables)}")
+    for t in sorted(set(JOB_REFERENCING_TABLES) | fk_tables):
         refs = one(conn, f"select count(*) from public.{t} r where r.job_id in (select id {scope})", *args)
         ok &= check(f"precondition: no {t} rows reference benchmark jobs (would cascade or block)", refs == 0, f"rows={refs}")
     ok &= check("precondition: no queued or leased work items", one(conn, "select count(*) from public.work_items where owner_id=%s and status in ('queued','leased')", owner) == 0)
@@ -739,6 +766,15 @@ def phase_cleanup_bench(conn: Any, approve: bool, expected: int = BENCH_EXPECTED
     ok &= check("precondition: no worker database session is open", not _worker_sessions(conn))
     ok &= check("precondition: per-owner scan lock is free", _scan_lock_free(conn, owner))
     ok &= check("precondition: no live source is enabled", one(conn, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDER_SET}", owner) == 0)
+    in_scope_unflagged = one(conn, "select count(*) " + scope + " and coalesce(raw_metadata->>'synthetic','') <> 'true'", *args)
+    mism_total = one(conn, FLAG_MISMATCH_SQL, owner)
+    say(f"  synthetic-flag mismatches: total={mism_total}; inside the cleanup scope (flag absent/not true)={in_scope_unflagged}")
+    ok &= check("precondition: no synthetic-flag mismatch outside the cleanup scope (cleanup alone restores consistency)",
+                mism_total == in_scope_unflagged, f"outside scope={mism_total - in_scope_unflagged}")
+    audit_max = one(conn, "select coalesce(max(id), 0) from public.audit_events") or 0
+    keep_before = _keep_fingerprint(conn, owner, sid, audit_max)
+    for k, v in keep_before.items():
+        say(f"  keep-set {k}: count={v[0] if len(v) > 1 else '-'} hash={str(v[-1])[:12]}…")
     total_before = one(conn, "select count(*) from public.jobs where owner_id=%s", owner)
     say("  plan (one transaction, nothing else touched):")
     say(f"    1. delete {scope.replace('%s', '?').replace('%%', '%')} — expect exactly {expected} rows, otherwise roll back")
@@ -755,12 +791,24 @@ def phase_cleanup_bench(conn: Any, approve: bool, expected: int = BENCH_EXPECTED
         deleted = conn.execute("delete " + scope + " returning id", args).rowcount
         if deleted != expected:
             raise RuntimeError(f"cleanup guard failed: deleted {deleted}, expected {expected}; rolled back")
+        keep_after = _keep_fingerprint(conn, owner, sid, audit_max)  # checked BEFORE the audit append and before commit
+        changed = [k for k in keep_before if keep_before[k] != keep_after[k]]
+        if changed:
+            raise RuntimeError(f"cleanup guard failed: keep-set changed {changed}; rolled back")
         conn.execute("select public.log_audit(%s,'system','benchmark_rows_deleted','job_source',%s,%s::jsonb)",
                      (owner, sid, json.dumps({"deleted": deleted, "employer": BENCH_EMPLOYER,
                                               "procedure": "p2_hosted_validate --phase cleanup-bench (owner-approved)"})))
     check("benchmark rows removed", one(conn, "select count(*) " + scope, *args) == 0)
     check("all other jobs unchanged", one(conn, "select count(*) from public.jobs where owner_id=%s", owner) == total_before - expected)
     check("benchmark source row kept (disabled)", one(conn, "select enabled from public.job_sources where id=%s", sid) is False)
+    keep_post = _keep_fingerprint(conn, owner, sid, audit_max)
+    for k in keep_before:
+        if k == "audit_events (existing rows)":
+            check("existing audit history unchanged (one benchmark_rows_deleted event appended)", keep_post[k] == keep_before[k]
+                  and one(conn, "select count(*) from public.audit_events where owner_id=%s and event_type='benchmark_rows_deleted'", owner) >= 1)
+        else:
+            check(f"kept unchanged after commit: {k}", keep_post[k] == keep_before[k])
+    check("synthetic-flag mismatches after cleanup = 0", one(conn, FLAG_MISMATCH_SQL, owner) == 0)
 
 
 def phase_live_check() -> None:
@@ -827,6 +875,98 @@ def fixture_integrity_checks(conn: Any, owner: Any) -> None:
     check("every fixture-source row is still labelled provider=fixture (synthetic)", mislabelled == 0, f"mislabelled={mislabelled}")
 
 
+# ---- read-only P2 data breakdown ---------------------------------------------------------------------------------
+# Discovery facts only. Nothing here infers eligibility or fit (P3). Definitions, stated in the evidence:
+#   synthetic  = the row's source provider is 'fixture' OR raw_metadata.synthetic = true (both are reported)
+#   manual     = provider 'manual'; reported separately, never auto-classified as synthetic
+#   Singapore  = raw_metadata.location_signal = 'singapore' (explicit 'Singapore'/'SG' in the location text)
+#   internship = jobs.internship_type = 'internship' (explicit intern signal in title/commitment)
+#   JD present = description_text is non-empty after trimming (presence of the stored source text, not quality)
+BD_BASE = """
+  select j.id, j.employer, j.title, j.status, j.internship_type,
+         s.provider as src_provider, s.site_token,
+         coalesce(j.raw_metadata->>'location_signal', '(not recorded)') as loc_sig,
+         coalesce(j.raw_metadata->>'jd_status', '(not recorded)') as jd_status,
+         coalesce(j.raw_metadata->>'fetch_mode', '(not recorded)') as fetch_mode,
+         (s.provider = 'fixture' or coalesce(j.raw_metadata->>'synthetic', 'false') = 'true') as synthetic,
+         coalesce(j.raw_metadata->>'synthetic', '(not recorded)') as synthetic_flag,
+         (j.description_text is not null and length(btrim(j.description_text)) > 0) as jd_present,
+         coalesce(length(j.description_text), 0) as jd_len
+    from public.jobs j join public.job_sources s on s.id = j.source_id and s.owner_id = j.owner_id
+   where j.owner_id = %s
+"""
+BREAKDOWN_QUERIES: dict[str, str] = {
+    "by_class": f"with b as ({BD_BASE}) select case when synthetic then 'synthetic' when src_provider='manual' then 'manual (unverified)' else 'real (public ATS)' end, count(*) from b group by 1 order by 1",
+    "by_source": f"with b as ({BD_BASE}) select src_provider, site_token, synthetic, count(*), count(*) filter (where jd_present) from b group by 1,2,3 order by 1,2",
+    "flag_mismatch": f"with b as ({BD_BASE}) select count(*) from b where (src_provider = 'fixture') <> (synthetic_flag = 'true')",
+    "location": f"with b as ({BD_BASE}) select synthetic, loc_sig, count(*) from b group by 1,2 order by 1,2",
+    "internship": f"with b as ({BD_BASE}) select synthetic, internship_type, count(*) from b group by 1,2 order by 1,2",
+    "sg_intern": f"with b as ({BD_BASE}) select synthetic, status, count(*), count(*) filter (where jd_present) from b where loc_sig='singapore' and internship_type='internship' group by 1,2 order by 1,2",
+    "sg_jd": f"with b as ({BD_BASE}) select synthetic, count(*), count(*) filter (where jd_present), count(*) filter (where jd_present and jd_len < 300) from b where loc_sig='singapore' group by 1 order by 1",
+    "missing_jd": f"with b as ({BD_BASE}) select synthetic, jd_status, fetch_mode, count(*), count(*) filter (where loc_sig='singapore') from b where not jd_present group by 1,2,3 order by 1,4 desc",
+    "flag_mismatch_detail": f"with b as ({BD_BASE}) select src_provider, site_token, synthetic_flag, count(*) from b where (src_provider = 'fixture') <> (synthetic_flag = 'true') group by 1,2,3 order by 1,2,3",
+    "sg_intern_rows": f"with b as ({BD_BASE}) select src_provider, site_token, employer, title, status, jd_present, jd_status from b where not synthetic and loc_sig='singapore' and internship_type='internship' order by employer, title limit 50",
+}
+_WRITE_WORDS = re.compile(r"\b(insert|update|delete|truncate|alter|drop|create|grant|revoke|call|merge|copy)\b", re.IGNORECASE)
+
+
+def phase_breakdown(conn: Any, expect_real: int | None = None, post_cleanup: bool = False) -> None:
+    """Read-only discovery breakdown inside a READ ONLY transaction (the database itself refuses any write)."""
+    say("## breakdown (read-only; discovery facts only — no eligibility or fit inference, that is P3)")
+    for name, sql in BREAKDOWN_QUERIES.items():
+        if _WRITE_WORDS.search(sql):
+            raise RuntimeError(f"breakdown query {name} contains a write keyword; refusing")
+    owner = one(conn, "select owner_id from public.app_owner limit 1")
+    with conn.transaction():
+        conn.execute("set transaction read only")
+        ro = one(conn, "select current_setting('transaction_read_only')")
+        check("breakdown runs in a READ ONLY transaction", ro == "on", f"transaction_read_only={ro}")
+        q = lambda name: conn.execute(BREAKDOWN_QUERIES[name], (owner,)).fetchall()  # noqa: E731
+        say("  definitions: synthetic = source provider 'fixture' or raw_metadata.synthetic=true; manual reported separately (never auto-synthetic);")
+        say("               Singapore = raw_metadata.location_signal='singapore'; internship = internship_type='internship'; JD present = non-empty description_text")
+        say("  ### real vs synthetic")
+        for cls, n in q("by_class"):
+            say(f"    {cls}: {n}")
+        mism = one(conn, BREAKDOWN_QUERIES["flag_mismatch"], owner)
+        check("stored synthetic flag agrees with source provider (fixture <=> synthetic=true)", mism == 0, f"mismatches={mism}")
+        for prov, tok, flag, n in q("flag_mismatch_detail"):
+            say(f"    mismatch detail: {prov}:{tok} raw_metadata.synthetic={flag} → {n}")
+        fixture_integrity_checks(conn, owner)
+        if expect_real is not None:
+            real = one(conn, f"with b as ({BD_BASE}) select count(*) from b where not synthetic and src_provider <> 'manual'", owner)
+            check(f"real (public ATS) postings = {expect_real} (kept intact)", real == expect_real, f"real={real}")
+        if post_cleanup:
+            bench = conn.execute("select s.enabled, (select count(*) from public.jobs j where j.source_id=s.id) from public.job_sources s where s.owner_id=%s and s.provider=%s and s.site_token=%s", (owner, *BENCH_SOURCE)).fetchone()
+            check("post-cleanup: benchmark source row kept, disabled, with 0 rows", bench is not None and bench[0] is False and bench[1] == 0, f"source={bench}")
+            check("post-cleanup: benchmark_rows_deleted audit event recorded", (one(conn, "select count(*) from public.audit_events where owner_id=%s and event_type='benchmark_rows_deleted'", owner) or 0) >= 1)
+            synth = one(conn, f"with b as ({BD_BASE}) select count(*) from b where synthetic", owner)
+            check("post-cleanup: synthetic records = the 12 original fixtures", synth == 12, f"synthetic={synth}")
+        say("  ### per source (provider:token synthetic → rows / with JD)")
+        for prov, tok, syn, n, jd in q("by_source"):
+            say(f"    {prov}:{tok} synthetic={syn} → {n} / {jd}")
+        say("  ### location_signal (synthetic, signal → rows)")
+        for syn, sig, n in q("location"):
+            say(f"    synthetic={syn} {sig}: {n}")
+        say("  ### internship_type (synthetic, type → rows)")
+        for syn, it, n in q("internship"):
+            say(f"    synthetic={syn} {it}: {n}")
+        say("  ### Singapore ∩ internship-classified (intersection; synthetic, status → rows / with JD)")
+        rows = q("sg_intern")
+        for syn, st, n, jd in rows:
+            say(f"    synthetic={syn} status={st}: {n} / {jd}")
+        say(f"    TOTAL real={sum(r[2] for r in rows if not r[0])} synthetic={sum(r[2] for r in rows if r[0])}")
+        say("  ### Singapore postings with a JD (synthetic → SG rows / JD present / JD present but < 300 chars)")
+        for syn, n, jd, short in q("sg_jd"):
+            say(f"    synthetic={syn}: {n} / {jd} / {short}")
+        say("  ### listings with no JD, by recorded reason (synthetic, jd_status, fetch_mode → rows / of which Singapore)")
+        for syn, js, fm, n, sg in q("missing_jd"):
+            say(f"    synthetic={syn} jd_status={js} fetch_mode={fm}: {n} / {sg}")
+        say("  ### real Singapore ∩ internship rows (max 50; discovery listing only, not an eligibility judgement)")
+        for prov, tok, emp, title, st, jd, js in q("sg_intern_rows"):
+            say(f"    {prov}:{tok} | {emp} | {title[:90]} | status={st} | JD={'yes' if jd else 'no (' + js + ')'}")
+    check("breakdown wrote nothing (read-only transaction committed cleanly)", True)
+
+
 def phase_live(conn: Any, dsn: str, tag: str) -> None:
     """One-time, owner-approved, read-only discovery on exactly the four LIVE_BOARDS. Live sources are always disabled
     again afterwards (finally), including when the guard refuses, the worker fails or times out, or an exception occurs."""
@@ -888,7 +1028,7 @@ def phase_live(conn: Any, dsn: str, tag: str) -> None:
 # ----------------------------------------------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "bench", "cleanup-bench", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
+    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "bench", "cleanup-bench", "migrate", "fixture", "live-check", "live", "breakdown", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
     ap.add_argument("--apply", action="store_true", help="migrate: actually push 003 (otherwise dry run)")
     ap.add_argument("--i-approve-live-read-only-fetch", action="store_true", help="required for --phase live")
     ap.add_argument("--worker-timeout", type=int, default=2700, help="seconds before SIGTERM (then SIGKILL after 60 s)")
@@ -897,6 +1037,8 @@ def main() -> int:
     ap.add_argument("--expect-run", action="append", help="recover: approved agent_run id (repeatable); required to execute")
     ap.add_argument("--bench-rows", type=int, default=2400, help=f"bench: synthetic rows (max {BENCH_MAX_ROWS})")
     ap.add_argument("--i-approve-cleanup", action="store_true", help="cleanup-bench: execute (otherwise dry run)")
+    ap.add_argument("--expect-real", type=int, help="breakdown: require exactly this many real (public ATS) postings")
+    ap.add_argument("--post-cleanup", action="store_true", help="breakdown: also require the benchmark cleanup end state")
     a = ap.parse_args()
     WORKER["timeout"] = max(60, a.worker_timeout)
     tag = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -922,6 +1064,8 @@ def main() -> int:
         try:
             if a.phase == "diagnose":
                 phase_diagnose(conn)
+            if a.phase == "breakdown":
+                phase_breakdown(conn, a.expect_real, a.post_cleanup)
             if a.phase == "investigate":
                 phase_investigate(conn, a.work_item)
             if a.phase == "recover":
