@@ -261,4 +261,4 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=live 11:00:46; diag
 - Jobs list capped at 50 rows; filters render but were not interaction-tested.
 - Older commits (already pushed and the local ones) contain the local macOS username in three evidence paths; current files are masked (`/Users/<user>`) and the validator now masks the home directory at the source. History is not rewritten.
 
-**Backup:** ordinary push of `p2/job-scout` to `github.com/minh17101995a-hub/internpilot-ai` prepared, not executed; no force-push, no merge, `main` untouched. P3 not started.
+**Backup:** the owner pushed `p2/job-scout` up to `f3a445e` at 12:56 SGT (ordinary push; `origin/p2/job-scout` = `f3a445e`). The closure commits after it are prepared for the next ordinary push, not executed; no force-push, no merge, `main` untouched. P3 not started.
