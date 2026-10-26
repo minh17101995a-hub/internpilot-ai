@@ -266,3 +266,30 @@ def test_only_generated_fixtures_are_synthetic_not_manual_jobs():
     from internpilot.scan import SYNTHETIC_PROVIDERS
 
     assert SYNTHETIC_PROVIDERS == frozenset({"fixture"})
+
+
+# ---- live-phase fixture integrity check counts per source (regression: 11:00 live run reported a false FAIL) ------
+def test_fixture_integrity_counts_the_board_separately_from_benchmark_rows(pg_dsn, owner, v):
+    with psycopg.connect(pg_dsn, autocommit=True) as c:
+        c.execute(
+            "insert into public.job_sources(owner_id, provider, site_token, enabled, config) values (%s,'fixture','synthetic-board',true,'{}'::jsonb)",
+            (B,),
+        )
+    with v.connect(pg_dsn) as conn:
+        v.phase_bench(conn, pg_dsn, "fi", 30)  # scans the 12-row board and adds 30 benchmark rows
+    v.RESULTS.clear()
+    with v.connect(pg_dsn) as conn:
+        v.fixture_integrity_checks(conn, B)
+    assert [n for n, ok, _ in v.RESULTS if not ok] == [], "12 board rows + benchmark rows must pass"
+    with psycopg.connect(pg_dsn, autocommit=True) as c:
+        c.execute(
+            "delete from public.jobs where id = (select j.id from public.jobs j join public.job_sources s on s.id=j.source_id "
+            "where j.owner_id=%s and s.site_token='synthetic-board' limit 1)",
+            (B,),
+        )
+    v.RESULTS.clear()
+    with v.connect(pg_dsn) as conn:
+        v.fixture_integrity_checks(conn, B)
+    assert any(
+        n == "synthetic-board still holds its 12 fixture rows" and not ok for n, ok, _ in v.RESULTS
+    )

@@ -130,3 +130,24 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=bench) and redacted
 - Stop conditions: any guard refusal, worker non-zero exit, SIGTERM/SIGKILL, run `failed`, duplicates, or live sources not disabled → stop and report; no retry without a new approval.
 - Command (only after approval): `agents/.venv/bin/python scripts/p2_hosted_validate.py --phase live --i-approve-live-read-only-fetch`; then `--phase diagnose` and `--phase investigate`.
 - Open, not resolved: Next.js `Date.now()` blocking-route issue (see "Open item tracked separately").
+
+## Second one-time live read-only scan — RESULT (owner-approved, 2026-10-26 11:00:46 SGT)
+Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=live 11:00:46; diagnose 11:04:36, 12/12; investigate 11:04:43, 17/17), redacted worker log `checklists/evidence/p2_worker_live-20261026T030046Z.txt`, pre-run macOS tests `checklists/evidence/p2_local_pytest_prelive.txt` (196 passed).
+
+| Source | Status | Persisted (inserted) | Singapore (explicit location) | Internship-classified | Full JD | Listing-only | Discover | DB write |
+|---|---|---|---|---|---|---|---|---|
+| greenhouse:databricks | partial | 896 | 31 | 13 | 50 | 846 (limit_reached 99, not_fetched 747) | 52.0 s | 4.7 s |
+| greenhouse:stripe | partial | 720 | 52 | 14 | 50 | 670 (limit_reached 57, not_fetched 613) | 51.8 s | 3.9 s |
+| greenhouse:anthropic | partial | 682 | 11 | 0 | 50 | 632 (limit_reached 81, not_fetched 551) | 51.6 s | 4.3 s |
+| lever:palantir | ok | 309 | 4 | 48 (259 non_internship, 2 unknown) | 309 | 0 | 9.6 s | 3.2 s |
+| **Total** | 1 ok / 3 partial | **2,607** | **98** | **75** | **459** | **2,148** | | 16.1 s |
+
+- Partial reason (each Greenhouse board): full board with descriptions exceeds the 5 MB cap → listing fallback; detail requests 50/50; prioritised titles beyond the per-run limit recorded `limit_reached`; non-prioritised titles `not_fetched` (listing-only, by policy). Palantir: all descriptions included in the paginated listing.
+- Counts: inserted 2,607 live + updated 12 (synthetic board); 0 duplicate `(source_id, external_job_id)`, 0 duplicate `canonical_key`. Stripe listed 720 (probe 00:06 saw 719 — the board changed).
+- Execution: work item `73e53e9c-c2dd-4428-95d4-dffc77455d9f` claimed attempt 1 → `succeeded`; run `6ff830fd-0ca6-45df-9faf-1beaccda0ed3` → `partial` (truthful); run wall time 194.2 s; worker exited on its own, code 0; live DB writes 16.1 s (+2.9 s synthetic board); fetching ≈ 165 s.
+- Versus benchmark-based estimates (estimates, not measurements): estimated ≈ 20 s of writes and ≈ 4–6 min per run; measured 16.1 s of live writes and 3 min 14 s.
+- After the run: all four live sources `enabled=False` (`disabled=4 still_enabled=0`); 0 unfinished/claimable work items; no running run; 0 worker sessions; scan lock free; jobs = 2,412 fixture + 2,298 Greenhouse + 309 Lever.
+- Safety: applications, application_packages, approvals = 0; no execute_application items; no CV delivery or employer communication (GET-only client; no submission code path); safeguards on disk unchanged.
+- One FAIL in that run was a stale check in the validator, not a data problem: "fixture jobs still 12" counted all fixture-source rows (12 board + 2,400 benchmark = 2,412). Replaced by per-source checks (`fixture_integrity_checks`: synthetic-board = 12, every fixture-source row labelled `fixture`) with a regression test.
+- Observations: Anthropic titles carry no explicit internship marker (0 classified); Greenhouse internship type is title-only, Lever also uses the commitment field; Singapore counts use explicit location text only (location-unknown postings are not counted as Singapore). Descriptions for `limit_reached` titles backfill on later runs (unchanged descriptions are not re-fetched).
+- **P2-03 (live read-only smoke on owner-approved boards): PASS.** P2 overall: **NO-GO** pending benchmark-row cleanup (owner-approved), the Next.js `Date.now()` fix, and signed-in `/jobs` and `/jobs/[id]` screenshots.

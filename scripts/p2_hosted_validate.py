@@ -818,6 +818,15 @@ def disable_live_sources(dsn: str, owner: Any, reason: str) -> tuple[int, int]:
     return n, left
 
 
+def fixture_integrity_checks(conn: Any, owner: Any) -> None:
+    """Per source: the 12-row synthetic board is unchanged and every fixture-source row is still labelled fixture
+    (the benchmark source's rows are counted separately, not mixed into the board's expectation)."""
+    board = one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider=%s and s.site_token=%s", owner, *FIXTURE)
+    check("synthetic-board still holds its 12 fixture rows", board == 12, f"rows={board}")
+    mislabelled = one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider='fixture' and coalesce(j.raw_metadata->>'provider','') <> 'fixture'", owner)
+    check("every fixture-source row is still labelled provider=fixture (synthetic)", mislabelled == 0, f"mislabelled={mislabelled}")
+
+
 def phase_live(conn: Any, dsn: str, tag: str) -> None:
     """One-time, owner-approved, read-only discovery on exactly the four LIVE_BOARDS. Live sources are always disabled
     again afterwards (finally), including when the guard refuses, the worker fails or times out, or an exception occurs."""
@@ -864,7 +873,7 @@ def phase_live(conn: Any, dsn: str, tag: str) -> None:
         a, b = dupes(conn, owner)
         check("no duplicate (source_id, external_job_id) after live scan", a == 0, f"dupes={a}")
         check("no duplicate canonical_key after live scan", b == 0, f"dupes={b}")
-        check("fixture jobs still 12 and labelled synthetic", one(conn, "select count(*) from public.jobs j join public.job_sources s on s.id=j.source_id where j.owner_id=%s and s.provider='fixture'", owner) == 12)
+        fixture_integrity_checks(conn, owner)
         safety_counts(conn, owner)
     finally:
         try:
