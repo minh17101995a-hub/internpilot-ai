@@ -8,9 +8,15 @@ export function sgt(iso: string | null | undefined, opts: Intl.DateTimeFormatOpt
   return new Intl.DateTimeFormat("en-SG", { ...opts, timeZone: SGT }).format(d) + " SGT";
 }
 
-export function relativeAge(iso: string | null | undefined, now = Date.now()): string {
+/**
+ * Deterministic relative age. `now` is required (epoch ms) so this never reads the clock itself: callers take
+ * one `Date.now()` after the request boundary (requireOwner → connection()) and pass it to every row.
+ */
+export function relativeAge(iso: string | null | undefined, now: number): string {
   if (!iso) return "never";
-  const ms = now - new Date(iso).getTime();
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "—";
+  const ms = now - t;
   const h = Math.floor(ms / 3_600_000);
   if (h < 1) return `${Math.max(0, Math.floor(ms / 60_000))} min ago`;
   if (h < 48) return `${h} h ago`;

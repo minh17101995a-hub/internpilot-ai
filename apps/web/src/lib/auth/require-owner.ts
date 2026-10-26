@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "@/lib/errors";
 import { getServerEnv } from "@/lib/env";
@@ -6,8 +7,19 @@ import { createClient } from "@/lib/supabase/server";
 
 export type OwnerContext = { supabase: SupabaseClient; userId: string };
 
-/** Verified JWT subject of the current request, or null. Uses getClaims() (signature-verified), never getSession(). */
+/**
+ * Verified JWT subject of the current request, or null. Uses getClaims() (signature-verified), never getSession().
+ *
+ * Request-time boundary (Next.js 16 Cache Components): getClaims() checks token expiry against the wall clock
+ * (Date.now()), which Next refuses to bake into a prerender ("blocking-prerender-current-time"). `await connection()`
+ * marks everything after it as request-bound, so the prerender stalls here and auth always runs per request, with
+ * real cookies. createClient() awaits it too (the client reads the clock when it loads the session); this explicit
+ * call keeps the guarantee when a caller passes in a pre-built client. In Route Handlers and Server Functions it
+ * resolves immediately. Never move this check into a "use cache" scope: authenticated output must not become shared
+ * cached content.
+ */
 export async function getVerifiedUserId(supabase?: SupabaseClient): Promise<string | null> {
+  await connection();
   const sb = supabase ?? (await createClient());
   const { data, error } = await sb.auth.getClaims();
   if (error || !data?.claims?.sub) return null;

@@ -3,6 +3,7 @@ import { requireOwner } from "@/lib/auth/require-owner";
 import { listJobs, listRuns, listSources, listWorkItems, SYNTHETIC_PROVIDERS } from "@/lib/db/jobs";
 import { parseJobsQuery, INTERNSHIP_TYPES, JOB_STATUSES } from "@/lib/validation/sources";
 import { relativeAge, sgt } from "@/lib/format";
+import { requestNow } from "@/lib/request-time";
 import { Badge, Card, inputClass, subtleButtonClass } from "@/components/ui";
 import { ScanNow } from "./scan-now";
 
@@ -12,6 +13,7 @@ const statusTone = { ok: "ok", partial: "warn", blocked: "danger", failed: "dang
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireOwner();
+  const now = await requestNow(); // one request-bound clock read, passed explicitly to every row
   const q = parseJobsQuery(await searchParams);
   const [jobs, sources, runs, items] = await Promise.all([listJobs(ctx, q), listSources(ctx), listRuns(ctx, 5), listWorkItems(ctx, 5)]);
   const lastRun = runs[0];
@@ -27,7 +29,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 <span>
                   <code>{s.provider}:{s.site_token}</code> {SYNTHETIC_PROVIDERS.has(s.provider) ? <Badge tone="warn">synthetic</Badge> : <Badge tone="neutral">live</Badge>} {!s.enabled ? <Badge tone="neutral">disabled</Badge> : null}
                 </span>
-                <span title={s.last_error ?? ""}><Badge tone={statusTone[s.last_status]}>{s.last_status}</Badge> <span className="text-xs text-zinc-500">{relativeAge(s.last_checked_at)}</span></span>
+                <span title={s.last_error ?? ""}><Badge tone={statusTone[s.last_status]}>{s.last_status}</Badge> <span className="text-xs text-zinc-500">{relativeAge(s.last_checked_at, now)}</span></span>
               </li>
             ))}
           </ul>
@@ -72,7 +74,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                   <td><Badge tone={j.internship_type === "internship" ? "ok" : j.internship_type === "unknown" ? "warn" : "neutral"}>{j.internship_type}</Badge></td>
                   <td><Badge tone={j.status === "open" ? "ok" : j.status === "stale" ? "warn" : "neutral"}>{j.status}</Badge></td>
                   <td>{synthetic ? <Badge tone="warn">synthetic</Badge> : <Badge tone="neutral">{provider}</Badge>}</td>
-                  <td className="whitespace-nowrap text-xs" title={sgt(j.last_seen_at)}>{relativeAge(j.last_seen_at)}</td>
+                  <td className="whitespace-nowrap text-xs" title={sgt(j.last_seen_at)}>{relativeAge(j.last_seen_at, now)}</td>
                   <td>{j.description_sha256 ? <Badge tone="ok">text</Badge> : <Badge tone="warn">missing</Badge>}</td>
                 </tr>
               );

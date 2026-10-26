@@ -108,12 +108,18 @@ export async function listAuditEvents(ctx: OwnerContext, limit = 100): Promise<A
 
 export const HEARTBEAT_STALE_MS = 36 * 3600 * 1000;
 
-/** Latest worker heartbeat plus a server-computed staleness flag (36 h, docs/07 runbook). */
-export async function getLatestHeartbeat(ctx: OwnerContext): Promise<{ run: AgentRunRow | null; stale: boolean }> {
+/** Latest worker heartbeat plus a server-computed staleness flag (36 h, docs/07 runbook). `now` is explicit (epoch ms). */
+export function isHeartbeatStale(startedAt: string | null | undefined, now: number): boolean {
+  if (!startedAt) return true;
+  const t = new Date(startedAt).getTime();
+  return Number.isNaN(t) || now - t > HEARTBEAT_STALE_MS;
+}
+
+export async function getLatestHeartbeat(ctx: OwnerContext, now: number): Promise<{ run: AgentRunRow | null; stale: boolean }> {
   const { data, error } = await ctx.supabase.from("agent_runs").select("id, run_type, started_at, finished_at, status, result_summary").eq("run_type", "heartbeat").order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw fromDbError(error);
   const run = (data as AgentRunRow | null) ?? null;
-  const stale = !run || Date.now() - new Date(run.started_at).getTime() > HEARTBEAT_STALE_MS;
+  const stale = isHeartbeatStale(run?.started_at, now);
   return { run, stale };
 }
 

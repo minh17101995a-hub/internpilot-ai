@@ -3,11 +3,13 @@ import Link from "next/link";
 import { getDashboardCounts, getLatestHeartbeat } from "@/lib/db/profile";
 import { listRuns } from "@/lib/db/jobs";
 import { sgt } from "@/lib/format";
+import { requestNow } from "@/lib/request-time";
 import { Badge, Card, Placeholder } from "@/components/ui";
 
 export default async function DashboardPage() {
   const ctx = await requireOwner();
-  const [counts, { run: hb, stale }, runs] = await Promise.all([getDashboardCounts(ctx), getLatestHeartbeat(ctx), listRuns(ctx, 1)]);
+  const now = await requestNow(); // request-bound clock read, passed explicitly
+  const [counts, { run: hb, stale }, runs] = await Promise.all([getDashboardCounts(ctx), getLatestHeartbeat(ctx, now), listRuns(ctx, 1)]);
   const lastScan = runs[0];
   return (
     <div className="grid gap-4 md:grid-cols-2">

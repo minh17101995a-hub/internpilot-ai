@@ -1,12 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getClaims = vi.fn();
+const { connection } = vi.hoisted(() => ({ connection: vi.fn(async (): Promise<void> => undefined) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims } }) }));
+vi.mock("next/server", () => ({ connection }));
 
 import { assertSameOrigin, requireOwner } from "@/lib/auth/require-owner";
 
 describe("requireOwner", () => {
-  beforeEach(() => getClaims.mockReset());
+  beforeEach(() => { getClaims.mockReset(); connection.mockClear(); });
+  it("awaits the request boundary (connection) before verifying claims", async () => {
+    const order: string[] = [];
+    connection.mockImplementationOnce(async () => { order.push("connection"); });
+    getClaims.mockImplementationOnce(async () => { order.push("getClaims"); return { data: null, error: { message: "no session" } }; });
+    await expect(requireOwner()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(order).toEqual(["connection", "getClaims"]);
+  });
   it("401 without a verified session", async () => {
     getClaims.mockResolvedValue({ data: null, error: { message: "no session" } });
     await expect(requireOwner()).rejects.toMatchObject({ code: "UNAUTHENTICATED", status: 401 });
