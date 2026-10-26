@@ -588,3 +588,10 @@ def test_worker_log_never_holds_credentials_even_without_finalization(tmp_path, 
     assert "<redacted>" in raw
     if ending == "crashed":
         assert "RuntimeError" in raw, "the traceback itself is kept, only the secret is removed"
+
+
+def test_evidence_masks_the_local_home_directory(mod, monkeypatch):
+    monkeypatch.setattr(mod, "_HOME", "/Users/alice")
+    mod.say("worker log: /Users/alice/code/internpilot-ai/agents/.venv/bin/python")
+    assert mod.LINES[-1] == "worker log: /Users/<user>/code/internpilot-ai/agents/.venv/bin/python"
+    assert "alice" not in mod._redact("timed out: /Users/alice/x")

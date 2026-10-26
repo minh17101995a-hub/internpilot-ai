@@ -2,7 +2,7 @@
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/Users/nhatminh/code/internpilot-ai/apps/web[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/Users/<user>/code/internpilot-ai/apps/web[39m
 
  [32m✓[39m tests/hash.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 2[2mms[22m[39m
  [32m✓[39m tests/errors.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 24[2mms[22m[39m

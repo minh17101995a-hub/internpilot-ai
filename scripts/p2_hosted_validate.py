@@ -55,10 +55,19 @@ LINES: list[str] = []
 SECRETS: list[str] = []
 
 
+_HOME = str(Path.home())
+
+
+def _mask_home(text: str) -> str:
+    """Evidence must not carry the local account name: /Users/<name>/... -> /Users/<user>/..."""
+    return text.replace(_HOME, str(Path(_HOME).parent / "<user>")) if _HOME not in ("", "/") else text
+
+
 def say(msg: str) -> None:
     for s in SECRETS:
         if s:
             msg = msg.replace(s, "<redacted>")
+    msg = _mask_home(msg)
     print(msg)
     LINES.append(msg)
 
@@ -288,7 +297,7 @@ def _redact(text: str) -> str:
     for s in SECRETS:
         if s:
             text = text.replace(s, "<redacted>")
-    return text
+    return _mask_home(text)
 
 
 def _run_worker(cmd: list[str], env: dict[str, str], cwd: Path, log_path: Path, timeout: float,

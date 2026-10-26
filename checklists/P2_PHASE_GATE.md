@@ -1,5 +1,5 @@
 # Phase Gate Sign-off — P2 Read-only Job Scout, Schedule & Dashboard (2026-10-25)
-> **Current status (2026-10-26 12:53 SGT final acceptance): data-quality and safety criteria PASS (breakdown 27/27). Synthetic job detail, anonymous redirect and console checks are owner-reported but their screenshots have not yet been received by the agent → P2 Final GO recommended once that evidence is attached (see "P2 final acceptance" at the end). Earlier sections are kept as history.**
+> **Current status (2026-10-26 closure): P2 Final NO-GO — pending three owner browser confirmations only. Backend, live discovery, performance, cleanup and data integrity are verified and accepted by the owner; five UI checks are screenshot-backed PASS. See "P2 closure (owner decision record)" at the end. Earlier sections are kept as history.**
 - Phase/prompt: P2 — `prompts/P2_Job_Scout_and_Deduplication.md` on branch `p2/job-scout` (from `p1/foundation-profile`)
 - Commit SHA / PR / deployment URL: see `git log`; no PR, no deployment.
 - Files changed:
@@ -223,9 +223,9 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=live 11:00:46; diag
 
 | # | Criterion | Result | Evidence |
 |---|---|---|---|
-| 1 | Synthetic job detail identifies the posting as a synthetic fixture | **Owner-reported PASS; evidence pending** | Screenshot not received by the agent (none attached, none in `docs/`). Expected file `docs/p2_job_detail_synthetic.png` showing "synthetic fixture — not a real posting". |
-| 2 | Anonymous visitors redirected to `/login` from `/dashboard`, `/jobs`, `/jobs/<id>`, `/settings/sources` without data | **Owner-reported PASS; evidence pending** | Owner browser check reported; no screenshot/notes received. Agent check (placeholder env, `next dev`): all four 307 → `/login`, `/api/jobs` 401 JSON. |
-| 3 | Dashboard and Jobs render without Blocking Route, hydration or runtime errors | **Owner-reported PASS; evidence pending** | Earlier screenshots show the Next dev indicator with no issue badge; console capture not received. |
+| 1 | Synthetic job detail identifies the posting as a synthetic fixture | **PENDING** (owner confirmation required) | Screenshot not received by the agent (none attached, none in `docs/`). Expected file `docs/p2_job_detail_synthetic.png` showing "synthetic fixture — not a real posting". |
+| 2 | Anonymous visitors redirected to `/login` from `/dashboard`, `/jobs`, `/jobs/<id>`, `/settings/sources` without data | **PENDING** (owner confirmation required) | Owner browser check reported; no screenshot/notes received. Agent check (placeholder env, `next dev`): all four 307 → `/login`, `/api/jobs` 401 JSON. |
+| 3 | Dashboard and Jobs render without Blocking Route, hydration or runtime errors | **PENDING** (owner confirmation required) | Earlier screenshots show the Next dev indicator with no issue badge; console capture not received. |
 | 4 | Post-cleanup breakdown | **PASS** | `--phase breakdown --expect-real 2607 --post-cleanup`, 12:53:31 SGT, **27/27**: real 2,607; synthetic 12 (original board); benchmark source kept, disabled, 0 rows; mismatches 0; read-only transaction. |
 | 5 | No applications, CV submissions or employer communications | **PASS** | Same run: applications 0, application_packages 0, approvals 0, execute_application work items 0, job_evaluations 0, resume_versions 0 (no `submission_receipts` table exists). No outbound channel exists in P2: worker is GET-only with an egress allowlist (Greenhouse/Lever/Anthropic API hosts), Gmail ingestion and model calls disabled, `SUBMISSION_MODE=disabled`, `DAILY_APPLICATION_LIMIT=0` (connect checks, every run). |
 | 6 | All four live sources disabled | **PASS** | Same run: enabled live sources 0; `docs/p2_settings_sources.png`. |
@@ -233,3 +233,32 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=live 11:00:46; diag
 - Pre-push audit of the 17 local commits ahead of `origin/p2/job-scout` (48 files): no `.env` files tracked (only `.env.example`, empty values); `apps/web/.env.local` and `agents/.env` git-ignored; no untracked files; no real keys, DSNs, project refs or full owner id. Only fake test values (`FAKE_DSN`, `FAKE_KEY` in redaction tests) and `@example.test` addresses. Low-risk note: three evidence files contain the local macOS username in file paths (`/Users/<user>/…`).
 - Outstanding limitations (unchanged): discovery coverage (4 real Singapore internship-classified postings from four boards; most rows lack a JD or a type); Greenhouse response cap → 50 descriptions per board per scan; stale dashboard copy and heartbeat-badge semantics; benchmark source still offers Enable (keep disabled); web UI labels `manual` as synthetic.
 - **Decision: P2 Final GO recommended**, conditional on adding the owner's screenshots for criteria 1–3 to `docs/` (or the owner explicitly accepting their attestation in place of screenshots). Push of `p2/job-scout` and P3 start await the owner's final approval.
+
+## P2 closure (owner decision record, 2026-10-26)
+
+**Accepted by the owner (verified):** backend and worker reliability, one-time live discovery (P2-03 PASS), hosted write performance, benchmark cleanup (37/37) and post-cleanup data integrity (breakdown 27/27: real 2,607, synthetic 12, benchmark 0, mismatches 0, applications/packages/approvals/evaluations/CV versions 0, live sources enabled 0).
+
+**UI acceptance — evidence class is recorded per check:**
+| Check | Status | Evidence class |
+|---|---|---|
+| `/dashboard` signed in | PASS | screenshot-backed (`docs/p2_dashboard.png`) |
+| `/jobs` list | PASS | screenshot-backed (`docs/p2_jobs.png`) |
+| `/jobs/[id]` real job detail | PASS | screenshot-backed (`docs/p2_job_detail_real.png`) |
+| `/settings` | PASS | screenshot-backed (`docs/p2_settings.png`) |
+| `/settings/sources` | PASS | screenshot-backed (`docs/p2_settings_sources.png`) |
+| `/jobs/[id]` synthetic fixture detail | **PENDING** | — (becomes *owner-attested* or *screenshot-backed* on confirmation) |
+| Anonymous redirect to `/login` (4 private pages) | **PENDING** | — (agent's placeholder-env check is supporting evidence only) |
+| No Blocking Route / hydration / runtime errors | **PENDING** | — |
+
+**Recommendation: P2 Final NO-GO until the three PENDING checks are explicitly confirmed by the owner.** On explicit confirmation, record each as *owner-attested* (or *screenshot-backed* if files are added to `docs/`) and the recommendation becomes **P2 Final GO**. No other blocking item remains.
+
+**Non-blocking limitations carried forward:**
+- Discovery coverage: four boards → 4 real Singapore internship-classified postings; 98 Singapore and 75 internship-classified postings are discovery counts, not eligible opportunities; 2,273 real rows have `internship_type=unknown`, 2,148 lack a JD.
+- Greenhouse boards exceed the 5 MB cap → listing fallback, ≤50 descriptions per board per scan.
+- Dashboard copy is stale ("Discovery runs arrive in P2"); heartbeat `alive` means "heartbeat within 36 h", and its date format differs.
+- `fixture:synthetic-bench` remains (disabled, 0 rows) and still offers Enable — keep disabled.
+- Web UI labels `manual` as synthetic; the worker does not. No manual rows exist; align with the controlled manual workflow.
+- Jobs list capped at 50 rows; filters render but were not interaction-tested.
+- Older commits (already pushed and the local ones) contain the local macOS username in three evidence paths; current files are masked (`/Users/<user>`) and the validator now masks the home directory at the source. History is not rewritten.
+
+**Backup:** ordinary push of `p2/job-scout` to `github.com/minh17101995a-hub/internpilot-ai` prepared, not executed; no force-push, no merge, `main` untouched. P3 not started.
