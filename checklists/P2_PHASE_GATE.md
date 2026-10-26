@@ -1,5 +1,5 @@
 # Phase Gate Sign-off — P2 Read-only Job Scout, Schedule & Dashboard (2026-10-25)
-> **Current status (2026-10-26 closure review): NO-GO pending — data-quality gate PASSED; signed-in UI 5/6 PASS; synthetic job detail, browser-level anonymous/console checks and one read-only safety breakdown still pending. See "P2 closure review" at the end. Earlier sections are kept as history.**
+> **Current status (2026-10-26 12:53 SGT final acceptance): data-quality and safety criteria PASS (breakdown 27/27). Synthetic job detail, anonymous redirect and console checks are owner-reported but their screenshots have not yet been received by the agent → P2 Final GO recommended once that evidence is attached (see "P2 final acceptance" at the end). Earlier sections are kept as history.**
 - Phase/prompt: P2 — `prompts/P2_Job_Scout_and_Deduplication.md` on branch `p2/job-scout` (from `p1/foundation-profile`)
 - Commit SHA / PR / deployment URL: see `git log`; no PR, no deployment.
 - Files changed:
@@ -218,3 +218,18 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=live 11:00:46; diag
 
 ### Decision
 - **P2: NO-GO (pending)** until: (1) synthetic job detail screenshot PASS; (2) browser check that an anonymous window is redirected from `/dashboard`, `/jobs`, `/jobs/<id>`, `/settings/sources` and that the console/terminal show no hydration or Blocking Route errors; (3) read-only breakdown re-run passes with the new safety counts. All other mandatory exit criteria are verified. P3 not started.
+
+## P2 final acceptance (2026-10-26)
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | Synthetic job detail identifies the posting as a synthetic fixture | **Owner-reported PASS; evidence pending** | Screenshot not received by the agent (none attached, none in `docs/`). Expected file `docs/p2_job_detail_synthetic.png` showing "synthetic fixture — not a real posting". |
+| 2 | Anonymous visitors redirected to `/login` from `/dashboard`, `/jobs`, `/jobs/<id>`, `/settings/sources` without data | **Owner-reported PASS; evidence pending** | Owner browser check reported; no screenshot/notes received. Agent check (placeholder env, `next dev`): all four 307 → `/login`, `/api/jobs` 401 JSON. |
+| 3 | Dashboard and Jobs render without Blocking Route, hydration or runtime errors | **Owner-reported PASS; evidence pending** | Earlier screenshots show the Next dev indicator with no issue badge; console capture not received. |
+| 4 | Post-cleanup breakdown | **PASS** | `--phase breakdown --expect-real 2607 --post-cleanup`, 12:53:31 SGT, **27/27**: real 2,607; synthetic 12 (original board); benchmark source kept, disabled, 0 rows; mismatches 0; read-only transaction. |
+| 5 | No applications, CV submissions or employer communications | **PASS** | Same run: applications 0, application_packages 0, approvals 0, execute_application work items 0, job_evaluations 0, resume_versions 0 (no `submission_receipts` table exists). No outbound channel exists in P2: worker is GET-only with an egress allowlist (Greenhouse/Lever/Anthropic API hosts), Gmail ingestion and model calls disabled, `SUBMISSION_MODE=disabled`, `DAILY_APPLICATION_LIMIT=0` (connect checks, every run). |
+| 6 | All four live sources disabled | **PASS** | Same run: enabled live sources 0; `docs/p2_settings_sources.png`. |
+
+- Pre-push audit of the 17 local commits ahead of `origin/p2/job-scout` (48 files): no `.env` files tracked (only `.env.example`, empty values); `apps/web/.env.local` and `agents/.env` git-ignored; no untracked files; no real keys, DSNs, project refs or full owner id. Only fake test values (`FAKE_DSN`, `FAKE_KEY` in redaction tests) and `@example.test` addresses. Low-risk note: three evidence files contain the local macOS username in file paths (`/Users/<user>/…`).
+- Outstanding limitations (unchanged): discovery coverage (4 real Singapore internship-classified postings from four boards; most rows lack a JD or a type); Greenhouse response cap → 50 descriptions per board per scan; stale dashboard copy and heartbeat-badge semantics; benchmark source still offers Enable (keep disabled); web UI labels `manual` as synthetic.
+- **Decision: P2 Final GO recommended**, conditional on adding the owner's screenshots for criteria 1–3 to `docs/` (or the owner explicitly accepting their attestation in place of screenshots). Push of `p2/job-scout` and P3 start await the owner's final approval.
