@@ -485,3 +485,106 @@ def test_ctrl_c_still_writes_evidence(mod, monkeypatch, tmp_path):
     assert mod.run() == 130
     text = next((tmp_path / "checklists" / "evidence").glob("p2_hosted_*.md")).read_text()
     assert "KeyboardInterrupt" in text
+
+
+# ---- worker runner: streamed log, SIGTERM before SIGKILL ---------------------------------------------------------
+def _py(code: str) -> list[str]:
+    return [sys.executable, "-c", code]
+
+
+def test_worker_runner_streams_output_and_reports_normal_exit(mod, tmp_path):
+    log = tmp_path / "w.txt"
+    code, outcome, tail = mod._run_worker(
+        _py("print('progress 1', flush=True); print('done')"), {}, tmp_path, log, 30
+    )
+    assert (code, outcome) == (0, "exited") and "done" in tail and "progress 1" in log.read_text()
+
+
+def test_worker_runner_sends_sigterm_first_on_timeout(mod, tmp_path):
+    log = tmp_path / "w.txt"
+    script = (
+        "import signal, sys, time\n"
+        "def h(*a):\n    print('recorded INTERRUPTED', flush=True); sys.exit(130)\n"
+        "signal.signal(signal.SIGTERM, h)\nprint('started', flush=True)\ntime.sleep(30)\n"
+    )
+    code, outcome, _tail = mod._run_worker(_py(script), {}, tmp_path, log, 1, grace=10)
+    assert outcome == "terminated" and code == 130
+    assert "recorded INTERRUPTED" in log.read_text(), "progress before the timeout is preserved"
+
+
+def test_worker_runner_kills_only_after_grace_period(mod, tmp_path):
+    log = tmp_path / "w.txt"
+    script = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('stubborn', flush=True)\ntime.sleep(30)\n"
+    code, outcome, _ = mod._run_worker(_py(script), {}, tmp_path, log, 1, grace=1)
+    assert outcome == "killed" and code is not None and code < 0
+    assert "stubborn" in log.read_text()
+
+
+def test_worker_log_is_redacted(mod, tmp_path):
+    log = tmp_path / "w.txt"
+    mod.SECRETS[:] = ["secret-pw"]
+    mod._run_worker(_py("print('dsn has secret-pw inside')"), {}, tmp_path, log, 30)
+    assert "secret-pw" not in log.read_text() and "<redacted>" in log.read_text()
+
+
+def test_validation_has_recovery_phases_and_no_implicit_retry():
+    src = (ROOT / "scripts" / "p2_hosted_validate.py").read_text()
+    assert '"investigate"' in src and '"recover"' in src and "--i-approve-recovery" in src
+    assert "subprocess.run([py" not in src, (
+        "the worker is no longer run with an immediate SIGKILL on timeout"
+    )
+
+
+# ---- concern 3: credentials are redacted at the source, even if the worker is killed -----------------------------
+FAKE_DSN = "postgresql://postgres.abcdefghijklmnopqrst:S3cr3t%40pw-xyz@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres"
+FAKE_KEY = "sb_secret_FAKEFAKEFAKEFAKE1234"
+
+
+def test_secret_values_cover_dsn_forms():
+    w = pytest.importorskip("internpilot.worker")
+    vals = w.secret_values({"SUPABASE_DATABASE_URL": FAKE_DSN, "SUPABASE_SECRET_KEY": FAKE_KEY})
+    assert FAKE_DSN in vals and FAKE_KEY in vals
+    assert "S3cr3t%40pw-xyz" in vals and "S3cr3t@pw-xyz" in vals
+    kw = w.secret_values({"SUPABASE_DATABASE_URL": "host=h user=u password=kwpass99 dbname=d"})
+    assert "kwpass99" in kw
+
+
+@pytest.mark.parametrize("ending", ["killed", "crashed"])
+def test_worker_log_never_holds_credentials_even_without_finalization(tmp_path, ending):
+    pytest.importorskip("internpilot.worker")
+    log = tmp_path / "raw.txt"
+    script = (
+        "import logging, os, sys, time\n"
+        "from internpilot.worker import install_redaction\n"
+        "install_redaction()\n"
+        "logging.basicConfig(stream=sys.stdout, level=logging.INFO)\n"
+        "dsn = os.environ['SUPABASE_DATABASE_URL']\n"
+        "print('dsn', dsn, 'pw', 'S3cr3t@pw-xyz', 'key', os.environ['SUPABASE_SECRET_KEY'], flush=True)\n"
+        "logging.getLogger('t').error('connect failed for %s', dsn)\n"
+        "sys.stdout.flush()\n"
+        f"ending = {ending!r}\n"
+        "if ending == 'crashed':\n    raise RuntimeError('boom ' + dsn)\n"
+        "print('READY', flush=True)\ntime.sleep(60)\n"
+    )
+    env = {
+        **__import__("os").environ,
+        "SUPABASE_DATABASE_URL": FAKE_DSN,
+        "SUPABASE_SECRET_KEY": FAKE_KEY,
+    }
+    with log.open("wb") as fh:
+        proc = subprocess.Popen(
+            [sys.executable, "-c", script], stdout=fh, stderr=subprocess.STDOUT, env=env
+        )
+        if ending == "killed":
+            deadline = __import__("time").monotonic() + 20
+            while "READY" not in log.read_text(errors="replace"):
+                assert __import__("time").monotonic() < deadline, log.read_text()
+                __import__("time").sleep(0.05)
+            proc.kill()  # SIGKILL: no finalization step can run
+        proc.wait(timeout=30)
+    raw = log.read_text(errors="replace")  # read WITHOUT the validator's _finalize_log
+    for secret in (FAKE_DSN, "S3cr3t%40pw-xyz", "S3cr3t@pw-xyz", FAKE_KEY):
+        assert secret not in raw, (secret, raw)
+    assert "<redacted>" in raw
+    if ending == "crashed":
+        assert "RuntimeError" in raw, "the traceback itself is kept, only the secret is removed"

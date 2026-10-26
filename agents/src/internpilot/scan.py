@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -74,8 +75,13 @@ def run_scan(
     run_key: str,
     client: SafeHttpClient | None = None,
     now: datetime | None = None,
+    on_source_done: Callable[[uuid.UUID, list[SourceSummary]], None] | None = None,
 ) -> ScanSummary:
-    """Idempotent per (owner_id, run_key). Commits nothing itself; the caller owns the transaction boundary."""
+    """Idempotent per (owner_id, run_key). Commits nothing itself; the caller owns the transaction boundary.
+
+    `on_source_done(run_id, summaries_so_far)` is called after each source's results are written (inside the
+    caller's transaction). The worker uses it to commit per source, record progress and extend its lease, so a long
+    scan leaves durable, truthful evidence even if it is interrupted later."""
     now = now or _utcnow()
     client = client or SafeHttpClient(allowlist=settings.egress_allowlist)
     cur = conn.cursor(
@@ -171,6 +177,8 @@ def run_scan(
                     (now, summary.error_message, run_id, sid),
                 )
         summaries.append(summary)
+        if on_source_done is not None:
+            on_source_done(run_id, summaries)
 
     statuses = {s.status for s in summaries}
     if not summaries or statuses == {"ok"}:
@@ -230,28 +238,7 @@ def run_scan(
     return ScanSummary(run_id=run_id, status=run_status, sources=summaries)
 
 
-def _persist_source_result(
-    conn: psycopg.Connection[Any],
-    cur: psycopg.Cursor[Any],
-    owner_id: uuid.UUID,
-    run_id: uuid.UUID,
-    src: SourceConfig,
-    result: SourceRunResult,
-    summary: SourceSummary,
-    now: datetime,
-) -> None:
-    summary.status = result.status
-    summary.fetched = result.fetched
-    summary.invalid = len(result.invalid)
-    summary.error_code, summary.error_message = result.error_code, result.error_message
-    seen: list[str] = []
-    for rec in result.items:
-        desc = rec.get("description_text")
-        sha = sha256_text(desc)
-        try:
-            with conn.transaction():
-                row = cur.execute(
-                    """insert into public.jobs(owner_id, source_id, external_job_id, canonical_key, employer, title, location, original_url,
+UPSERT_JOB_SQL = """insert into public.jobs(owner_id, source_id, external_job_id, canonical_key, employer, title, location, original_url,
                                                description_text, description_sha256, status, internship_type, first_seen_at, last_seen_at, raw_metadata, consecutive_misses)
                        values (%(o)s, %(s)s, %(e)s, %(k)s, %(co)s, %(t)s, %(l)s, %(u)s, %(d)s, %(sha)s, 'open', %(it)s, %(now)s, %(now)s, %(meta)s::jsonb, 0)
                        on conflict (owner_id, source_id, external_job_id) do update set
@@ -274,37 +261,121 @@ def _persist_source_result(
                                     'description kept from an earlier scan; not refreshed in this run ('
                                     || coalesce(excluded.raw_metadata->>'jd_status', 'not provided') || ')'))
                            else excluded.raw_metadata end
-                       returning (xmax = 0) as inserted, (description_sha256 is not distinct from %(sha)s and title = %(t)s) as same""",
-                    {
-                        "o": owner_id,
-                        "s": src.id,
-                        "e": rec["external_job_id"],
-                        "k": rec["canonical_key"],
-                        "co": rec["company"],
-                        "t": rec["title"],
-                        "l": rec.get("location"),
-                        "u": rec["original_url"],
-                        "d": desc,
-                        "sha": sha,
-                        "it": rec["internship_type"],
-                        "now": now,
-                        "meta": json.dumps(
-                            {
-                                "limitations": rec.get("limitations", []),
-                                "provider": rec["source"]["provider"],
-                                # explicit-evidence Singapore signal for discovery triage; never eligibility
-                                "location_signal": location_signal(rec.get("location")),
-                                **result.meta.get(rec["external_job_id"], {}),
-                            }
-                        ),
-                    },
-                ).fetchone()
+                       returning (xmax = 0) as inserted, (description_sha256 is not distinct from %(sha)s and title = %(t)s) as same"""
+UPSERT_CHUNK = 500
+
+
+def _upsert_params(
+    owner_id: uuid.UUID,
+    src: SourceConfig,
+    rec: dict[str, Any],
+    result: SourceRunResult,
+    now: datetime,
+) -> dict[str, Any]:
+    desc = rec.get("description_text")
+    sha = sha256_text(desc)
+    return {
+        "o": owner_id,
+        "s": src.id,
+        "e": rec["external_job_id"],
+        "k": rec["canonical_key"],
+        "co": rec["company"],
+        "t": rec["title"],
+        "l": rec.get("location"),
+        "u": rec["original_url"],
+        "d": desc,
+        "sha": sha,
+        "it": rec["internship_type"],
+        "now": now,
+        "meta": json.dumps(
+            {
+                "limitations": rec.get("limitations", []),
+                "provider": rec["source"]["provider"],
+                # explicit-evidence Singapore signal for discovery triage; never eligibility
+                "location_signal": location_signal(rec.get("location")),
+                **result.meta.get(rec["external_job_id"], {}),
+            }
+        ),
+    }
+
+
+def _upsert_batched(
+    conn: psycopg.Connection[Any], cur: psycopg.Cursor[Any], batch: list[dict[str, Any]]
+) -> list[tuple[str, bool]] | None:
+    """Upsert in chunks with executemany (pipelined: one network round trip per chunk instead of ~3 per row).
+    Returns [(external_job_id, inserted)] in order, or None if a unique-key race requires the per-row fallback."""
+    out: list[tuple[str, bool]] = []
+    try:
+        with conn.transaction():
+            for i in range(0, len(batch), UPSERT_CHUNK):
+                chunk = batch[i : i + UPSERT_CHUNK]
+                cur.executemany(UPSERT_JOB_SQL, chunk, returning=True)
+                j = 0
+                while True:
+                    row = cur.fetchone()
+                    out.append((chunk[j]["e"], bool(row is not None and row[0])))
+                    j += 1
+                    if not cur.nextset():
+                        break
+    except psycopg.errors.UniqueViolation:
+        return None
+    return out
+
+
+def _upsert_per_row(
+    conn: psycopg.Connection[Any],
+    cur: psycopg.Cursor[Any],
+    batch: list[dict[str, Any]],
+    summary: SourceSummary,
+) -> list[tuple[str, bool]]:
+    out: list[tuple[str, bool]] = []
+    for params in batch:
+        try:
+            with conn.transaction():
+                row = cur.execute(UPSERT_JOB_SQL, params).fetchone()
         except psycopg.errors.UniqueViolation:
-            # same canonical_key already known under another source: not a new job, not an error
             summary.cross_source_duplicates += 1
             continue
-        seen.append(rec["external_job_id"])
-        if row is not None and row[0]:
+        out.append((params["e"], bool(row is not None and row[0])))
+    return out
+
+
+def _persist_source_result(
+    conn: psycopg.Connection[Any],
+    cur: psycopg.Cursor[Any],
+    owner_id: uuid.UUID,
+    run_id: uuid.UUID,
+    src: SourceConfig,
+    result: SourceRunResult,
+    summary: SourceSummary,
+    now: datetime,
+) -> None:
+    summary.status = result.status
+    summary.fetched = result.fetched
+    summary.invalid = len(result.invalid)
+    summary.error_code, summary.error_message = result.error_code, result.error_message
+    seen: list[str] = []
+    rows = [_upsert_params(owner_id, src, rec, result, now) for rec in result.items]
+    # the same canonical posting already stored under another source is not a new job, and not an error
+    taken: set[str] = set()
+    if rows:
+        taken = {
+            r[0]
+            for r in cur.execute(
+                "select canonical_key from public.jobs where owner_id=%s and canonical_key = any(%s) and source_id <> %s",
+                (owner_id, [r["k"] for r in rows], src.id),
+            ).fetchall()
+        }
+    batch = [r for r in rows if r["k"] not in taken]
+    summary.cross_source_duplicates += len(rows) - len(batch)
+    outcome = _upsert_batched(conn, cur, batch)
+    if (
+        outcome is None
+    ):  # a concurrent writer raced us on a canonical key: fall back to per-row savepoints
+        outcome = _upsert_per_row(conn, cur, batch, summary)
+    for ext, inserted in outcome:
+        seen.append(ext)
+        if inserted:
             summary.inserted += 1
         else:
             summary.updated += 1

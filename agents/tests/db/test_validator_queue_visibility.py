@@ -138,7 +138,7 @@ def test_validator_enqueue_is_committed_claimed_and_processed(pg_dsn, owner, val
         # 5. agent_runs scan record keyed to the work item
         run = conn.execute(
             "select status, result_summary from public.agent_runs where owner_id=%s and idempotency_key=%s",
-            (owner, f"run:{wid}"),
+            (owner, f"run:{wid}:a1"),
         ).fetchone()
         assert run is not None and run[0] == "success" and run[1]["inserted"] == 12
         # 6. scan_completed audit event
@@ -173,7 +173,7 @@ def test_validator_enqueue_is_committed_claimed_and_processed(pg_dsn, owner, val
         )
         run2 = conn.execute(
             "select result_summary from public.agent_runs where idempotency_key=%s",
-            (f"run:{wid2}",),
+            (f"run:{wid2}:a1",),
         ).fetchone()
         assert run2[0]["inserted"] == 0
         assert (

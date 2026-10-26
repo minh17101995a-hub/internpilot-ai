@@ -268,19 +268,59 @@ def upsert_source(conn: Any, owner: Any, provider: str, token: str, config: dict
     return sid
 
 
-def run_worker(tag: str, extra_env: dict[str, str], dsn: str) -> tuple[int, str]:
+WORKER = {"timeout": 2700}  # seconds; --worker-timeout. Batched writes make the live scan minutes, not hours.
+TERM_GRACE_SECONDS = 60  # after SIGTERM the worker records INTERRUPTED (run failed, item dead) before exiting
+
+
+def run_worker(tag: str, extra_env: dict[str, str], dsn: str) -> tuple[int | None, str, str, Path]:
     wenv = {**os.environ, "SUPABASE_DATABASE_URL": dsn, "SUBMISSION_MODE": "disabled", "MODEL_CALLS_ENABLED": "false",
-            "DAILY_APPLICATION_LIMIT": "0", "WORKER_ID": f"p2-hosted-{tag}", **extra_env}
-    return _run_worker(str(ROOT / "agents/.venv/bin/python"), wenv)
+            "DAILY_APPLICATION_LIMIT": "0", "WORKER_ID": f"p2-hosted-{tag}", "PYTHONUNBUFFERED": "1", **extra_env}
+    log_path = ROOT / "checklists" / "evidence" / f"p2_worker_{tag}.txt"
+    code, outcome, tail = _run_worker(
+        [str(ROOT / "agents/.venv/bin/python"), "-m", "internpilot.worker", "--once", "drain"],
+        wenv, ROOT / "agents", log_path, WORKER["timeout"],
+    )
+    return code, outcome, tail, log_path
 
 
-def _run_worker(py: str, wenv: dict[str, str]) -> tuple[int, str]:
-    r = subprocess.run([py, "-m", "internpilot.worker", "--once", "drain"], cwd=ROOT / "agents", env=wenv, capture_output=True, text=True, timeout=900, check=False)
-    out = (r.stdout or "") + (r.stderr or "")
+def _redact(text: str) -> str:
     for s in SECRETS:
         if s:
-            out = out.replace(s, "<redacted>")
-    return r.returncode, out
+            text = text.replace(s, "<redacted>")
+    return text
+
+
+def _run_worker(cmd: list[str], env: dict[str, str], cwd: Path, log_path: Path, timeout: float,
+                grace: float = TERM_GRACE_SECONDS) -> tuple[int | None, str, str]:
+    """Run the worker with its output streamed to `log_path` (progress survives a timeout).
+    On timeout: SIGTERM first (the worker records the interruption), SIGKILL only after `grace` seconds.
+    Returns (exit code, outcome: exited | terminated | killed | interrupted, redacted tail)."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    outcome = "exited"
+    with log_path.open("ab") as fh:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        try:
+            code: int | None = proc.wait(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
+            outcome = "terminated" if isinstance(exc, subprocess.TimeoutExpired) else "interrupted"
+            proc.terminate()
+            try:
+                code = proc.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                code = proc.wait()
+                outcome = "killed"
+            if isinstance(exc, KeyboardInterrupt):
+                _finalize_log(log_path)
+                raise
+    text = _finalize_log(log_path)
+    return code, outcome, "\n".join(text.strip().splitlines()[-8:])
+
+
+def _finalize_log(log_path: Path) -> str:
+    text = _redact(log_path.read_text(errors="replace"))
+    log_path.write_text(text)
+    return text
 
 
 def enqueue_and_drain(conn: Any, owner: Any, key: str, tag: str, extra_env: dict[str, str], dsn: str) -> tuple[Any, Any]:
@@ -291,13 +331,18 @@ def enqueue_and_drain(conn: Any, owner: Any, key: str, tag: str, extra_env: dict
     if not check(f"scan_manual work item committed and claimable by another connection [{tag}]", visible == "queued", f"status seen by a second connection={visible}"):
         say("  worker NOT started: the item is not visible outside this connection")
         return wid, None
-    code, out = run_worker(tag, extra_env, dsn)
-    say("  worker drain output (last lines):\n" + "\n".join("    " + l[:160] for l in out.strip().splitlines()[-6:]))
-    check(f"worker drain exit 0 [{tag}]", code == 0, f"exit {code}")
+    others = one(conn, "select count(*) from public.work_items where id<>%s and ((status='queued' and run_after<=now()) or (status='leased' and lease_expires_at<now()))", wid)
+    if not check(f"no other claimable work items before draining [{tag}]", others == 0, f"other claimable={others}"):
+        say("  worker NOT started: recover or finish the other items first (--phase investigate / --phase recover)")
+        return wid, None
+    code, outcome, tail, log_path = run_worker(tag, extra_env, dsn)
+    say(f"  worker log (redacted, streamed during the run): {log_path.relative_to(ROOT)}")
+    say("  worker output (last lines):\n" + "\n".join("    " + l[:160] for l in tail.splitlines()))
+    check(f"worker exited on its own with code 0 [{tag}]", outcome == "exited" and code == 0, f"outcome={outcome} exit={code}")
     conn.rollback()
     st = one(conn, "select status from public.work_items where id=%s", wid)
     check(f"work_item scan_manual succeeded [{tag}]", st == "succeeded", f"status={st}")
-    run = conn.execute("select id, status, result_summary, source_summary, errors from public.agent_runs where owner_id=%s and idempotency_key=%s", (owner, f"run:{wid}")).fetchone()
+    run = conn.execute("select id, status, result_summary, source_summary, errors from public.agent_runs where owner_id=%s and (idempotency_key=%s or idempotency_key like %s) order by started_at desc limit 1", (owner, f"run:{wid}", f"run:{wid}:a%")).fetchone()
     check(f"agent_runs row written for the work item [{tag}]", run is not None, f"status={run[1] if run else None}")
     if run:
         say(f"  run {str(run[0])[:8]}… status={run[1]} result={json.dumps(run[2])}")
@@ -410,6 +455,139 @@ def phase_diagnose(conn: Any) -> None:
         say(f"  unfinished work_item {str(wid)[:8]}… {kind} status={st} attempts={att} key={key}")
     live_on = one(conn, "select count(*) from public.job_sources where owner_id=%s and enabled and provider in ('greenhouse','lever','gmail_alert','career_page')", owner)
     check("no live source is enabled", live_on == 0, f"enabled live sources={live_on}")
+
+
+WORKER_APP = "internpilot-worker"
+RECOVERY_MIN_EXPIRED_SECONDS = 300
+SCAN_LOCK_NS = "internpilot:scan:"
+LIVE_PROVIDER_SET = "('greenhouse','lever','gmail_alert','career_page')"
+
+
+def _worker_sessions(conn: Any) -> list[Any]:
+    """Database sessions opened by a worker process (db.connect sets application_name)."""
+    return conn.execute(
+        "select pid, state, backend_start, xact_start, state_change from pg_stat_activity "
+        "where application_name = %s and pid <> pg_backend_pid()", (WORKER_APP,)).fetchall()
+
+
+def _scan_lock_free(conn: Any, owner: Any) -> bool:
+    """True if no worker holds the per-owner scan lock (try-lock then immediately unlock; no data is written)."""
+    got = one(conn, "select pg_try_advisory_lock(hashtextextended(%s, 0))", SCAN_LOCK_NS + str(owner))
+    if got:
+        conn.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (SCAN_LOCK_NS + str(owner),))
+    return bool(got)
+
+
+def _runs_for_item(conn: Any, owner: Any, item_id: Any) -> list[Any]:
+    return conn.execute(
+        "select id, idempotency_key, status, started_at, finished_at, source_summary, errors from public.agent_runs "
+        "where owner_id=%s and (idempotency_key = %s or idempotency_key like %s) order by started_at",
+        (owner, f"run:{item_id}", f"run:{item_id}:a%")).fetchall()
+
+
+def phase_investigate(conn: Any) -> None:
+    """Read-only: everything needed to decide whether an unfinished work item is safe to recover."""
+    say("## investigate (read-only)")
+    owner = one(conn, "select owner_id from public.app_owner limit 1")
+    items = conn.execute(
+        "select id, kind, idempotency_key, status, attempts, max_attempts, leased_by, lease_expires_at, "
+        "extract(epoch from now() - lease_expires_at), created_at, last_error, run_after "
+        "from public.work_items where owner_id=%s and status in ('queued','leased') order by created_at", (owner,)).fetchall()
+    say(f"  unfinished work items: {len(items)}")
+    oldest_start = None
+    for (iid, kind, key, st, att, mx, by, exp, expired_for, created, err, run_after) in items:
+        say(f"  work_item {iid} kind={kind} status={st} attempts={att}/{mx} leased_by={by} key={key}")
+        say(f"    created={created} run_after={run_after} lease_expires_at={exp} "
+            f"lease_expired_for={'%.0f s' % expired_for if expired_for is not None else 'n/a'} last_error={err}")
+        for rid, rkey, rst, started, finished, ssum, errs in _runs_for_item(conn, owner, iid):
+            say(f"    agent_run {rid} key={rkey} status={rst} started={started} finished={finished} "
+                f"sources_recorded={len(ssum or {})} errors={json.dumps(errs)[:200]}")
+            if rst == "running" and (oldest_start is None or started < oldest_start):
+                oldest_start = started
+    for prov, tok, en, st, chk, last_run in conn.execute(
+            f"select provider, site_token, enabled, last_status, last_checked_at, last_run_id from public.job_sources "
+            f"where owner_id=%s and provider in {LIVE_PROVIDER_SET} order by provider, site_token", (owner,)).fetchall():
+        say(f"  live source {prov}:{tok} enabled={en} last_status={st} last_checked_at={chk} last_run_id={last_run}")
+    for prov, n in conn.execute("select coalesce(raw_metadata->>'provider','?'), count(*) from public.jobs where owner_id=%s group by 1 order by 1", (owner,)).fetchall():
+        say(f"  jobs provider={prov} count={n}")
+    if oldest_start is not None:
+        new_jobs = one(conn, "select count(*) from public.jobs where owner_id=%s and (first_seen_at >= %s or last_seen_at >= %s)", owner, oldest_start, oldest_start)
+        say(f"  jobs written since the unfinished run started ({oldest_start}): {new_jobs}")
+        for et, n in conn.execute("select event_type, count(*) from public.audit_events where owner_id=%s and occurred_at >= %s group by 1 order by 1", (owner, oldest_start)).fetchall():
+            say(f"  audit since run start: {et}={n}")
+    sessions = _worker_sessions(conn)
+    say(f"  worker database sessions now: {len(sessions)}" + "".join(f"\n    pid={r[0]} state={r[1]} backend_start={r[2]} xact_start={r[3]}" for r in sessions))
+    say(f"  per-owner scan lock free: {_scan_lock_free(conn, owner)}")
+    check("no worker process holds a database session", not sessions, f"sessions={len(sessions)}")
+    check("no live source is enabled", one(conn, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDER_SET}", owner) == 0)
+    safety_counts(conn, owner)
+
+
+def phase_recover(conn: Any, dsn: str, prefix: str, approve: bool) -> None:
+    """Owner-approved terminal transition for an interrupted scan work item: item leased -> dead, its unfinished runs
+    running -> failed (INTERRUPTED), plus append-only audit events. Never deletes, resets or re-runs anything."""
+    say(f"## recover (work item {prefix}…; {'APPROVED: will execute' if approve else 'DRY RUN: no changes'})")
+    if not check("work item id prefix is 8–36 hex characters (no SQL wildcards)", re.fullmatch(r"[0-9a-fA-F-]{8,36}", prefix) is not None, prefix[:40]):
+        return
+    owner = one(conn, "select owner_id from public.app_owner limit 1")
+    rows = conn.execute("select id, kind, status, idempotency_key, attempts, leased_by, lease_expires_at, "
+                        "extract(epoch from now() - lease_expires_at) from public.work_items "
+                        "where owner_id=%s and id::text like %s", (owner, prefix.lower() + "%")).fetchall()
+    if not check("work item prefix matches exactly one item", len(rows) == 1, f"matches={len(rows)}"):
+        return
+    iid, kind, st, key, att, by, exp, expired_for = rows[0]
+    runs = [r for r in _runs_for_item(conn, owner, iid) if r[2] == "running"]
+    say(f"  work_item {iid} kind={kind} status={st} attempts={att} leased_by={by} lease_expires_at={exp} key={key}")
+    for r in runs:
+        say(f"  unfinished agent_run {r[0]} key={r[1]} started={r[3]}")
+    ok = True
+    ok &= check("precondition: kind is a scan", kind in ("scan_manual", "scan_daily", "scan_priority"), kind)
+    ok &= check("precondition: item is leased (not terminal)", st == "leased", st)
+    ok &= check(f"precondition: lease expired at least {RECOVERY_MIN_EXPIRED_SECONDS} s ago",
+                expired_for is not None and float(expired_for) >= RECOVERY_MIN_EXPIRED_SECONDS,
+                f"expired_for={'%.0f s' % expired_for if expired_for is not None else 'n/a'}")
+    sessions = _worker_sessions(conn)
+    ok &= check("precondition: no worker database session is open", not sessions, f"sessions={len(sessions)}")
+    ok &= check("precondition: per-owner scan lock is free", _scan_lock_free(conn, owner))
+    ok &= check("precondition: no live source is enabled",
+                one(conn, f"select count(*) from public.job_sources where owner_id=%s and enabled and provider in {LIVE_PROVIDER_SET}", owner) == 0)
+    reason = (f"INTERRUPTED: worker terminated before a terminal state (lease expired {exp}); "
+              "recovered by owner-approved --phase recover; not retried")
+    say("  plan (one transaction, guarded updates, nothing deleted):")
+    say(f"    1. update work_items set status='dead', finished_at=now(), lease_expires_at=null, last_error='{reason[:80]}…' "
+        f"where id='{iid}' and status='leased' and lease_expires_at < now()   -- expect 1 row")
+    say(f"    2. update agent_runs set status='failed', finished_at=now(), errors=errors||[INTERRUPTED] "
+        f"where id in ({', '.join(str(r[0]) for r in runs) or 'none'}) and status='running'   -- expect {len(runs)} row(s)")
+    say(f"    3. append audit events: work_item_recovered (1), agent_run_marked_failed ({len(runs)})")
+    if not ok:
+        say("  REFUSED: preconditions not met; nothing changed")
+        return
+    if not approve:
+        say("  DRY RUN complete: nothing changed. Re-run with --i-approve-recovery to execute this plan.")
+        return
+    require_idle(conn, "recover")
+    with conn.transaction():
+        n_item = conn.execute(
+            "update public.work_items set status='dead', finished_at=now(), lease_expires_at=null, last_error=%s "
+            "where id=%s and status='leased' and lease_expires_at < now()", (reason, iid)).rowcount
+        n_runs = 0
+        for r in runs:
+            n_runs += conn.execute(
+                "update public.agent_runs set status='failed', finished_at=now(), errors = errors || "
+                "jsonb_build_array(jsonb_build_object('code','INTERRUPTED','message',%s::text)) "
+                "where id=%s and status='running'", (reason, r[0])).rowcount
+        if n_item != 1 or n_runs != len(runs):
+            raise RuntimeError(f"recovery guard failed (item rows={n_item}, run rows={n_runs}/{len(runs)}); rolled back")
+        meta = {"reason": reason, "previous_status": st, "attempts": att, "leased_by": by,
+                "lease_expires_at": str(exp), "procedure": "p2_hosted_validate --phase recover (owner-approved)"}
+        conn.execute("select public.log_audit(%s,'system','work_item_recovered','work_item',%s,%s::jsonb)", (owner, iid, json.dumps(meta)))
+        for r in runs:
+            conn.execute("select public.log_audit(%s,'system','agent_run_marked_failed','agent_run',%s,%s::jsonb)",
+                         (owner, r[0], json.dumps({"reason": reason, "run_key": r[1], "work_item_id": str(iid)})))
+    check("work item is now dead", one(conn, "select status from public.work_items where id=%s", iid) == "dead")
+    left = [r for r in _runs_for_item(conn, owner, iid) if r[2] == "running"]
+    check("no unfinished run remains for the item", not left, f"running={len(left)}")
+    check("item is no longer claimable", one(conn, "select count(*) from public.work_items where id=%s and ((status='queued' and run_after<=now()) or (status='leased' and lease_expires_at<now()))", iid) == 0)
 
 
 def adapter_probe_url(provider: str, token: str) -> str:
@@ -535,10 +713,14 @@ def phase_live(conn: Any, dsn: str, tag: str) -> None:
 # ----------------------------------------------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["connect", "diagnose", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
+    ap.add_argument("--phase", choices=["connect", "diagnose", "investigate", "recover", "migrate", "fixture", "live-check", "live", "all"], default="all", help="'all' = connect+migrate(dry)+fixture; live never runs implicitly")
     ap.add_argument("--apply", action="store_true", help="migrate: actually push 003 (otherwise dry run)")
     ap.add_argument("--i-approve-live-read-only-fetch", action="store_true", help="required for --phase live")
+    ap.add_argument("--worker-timeout", type=int, default=2700, help="seconds before SIGTERM (then SIGKILL after 60 s)")
+    ap.add_argument("--work-item", help="recover: id prefix of the interrupted work item")
+    ap.add_argument("--i-approve-recovery", action="store_true", help="recover: execute the shown plan (otherwise dry run)")
     a = ap.parse_args()
+    WORKER["timeout"] = max(60, a.worker_timeout)
     tag = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     say(f"# P2 hosted validation — phase={a.phase} apply={a.apply} — {datetime.now().astimezone().isoformat(timespec='seconds')}")
 
@@ -562,6 +744,12 @@ def main() -> int:
         try:
             if a.phase == "diagnose":
                 phase_diagnose(conn)
+            if a.phase == "investigate":
+                phase_investigate(conn)
+            if a.phase == "recover":
+                if not a.work_item:
+                    say("refusing: --phase recover needs --work-item <id prefix>"); return 2
+                phase_recover(conn, dsn, a.work_item, a.i_approve_recovery)
             if a.phase in ("migrate", "all"):
                 phase_migrate(conn, dsn, a.apply, web_env)
             if a.phase in ("fixture", "all"):

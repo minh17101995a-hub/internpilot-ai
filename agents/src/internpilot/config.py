@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     WORKER_EGRESS_ALLOWLIST: str = ",".join(DEFAULT_EGRESS_ALLOWLIST)
     WORKER_LEASE_SECONDS: int = Field(default=600, ge=30, le=3600)
     WORKER_POLL_SECONDS: float = Field(default=5.0, ge=0.5, le=300)
+    # background lease renewal while a scan runs (must be well below WORKER_LEASE_SECONDS)
+    WORKER_HEARTBEAT_SECONDS: float = Field(default=60.0, gt=0, le=600)
+    # hard upper bound for one scan attempt; past it the scan is interrupted and recorded as failed (DEADLINE)
+    WORKER_SCAN_MAX_SECONDS: int = Field(default=2400, ge=1, le=14400)
 
     @field_validator("APP_TIMEZONE")
     @classmethod
