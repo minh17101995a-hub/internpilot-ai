@@ -110,6 +110,15 @@ Evidence: `checklists/evidence/p2_hosted_20261026.md` (phase=bench) and redacted
 - Execution: one transaction; delete the scoped rows, roll back unless exactly 2,400 were deleted; append one `benchmark_rows_deleted` audit event; keep the disabled benchmark source row, the 12 `synthetic-board` rows, all other jobs, work items, agent runs and audit history. Post-checks: scope empty, other jobs unchanged, source row kept.
 - Tests (local harness): dry run changes nothing; exact deletion with audit; refusal on count mismatch, on a referencing `job_evaluations` row, and while the source is enabled.
 
+## Post-benchmark pre-flight (owner-run, 2026-10-26 10:55 SGT; diagnose 12/12, investigate 17/17)
+- `fixture:synthetic-bench` enabled=False; `greenhouse:{anthropic,databricks,stripe}` and `lever:palantir` enabled=False, last_status=never; no live source enabled.
+- Work items: 6 succeeded, 1 dead (`051cd0d1…`, the recovered interrupted scan); claimable now 0; investigate: unfinished work items 0. (Diagnose labels non-succeeded items "unfinished"; `dead` is terminal — label to be corrected.)
+- Agent runs (7): 6 success, 1 failed (`84cb9eef…`, finished 10:24:35 SGT by the approved recovery); none running.
+- Worker database sessions 0; per-owner scan lock free.
+- Jobs: 2,412, all provider `fixture` (2,400 benchmark + 12 synthetic-board), all with descriptions; applications, application_packages, approvals = 0; no execute_application items.
+- Safeguards on disk unchanged: SUBMISSION_MODE=disabled, WORKER_MODE=dry_run, ENABLE_REAL_JOB_FETCH=false, MODEL_CALLS_ENABLED=false, DAILY_APPLICATION_LIMIT=0.
+- Pre-flight result: **PASS** — database safe for the second one-time live read-only scan, subject to a macOS test run of the current code and explicit owner approval.
+
 ## Second one-time live read-only scan — execution brief (NOT executed; requires explicit owner approval)
 - Pre-flight (read-only, required first): `--phase diagnose` must show: `fixture:synthetic-bench enabled=False`; all four live sources `enabled=False`; 0 unfinished/claimable work items; no `running` agent run; no live source enabled. (`--phase investigate` adds worker sessions, scan lock and application counts.)
 - Scope: Greenhouse `databricks`, `stripe`, `anthropic` (listing fallback + ≤ 50 description requests per board per run) and Lever `palantir` (us region, pages of 100, ≤ 20 pages). The local `fixture:synthetic-board` (12 rows, no network) is scanned in the same run; the disabled benchmark source is not.
