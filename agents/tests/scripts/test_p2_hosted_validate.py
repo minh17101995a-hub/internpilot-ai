@@ -406,6 +406,8 @@ class _GuardConn:
 
 
 def _live_harness(mod, monkeypatch, enabled_rows, drain):
+    monkeypatch.setenv("WORKER_MODE", "live_readonly")                  # the operator's explicit opt-in for this run
+    monkeypatch.setenv("ENABLE_REAL_JOB_FETCH", "true")
     calls = {"disable": [], "drain": 0}
     monkeypatch.setattr(mod, "one", lambda conn, sql, *a: OWNER if "app_owner" in sql else 0)
     monkeypatch.setattr(mod, "upsert_source", lambda conn, owner, p, t, c, note: f"{p}:{t}")
@@ -713,3 +715,18 @@ def test_evidence_class_maps_t2_candidate_to_t2(mod):
     assert ec("T2:Conversation") == "T2"
     assert ec("T1:CV") == "T1" and ec("T3:university Resume V3") == "T3" and ec("T4:Research snapshot") == "T4"
     assert ec("uat note") == "T3" and ec("T9:unknown") == "T3"
+
+
+@pytest.mark.parametrize(("worker_mode", "fetch"), [("dry_run", "false"), ("live_readonly", "false"), ("dry_run", "true")])
+def test_live_phases_refuse_without_both_switches(mod, monkeypatch, worker_mode, fetch):
+    """P4.2: the same live-read rule as the scan and the daily run. Nothing is read or written when it is not met."""
+    monkeypatch.setenv("WORKER_MODE", worker_mode)
+    monkeypatch.setenv("ENABLE_REAL_JOB_FETCH", fetch)
+    mod.RESULTS.clear()
+    touched = []
+    monkeypatch.setattr(mod, "one", lambda *a, **k: touched.append("db") or 0)
+    monkeypatch.setattr(mod, "LIVE_BOARDS", [("greenhouse", "examplecorp", {})])
+    mod.phase_live(object(), DSN, "t")
+    mod.phase_live_check()
+    refused = [n for n, ok, _ in mod.RESULTS if n == "live reads explicitly allowed for this run" and not ok]
+    assert len(refused) == 2 and touched == []

@@ -1366,8 +1366,12 @@ def phase_live_check() -> None:
     """Public read-only GETs of the exact adapter URLs through the repo's SafeHttpClient (5 MB cap, allowlist,
     SSRF guard, 1 req/s). No database access, nothing stored. Predicts whether the live scan can succeed."""
     say("## live-check (exact adapter URLs; public GETs; no DB writes)")
-    from internpilot.config import Settings  # type: ignore
+    from internpilot.config import LIVE_READS_HINT, Settings  # type: ignore
     from internpilot.net import MAX_BYTES, HttpError, SafeHttpClient, is_size_cap  # type: ignore
+
+    if not Settings(SUBMISSION_MODE="disabled").live_reads_allowed:
+        check("live reads explicitly allowed for this run", False, f"REFUSED: live-check makes public GETs; {LIVE_READS_HINT}")
+        return
 
     client = SafeHttpClient(allowlist=Settings(SUBMISSION_MODE="disabled").egress_allowlist)
     for provider, token, _cfg in LIVE_BOARDS:
@@ -1527,6 +1531,12 @@ def phase_breakdown(conn: Any, expect_real: int | None = None, post_cleanup: boo
 def phase_live(conn: Any, dsn: str, tag: str) -> None:
     """One-time, owner-approved, read-only discovery on exactly the four LIVE_BOARDS. Live sources are always disabled
     again afterwards (finally), including when the guard refuses, the worker fails or times out, or an exception occurs."""
+    from internpilot.config import LIVE_READS_HINT, Settings  # type: ignore
+
+    if not Settings(SUBMISSION_MODE="disabled").live_reads_allowed:
+        check("live reads explicitly allowed for this run", False, f"REFUSED: the live scan reads real job boards; {LIVE_READS_HINT}")
+        return
+
     say("## live (one-time read-only discovery on four owner-authorised public boards)")
     owner = one(conn, "select owner_id from public.app_owner limit 1")
     outcome = "aborted before the worker ran"

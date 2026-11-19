@@ -12,6 +12,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SubmissionMode = Literal["disabled", "assisted", "permitted_browser", "authorized_api"]
+LIVE_READS_HINT = "set WORKER_MODE=live_readonly and ENABLE_REAL_JOB_FETCH=true for this run"
 WorkerMode = Literal["dry_run", "live_readonly"]
 
 # Hosts the worker may ever talk to (docs/SUBMISSION_POLICY.md §4). Anything else is UNAUTHORIZED_CHANNEL.
@@ -64,6 +65,12 @@ class Settings(BaseSettings):
 
         ZoneInfo(v)  # raises for unknown zones
         return v
+
+    @property
+    def live_reads_allowed(self) -> bool:
+        """The one rule for reading real job boards, used by every entry point (scan, worker, daily run, validators):
+        both explicit switches must be set for the run. Anything else reads fixtures only."""
+        return self.WORKER_MODE == "live_readonly" and self.ENABLE_REAL_JOB_FETCH
 
     @property
     def egress_allowlist(self) -> frozenset[str]:

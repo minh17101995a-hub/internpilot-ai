@@ -21,7 +21,7 @@ TOKEN = "examplecorp"
 FULL = f"https://boards-api.greenhouse.io/v1/boards/{TOKEN}/jobs?content=true"
 LISTING = f"https://boards-api.greenhouse.io/v1/boards/{TOKEN}/jobs"
 CAP = 64 * 1024
-LIVE = Settings(ENABLE_REAL_JOB_FETCH=True)
+LIVE = Settings(ENABLE_REAL_JOB_FETCH=True, WORKER_MODE="live_readonly")       # both switches: the one live-read rule
 
 
 def detail_url(i: int) -> str:

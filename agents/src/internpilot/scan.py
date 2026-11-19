@@ -144,11 +144,12 @@ def run_scan(
                 error_code=summary.error_code,
                 error_message=summary.error_message,
             )
-        elif provider in LIVE_PROVIDERS and not settings.ENABLE_REAL_JOB_FETCH:
+        elif provider in LIVE_PROVIDERS and not settings.live_reads_allowed:
             summary.status, summary.error_code, summary.error_message = (
                 "blocked",
                 "SOURCE_BLOCKED",
-                "ENABLE_REAL_JOB_FETCH=false (fixture-first policy)",
+                (f"live reads are off: WORKER_MODE={settings.WORKER_MODE}, "
+                 f"ENABLE_REAL_JOB_FETCH={str(settings.ENABLE_REAL_JOB_FETCH).lower()} (fixture-first policy)"),
             )
             result = SourceRunResult(
                 str(sid),

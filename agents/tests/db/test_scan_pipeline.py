@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from internpilot.config import Settings
 from internpilot.net import SafeHttpClient
 from internpilot.scan import STALE_AFTER_MISSES, run_scan
@@ -191,6 +192,18 @@ def test_live_providers_blocked_until_real_fetch_enabled(db):
     )
     assert s.status == "failed" and all(
         x.status == "blocked" and "ENABLE_REAL_JOB_FETCH" in (x.error_message or "")
+        for x in s.sources
+    )
+    assert db.execute("select count(*) from public.jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("switches", [{"ENABLE_REAL_JOB_FETCH": True}, {"WORKER_MODE": "live_readonly"}])
+def test_one_switch_alone_never_reads_a_real_board(db, switches):
+    """P4.2: live reads need WORKER_MODE=live_readonly AND ENABLE_REAL_JOB_FETCH=true; noclient() fails on any request."""
+    seed(db, [("greenhouse", "examplecorp", {}), ("lever", "examplesite", {})])
+    s = run_scan(db, settings(**switches), A, "scan_manual", "k1", client=noclient(), now=NOW)
+    assert s.status == "failed" and all(
+        x.status == "blocked" and "WORKER_MODE=" in (x.error_message or "") and "ENABLE_REAL_JOB_FETCH=" in (x.error_message or "")
         for x in s.sources
     )
     assert db.execute("select count(*) from public.jobs").fetchone()[0] == 0

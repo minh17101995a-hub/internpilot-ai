@@ -5,7 +5,7 @@
         --profile private/internpilot2/screening_profile.json --registry private/internpilot2/evidence_registry.json \\
         --history private/internpilot2/history_manifest.json --state-dir private/internpilot2/run
 
-    WORKER_MODE=live_readonly python3 scripts/v2_daily_run.py --greenhouse https://job-boards.eu.greenhouse.io/<board>=<Company> ...
+    WORKER_MODE=live_readonly ENABLE_REAL_JOB_FETCH=true python3 scripts/v2_daily_run.py --greenhouse https://job-boards.eu.greenhouse.io/<board>=<Company> ...
                                                                             # also read Greenhouse boards (GET only, US or EU)
 
 Reads postings from a JSON file (the output of a read-only source or owner-entered postings), screens them, plans at most
@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from internpilot.config import Settings
+from internpilot.config import LIVE_READS_HINT, Settings
 from internpilot.cv.registry import RegistryError, load_registry
 from internpilot.history.manifest import HistoryError, HistoryIndex, load_manifest
 from internpilot.net import SafeHttpClient
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
     ap.add_argument("--no-cv", action="store_true", help="plan CV packages but do not create documents")
     ap.add_argument("--greenhouse", action="append", default=[], metavar="BOARD[=Company]",
                     help="read-only discovery from a Greenhouse board: a token or an official board URL on the US or EU "
-                         "viewer domain (repeatable); needs WORKER_MODE=live_readonly")
+                         "viewer domain (repeatable); needs WORKER_MODE=live_readonly and ENABLE_REAL_JOB_FETCH=true")
     ap.add_argument("--timezone", default="Asia/Singapore")
     ap.add_argument("--app-base-url", default="http://localhost:3000")
     ap.add_argument("--max-cv", type=int, default=3)
@@ -103,8 +103,8 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
             print("REFUSED: --greenhouse reads real job boards and cannot be combined with --demo")
             return 2
         settings = Settings()
-        if settings.WORKER_MODE != "live_readonly":
-            print("REFUSED: --greenhouse reads real job boards (GET only); set WORKER_MODE=live_readonly to allow it")
+        if not settings.live_reads_allowed:
+            print(f"REFUSED: --greenhouse reads real job boards (GET only); {LIVE_READS_HINT}")
             return 2
         http = client or SafeHttpClient(allowlist=settings.egress_allowlist)
         for ref in a.greenhouse:

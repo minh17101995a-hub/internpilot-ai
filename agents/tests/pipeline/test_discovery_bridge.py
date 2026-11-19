@@ -87,6 +87,7 @@ def test_the_daily_run_reads_a_board_only_in_live_read_only_mode(repo, monkeypat
             "--registry", str(repo / "private/internpilot2/evidence_registry.json"), "--state-dir", str(repo / "private/internpilot2/run"),
             "--now", "2026-11-19T09:00:00+08:00", "--no-cv"]
     monkeypatch.delenv("WORKER_MODE", raising=False)
+    monkeypatch.delenv("ENABLE_REAL_JOB_FETCH", raising=False)
     calls: list[str] = []
 
     def transport(url, headers, timeout):
@@ -96,8 +97,10 @@ def test_the_daily_run_reads_a_board_only_in_live_read_only_mode(repo, monkeypat
     http = SafeHttpClient(allowlist=frozenset({"boards-api.greenhouse.io"}), transport=transport, resolver=lambda h: ["8.8.8.8"],
                           sleep=lambda s: None, min_interval=0)
     assert daily_run.main(args, root=repo, client=http) == 2 and calls == []           # default dry_run: refused, no request
-    assert "WORKER_MODE=live_readonly" in capsys.readouterr().out
+    assert "WORKER_MODE=live_readonly and ENABLE_REAL_JOB_FETCH=true" in capsys.readouterr().out
     monkeypatch.setenv("WORKER_MODE", "live_readonly")
+    assert daily_run.main(args, root=repo, client=http) == 2 and calls == []           # one switch is not enough
+    monkeypatch.setenv("ENABLE_REAL_JOB_FETCH", "true")
     assert daily_run.main(args, root=repo, client=http) == 0 and calls == [FULL]
     out = capsys.readouterr().out
     assert "discovery: 1 board(s), 2 listed, 0 no longer listed" in out and "postings seen 2: new 2" in out
