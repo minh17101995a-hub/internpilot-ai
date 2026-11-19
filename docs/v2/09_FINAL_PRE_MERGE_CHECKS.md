@@ -1,5 +1,8 @@
 # 09 · Final pre-merge checks
 
+> Followed by [10_SANITIZED_INTEGRATION_REPORT.md](10_SANITIZED_INTEGRATION_REPORT.md): the sanitized integration branch
+> and one live-read rule (`WORKER_MODE=live_readonly` and `ENABLE_REAL_JOB_FETCH=true`) for every entry point.
+
 18 Nov 2026 · branch `p4/internpilot-2.0` · follows [08_PRE_MERGE_REPORT.md](08_PRE_MERGE_REPORT.md). Sanitised: postings are V1–V8 as in 08.
 
 Nothing was merged, migrated, deployed, scheduled or sent. No application status, CV, private document or hosted row was changed.

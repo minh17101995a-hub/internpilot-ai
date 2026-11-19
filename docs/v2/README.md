@@ -14,6 +14,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [07_GAPS_AND_LIMITATIONS.md](07_GAPS_AND_LIMITATIONS.md) | Status per component, limitations, open decisions |
 | [08_PRE_MERGE_REPORT.md](08_PRE_MERGE_REPORT.md) | P4.1 real-world validation and pre-merge QA: gates, results, decision |
 | [09_FINAL_PRE_MERGE_CHECKS.md](09_FINAL_PRE_MERGE_CHECKS.md) | Final checks: experience rule, EU boards, diff, flags, privacy, rollback |
+| [10_SANITIZED_INTEGRATION_REPORT.md](10_SANITIZED_INTEGRATION_REPORT.md) | Sanitized integration branch: method, live-read rule, privacy scan, equivalence, merge |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),

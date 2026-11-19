@@ -54,8 +54,10 @@ PARTIAL, BLOCKED (waits for an owner decision), NOT STARTED. Nothing here was de
 10. **Document layout depends on LibreOffice.** Word may wrap lines differently; the PDF is the reference copy.
 11. **Greenhouse EU-hosted boards: live check pending.** EU boards are read through the documented API host (the only
     one Greenhouse documents); this was not verified live against the two employers' boards (see 09).
-14. **`WORKER_MODE` is not enforced by the P2 scan** (pre-existing); it gates only the new daily-run discovery.
-15. **Earlier-phase commits contain private evidence** (P3 checklists); an owner decision is needed before `main` (see 09).
+14. **Live-read rule unified (P4.2).** Every discovery entry point needs `WORKER_MODE=live_readonly` and
+    `ENABLE_REAL_JOB_FETCH=true`; see 10.
+15. **Earlier-phase commits contain private evidence.** The sanitized integration branch (10) carries none; the original
+    branches and two inherited `main` commits still do.
 12. **Development tooling advisories.** eslint, vite and vitest pull picomatch ≤4.0.7 (no patched release yet); not
     shipped to production. Next.js is on 16.4.6.
 13. **Privileged database sessions.** Proposal 007 limits the worker role and re-checks owner-only moves, but a

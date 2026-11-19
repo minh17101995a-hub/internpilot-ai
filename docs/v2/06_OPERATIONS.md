@@ -72,9 +72,10 @@ ranges. Outside an explicit range is EXPERIENCE RANGE MISMATCH: the role waits f
 is made automatically, whatever the score; preference wording or the employer's own flexibility statement makes it an
 open point instead.
 
-Greenhouse boards (US or EU viewer domain) can be read in the same run, GET only, when you allow live reads:
+Greenhouse boards (US or EU viewer domain) can be read in the same run, GET only, when you allow live reads (both
+switches are needed, the same rule as every other discovery entry point):
 
-    WORKER_MODE=live_readonly python3 scripts/v2_daily_run.py --greenhouse https://job-boards.eu.greenhouse.io/<board>=<Company> \
+    WORKER_MODE=live_readonly ENABLE_REAL_JOB_FETCH=true python3 scripts/v2_daily_run.py --greenhouse https://job-boards.eu.greenhouse.io/<board>=<Company> \
         --profile ... --registry ... --history ... --state-dir private/internpilot2/run
 
 A complete listing closes jobs it no longer shows; a failed or incomplete one closes nothing.
