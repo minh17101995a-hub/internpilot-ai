@@ -1,0 +1,308 @@
+# P3-A / Migration 005 proposal — CLOUD (Linux) check results, 2026-10-26
+# Environment: Anthropic cloud container, Node v22.23.4, PostgreSQL 16.15 harness; NOT the authoritative macOS run.
+# Placeholder env for build/dev probes (no hosted connection). No secrets; paths masked.
+
+## apps/web: tsc --noEmit
+exit 0 (clean)
+
+## apps/web: eslint .
+exit 0 (clean)
+
+## apps/web: vitest run
+ Test Files  9 passed (9)
+      Tests  52 passed (52)
+   Duration  1.82s (import 44%, tests 24%, setup 14%, transform 11%, worker 7%)
+
+## apps/web: next build
+✓ Compiled successfully in 14.4s
+  Generating static pages using 1 worker (0/20) ...
+  Generating static pages using 1 worker (5/20) 
+  Generating static pages using 1 worker (10/20) 
+  Generating static pages using 1 worker (15/20) 
+✓ Generating static pages using 1 worker (20/20) in 646ms
+├ ƒ /history
+│ └ ◐ /history/[id]
+│ └ ◐ /jobs/[id]
+├ ƒ /profile
+├ ƒ /profile/review
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+
+## apps/web: dev-server anonymous / forged-cookie probes (earlier run this session, same code paths)
+anon   /login                                        -> 200 
+cookie /login                                        -> 200 
+anon   /history                                      -> 307 http://localhost:3078/login
+cookie /history                                      -> 307 http://localhost:3078/login
+anon   /history/00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3078/login
+cookie /history/00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3078/login
+anon   /profile                                      -> 307 http://localhost:3078/login
+cookie /profile                                      -> 307 http://localhost:3078/login
+anon   /profile/review                               -> 307 http://localhost:3078/login
+cookie /profile/review                               -> 307 http://localhost:3078/login
+anon   /profile/review?document=00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3078/login
+cookie /profile/review?document=00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3078/login
+anon   /jobs                                         -> 307 http://localhost:3078/login
+cookie /jobs                                         -> 307 http://localhost:3078/login
+anon   /api/jobs -> {"error":{"code":"UNAUTHENTICATED","message":"Sign in required","request_id":"092a045c-6b02-49a4-9a2c-621146246232"}} 401
+--- log signals (p3a2)
+
+## agents: pytest (synced Mac tree + 005 proposal + harness fixes)
+[internpilot pg harness] binaries /usr/lib/postgresql/16/bin → server 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+FAILED tests/scout/test_adapters.py::test_fixture_adapter_and_packaged_fixture_identity
+FAILED tests/scout/test_adapters.py::test_packaged_schema_matches_contract
+FAILED tests/test_config.py::test_network_guard_blocks_outbound
+3 failed, 254 passed in 21.12s
+# the 3 failures are cloud-environment only: contracts/ and fixtures/ were not synced to the cloud (test_adapters x2); the network guard test needs DNS to fail (test_config).
+
+## agents: pytest 005 + 004 proposal files only
+============================== 33 passed in 3.03s ==============================
+
+## rev 3 (Migration 005 rev 2, claim-specific corroboration) — cloud re-run, 2026-10-26
+### apps/web: tsc
+exit 0
+### apps/web: eslint
+exit 0
+### apps/web: vitest
+ Test Files  9 passed (9)
+      Tests  53 passed (53)
+### apps/web: next build
+✓ Compiled successfully in 13.8s
+### agents: pytest 005 rev 2 proposal file
+test_p3_fact_review_audit_proposal.py::test_migration_is_additive_and_existing_rows_default_to_pending PASSED [  6%]
+test_p3_fact_review_audit_proposal.py::test_markers_are_migrated_out_of_source_ref PASSED [ 12%]
+test_p3_fact_review_audit_proposal.py::test_accept_with_master_cv_is_document_backed_cv_match_not_independent PASSED [ 18%]
+test_p3_fact_review_audit_proposal.py::test_accept_without_document_is_owner_attested_and_transcript_is_independent PASSED [ 25%]
+test_p3_fact_review_audit_proposal.py::test_accept_refuses_excluded_exercises_tailored_cvs_and_double_accept PASSED [ 31%]
+test_p3_fact_review_audit_proposal.py::test_edit_reject_leave_unverified_never_verify_and_keep_source_ref PASSED [ 37%]
+test_p3_fact_review_audit_proposal.py::test_unverify_falls_back_to_origin_trust_and_guards_edit_on_verified PASSED [ 43%]
+test_p3_fact_review_audit_proposal.py::test_direct_paths_are_captured_too PASSED [ 50%]
+test_p3_fact_review_audit_proposal.py::test_review_rows_are_immutable_and_browser_roles_cannot_write_them PASSED [ 56%]
+test_p3_fact_review_audit_proposal.py::test_cross_owner_reads_and_writes_are_denied PASSED [ 62%]
+test_p3_fact_review_audit_proposal.py::test_corroboration_is_claim_specific PASSED [ 68%]
+test_p3_fact_review_audit_proposal.py::test_third_party_letter_kind_is_private_pdf_docx_only PASSED [ 75%]
+test_p3_fact_review_audit_proposal.py::test_backfill_uses_the_claim_specific_rule PASSED [ 81%]
+test_p3_fact_review_audit_proposal.py::test_security_definer_hygiene_and_grants PASSED [ 87%]
+test_p3_fact_review_audit_proposal.py::test_rollback_candidate_import_refuses_reviewed_batches PASSED [ 93%]
+test_p3_fact_review_audit_proposal.py::test_005_rollback_round_trips_the_catalog_and_refuses_when_rows_exist PASSED [100%]
+============================== 16 passed in 2.06s ==============================
+### agents: full suite
+FAILED tests/scout/test_adapters.py::test_fixture_adapter_and_packaged_fixture_identity
+FAILED tests/scout/test_adapters.py::test_packaged_schema_matches_contract
+FAILED tests/test_config.py::test_network_guard_blocks_outbound
+3 failed, 257 passed in 20.23s
+# same 3 cloud-environment-only failures as above
+
+## rev 4 (Migration 005 rev 3, evidence integrity) — cloud re-run, 2026-10-26
+### apps/web: tsc
+exit 0
+### apps/web: eslint
+exit 0
+### apps/web: vitest
+ Test Files  9 passed (9)
+      Tests  56 passed (56)
+### apps/web: next build
+✓ Compiled successfully in 13.7s
+### agents: pytest 005 rev 3 proposal file
+test_p3_fact_review_audit_proposal.py::test_migration_is_additive_and_existing_rows_default_to_pending PASSED [  5%]
+test_p3_fact_review_audit_proposal.py::test_markers_are_migrated_out_of_source_ref PASSED [ 10%]
+test_p3_fact_review_audit_proposal.py::test_accept_with_master_cv_is_document_backed_cv_match_not_independent PASSED [ 15%]
+test_p3_fact_review_audit_proposal.py::test_accept_without_document_is_owner_attested_and_transcript_is_independent PASSED [ 20%]
+test_p3_fact_review_audit_proposal.py::test_accept_refuses_excluded_exercises_tailored_cvs_and_double_accept PASSED [ 25%]
+test_p3_fact_review_audit_proposal.py::test_edit_reject_leave_unverified_never_verify_and_keep_source_ref PASSED [ 30%]
+test_p3_fact_review_audit_proposal.py::test_unverify_falls_back_to_origin_trust_and_guards_edit_on_verified PASSED [ 35%]
+test_p3_fact_review_audit_proposal.py::test_direct_paths_are_captured_too PASSED [ 40%]
+test_p3_fact_review_audit_proposal.py::test_review_rows_are_immutable_and_browser_roles_cannot_write_them PASSED [ 45%]
+test_p3_fact_review_audit_proposal.py::test_cross_owner_reads_and_writes_are_denied PASSED [ 50%]
+test_p3_fact_review_audit_proposal.py::test_document_compatibility_is_only_a_ceiling PASSED [ 55%]
+test_p3_fact_review_audit_proposal.py::test_excerpt_states_claim_checks_value_and_period PASSED [ 60%]
+test_p3_fact_review_audit_proposal.py::test_negative_evidence_integrity_cases PASSED [ 65%]
+test_p3_fact_review_audit_proposal.py::test_unauthorized_attempts_to_mark_corroborated_are_refused PASSED [ 70%]
+test_p3_fact_review_audit_proposal.py::test_correct_claim_specific_evidence_with_explicit_owner_review_is_independent PASSED [ 75%]
+test_p3_fact_review_audit_proposal.py::test_third_party_letter_kind_is_private_pdf_docx_only PASSED [ 80%]
+test_p3_fact_review_audit_proposal.py::test_backfill_uses_the_claim_specific_rule PASSED [ 85%]
+test_p3_fact_review_audit_proposal.py::test_security_definer_hygiene_and_grants PASSED [ 90%]
+test_p3_fact_review_audit_proposal.py::test_rollback_candidate_import_refuses_reviewed_batches PASSED [ 95%]
+test_p3_fact_review_audit_proposal.py::test_005_rollback_round_trips_the_catalog_and_refuses_when_rows_exist PASSED [100%]
+============================== 20 passed in 2.04s ==============================
+### agents: full suite
+FAILED tests/scout/test_adapters.py::test_fixture_adapter_and_packaged_fixture_identity
+FAILED tests/scout/test_adapters.py::test_packaged_schema_matches_contract
+FAILED tests/test_config.py::test_network_guard_blocks_outbound
+3 failed, 261 passed in 19.53s
+# same 3 cloud-environment-only failures as above
+
+## rev 5 (Migration 005 rev 3 final validation) — cloud, 2026-10-26
+### proposal hashes
+d10039040336ce91ca0e6cb613fc629fd4fd41f2ee32acd3f05775c99c1fcd41  db/proposals/005_fact_review_audit.proposed.sql
+330bfac6d917f5f8fcd7ca85a326f18cf10da1ffae54fbacb72dacb2c925ba3a  db/proposals/005_rollback.proposed.sql
+### agents: pytest 005 file (incl. isolated rehearsal + validator phases end to end)
+test_p3_fact_review_audit_proposal.py::test_migration_is_additive_and_existing_rows_default_to_pending PASSED [  4%]
+test_p3_fact_review_audit_proposal.py::test_markers_are_migrated_out_of_source_ref PASSED [  9%]
+test_p3_fact_review_audit_proposal.py::test_accept_with_master_cv_is_document_backed_cv_match_not_independent PASSED [ 14%]
+test_p3_fact_review_audit_proposal.py::test_accept_without_document_is_owner_attested_and_transcript_is_independent PASSED [ 19%]
+test_p3_fact_review_audit_proposal.py::test_accept_refuses_excluded_exercises_tailored_cvs_and_double_accept PASSED [ 23%]
+test_p3_fact_review_audit_proposal.py::test_edit_reject_leave_unverified_never_verify_and_keep_source_ref PASSED [ 28%]
+test_p3_fact_review_audit_proposal.py::test_unverify_falls_back_to_origin_trust_and_guards_edit_on_verified PASSED [ 33%]
+test_p3_fact_review_audit_proposal.py::test_direct_paths_are_captured_too PASSED [ 38%]
+test_p3_fact_review_audit_proposal.py::test_review_rows_are_immutable_and_browser_roles_cannot_write_them PASSED [ 42%]
+test_p3_fact_review_audit_proposal.py::test_cross_owner_reads_and_writes_are_denied PASSED [ 47%]
+test_p3_fact_review_audit_proposal.py::test_document_compatibility_is_only_a_ceiling PASSED [ 52%]
+test_p3_fact_review_audit_proposal.py::test_excerpt_states_claim_checks_value_and_period PASSED [ 57%]
+test_p3_fact_review_audit_proposal.py::test_negative_evidence_integrity_cases PASSED [ 61%]
+test_p3_fact_review_audit_proposal.py::test_unauthorized_attempts_to_mark_corroborated_are_refused PASSED [ 66%]
+test_p3_fact_review_audit_proposal.py::test_correct_claim_specific_evidence_with_explicit_owner_review_is_independent PASSED [ 71%]
+test_p3_fact_review_audit_proposal.py::test_third_party_letter_kind_is_private_pdf_docx_only PASSED [ 76%]
+test_p3_fact_review_audit_proposal.py::test_backfill_uses_the_claim_specific_rule PASSED [ 80%]
+test_p3_fact_review_audit_proposal.py::test_security_definer_hygiene_and_grants PASSED [ 85%]
+test_p3_fact_review_audit_proposal.py::test_rollback_candidate_import_refuses_reviewed_batches PASSED [ 90%]
+test_p3_fact_review_audit_proposal.py::test_005_rollback_round_trips_the_catalog_and_refuses_when_rows_exist PASSED [ 95%]
+test_p3_fact_review_audit_proposal.py::test_isolated_rehearsal_preserves_p2_and_004_data_and_validator_phases_pass PASSED [100%]
+============================== 21 passed in 2.45s ==============================
+### agents: full suite
+3 failed, 262 passed in 19.50s
+# same 3 cloud-environment-only failures as above; macOS authoritative results: NOT RECEIVED at time of writing
+
+## web switch-over (review_fact / evidence_fact_reviews / third_party_letter) — cloud, 2026-10-26
+### tsc
+exit 0
+### eslint
+exit 0
+### vitest
+ Test Files  9 passed (9)
+      Tests  56 passed (56)
+### next build
+✓ Compiled successfully in 17.9s
+### anonymous probes (placeholder env)
+anon   /login                                        -> 200 
+cookie /login                                        -> 200 
+anon   /history                                      -> 307 http://localhost:3081/login
+cookie /history                                      -> 307 http://localhost:3081/login
+anon   /history/00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3081/login
+cookie /history/00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3081/login
+anon   /profile                                      -> 307 http://localhost:3081/login
+cookie /profile                                      -> 307 http://localhost:3081/login
+anon   /profile/review                               -> 307 http://localhost:3081/login
+cookie /profile/review                               -> 307 http://localhost:3081/login
+anon   /profile/review?document=00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3081/login
+cookie /profile/review?document=00000000-0000-4000-8000-000000000000 -> 307 http://localhost:3081/login
+anon   /jobs                                         -> 307 http://localhost:3081/login
+cookie /jobs                                         -> 307 http://localhost:3081/login
+anon   /api/jobs -> {"error":{"code":"UNAUTHENTICATED","message":"Sign in required","request_id":"635550f9-3f82-4c27-a3af-8492a2022b74"}} 401
+--- log signals (sw2)
+# macOS authoritative run of the switch-over: PENDING (commands in P3A_PHASE_GATE.md §2c)
+
+## regression fix after 005 was staged in supabase/migrations — cloud, 2026-10-26
+root cause: 6 tests assumed the migrations directory ends at 004 (validator phase_migrate dir check x2) or that the harness is at the 004 state (004 rollback round trip, 005 backfill/rollback/rehearsal scenarios); the 005 migration SQL and hosted schema are untouched
+### pytest with 005 staged (today's state)
+3 failed, 264 passed in 18.67s
+### pytest with the 005 file temporarily absent (historical state) — same 264 passed, same 3 cloud-only failures
+# the 3 failures are cloud-environment only (contracts/ and fixtures/ not synced; network guard needs DNS failure); expected on macOS: 267 passed
+
+## Migration 006 proposal (origin_trust) — cloud, 2026-10-26
+proposal sha256: 591a5b5e8ade9f9f39f0844f25bcb5a043caafa79b1733371df68d1eb288cfae
+test_p3_origin_trust_proposal.py::test_backfill_reconciles_the_45_fact_replica_and_repairs_only_the_drifted_fact PASSED [ 14%]
+test_p3_origin_trust_proposal.py::test_unverify_restores_origin_through_repeated_cycles_with_and_without_documents PASSED [ 28%]
+test_p3_origin_trust_proposal.py::test_origin_trust_is_immutable_and_not_client_writable PASSED [ 42%]
+test_p3_origin_trust_proposal.py::test_migration_fails_closed_on_provenance_contradiction PASSED [ 57%]
+test_p3_origin_trust_proposal.py::test_security_hygiene_and_grants PASSED [ 71%]
+test_p3_origin_trust_proposal.py::test_006_rollback_round_trips_the_catalog_but_keeps_the_data_corrections PASSED [ 85%]
+test_p3_origin_trust_proposal.py::test_origin_is_anchored_at_the_first_recorded_change_not_the_latest_state PASSED [100%]
+============================== 7 passed in 1.90s ===============================
+### full suite
+FAILED tests/scout/test_adapters.py::test_fixture_adapter_and_packaged_fixture_identity
+FAILED tests/scout/test_adapters.py::test_packaged_schema_matches_contract
+FAILED tests/test_config.py::test_network_guard_blocks_outbound
+3 failed, 271 passed in 21.47s
+# same 3 cloud-environment-only failures; NOT applied anywhere
+
+=== 2026-10-27 — Migration 006 rev 2 (OPTION B) — cloud checks; NOTHING staged or applied ===
+$ shasum -a 256 db/proposals/006_origin_trust.proposed.sql db/proposals/006_rollback.proposed.sql
+0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15  db/proposals/006_origin_trust.proposed.sql
+f20a63d68b68f895f630602eb36273f8a1237579d1f83c908ecbee5dd8ebb92a  db/proposals/006_rollback.proposed.sql
+$ pytest tests  (PYTHONPATH=agents/src, PostgreSQL 16.15 harness)
+FAILED tests/scout/test_adapters.py::test_fixture_adapter_and_packaged_fixture_identity
+FAILED tests/scout/test_adapters.py::test_packaged_schema_matches_contract
+FAILED tests/test_config.py::test_network_guard_blocks_outbound
+3 failed, 275 passed      # same 3 cloud-environment-only failures; 0 skipped
+$ pytest agents/tests/db/test_p3_origin_trust_proposal.py agents/tests/scripts/test_p2_hosted_validate.py -q
+...................................................... (54 passed)
+# replica outcome asserted: before T2-candidate cv_reported/T3 13 (12 mis-imported + 1 drifted), self_reported/T3 14, T3 cv_reported 18
+#                           after  T2-candidate self_reported/T2 27, T3 cv_reported/T3 18; origin cv_reported 18 / self_reported 27
+#                           +13 review rows direct_update/service cv_reported->self_reported, pre-existing rows byte-identical, 0 audit rows added
+# validator preflight-006 / post_validate_006 end to end on the replica: 0 failed, will_reclass 27, will_retrust 13
+
+=== 2026-10-27 — Importer follow-up after Migration 006 (cloud checks; no import run) ===
+$ pytest tests  (PYTHONPATH=agents/src, PostgreSQL 16.15 harness)   282 collected
+............FF......F   →  279 passed, 3 failed (same 3 cloud-environment-only: test_adapters ×2, test_network_guard_blocks_outbound)
+new: test_verified_marker_never_raises_a_conversation_fact_to_cv_reported, test_classify_source_agrees_with_the_006_origin_rule,
+     test_evidence_class_maps_t2_candidate_to_t2, test_importer_mapping_agrees_with_the_applied_006_origin_rule  (all PASS)
+updated: test_approved_import_exact_counts_then_duplicate_import_inserts_zero expects cv_reported 18 / self_reported 27, T2 27 / T3 18
+
+=== 2026-10-27 — macOS regression after 006 staging (274 passed / 8 failed) — reproduced and fixed in the cloud ===
+cause: supabase/migrations/20261029000000_006_origin_trust.sql is now staged, so the harness applies 001-006 at cluster start;
+       the 8 failing tests (all in tests/db/test_p3_origin_trust_proposal.py) rehearse 006 from the pre-006 state and seed the
+       replica with the import's original trust values, which the 006 insert default froze as origin_trust (hence "12 == 0":
+       the 12 professional skills seeded cv_reported). Same situation as 005 → ensure_pre_005. No SQL or importer defect.
+$ cp db/proposals/006_origin_trust.proposed.sql supabase/migrations/20261029000000_006_origin_trust.sql   # cloud mirror of the Mac
+$ pytest tests -q  (before fix)   279 - 8 = 271 passed, 11 failed (8 origin-trust tests + the 3 cloud-only)
+   FAILED test_backfill_reconciles_the_45_fact_replica_and_repairs_only_the_drifted_fact (line 101: 'self_reported' == 'cv_reported')
+   FAILED test_migration_fails_closed_on_unknown_provenance · test_rule_ignores_current_and_historical_trust_for_imported_facts (230)
+   FAILED test_cross_owner_and_rls (274) · test_005_history_preserved_byte_for_byte · test_006_rollback_round_trips_the_catalog…
+   FAILED test_validator_preflight_and_post_validate_006_end_to_end · test_importer_mapping_agrees_with_the_applied_006_origin_rule (368: 12 == 0)
+fix: tests/db/test_p3_origin_trust_proposal.py — ensure_pre_006() (runs 006_rollback inside the test transaction when the
+     harness is at 006, asserts the pre-006 catalogue) called from the conn fixture and the end-to-end test; no assertion changed.
+$ pytest tests -q  (after fix)    282 collected: 279 passed, 3 failed (same 3 cloud-environment-only)
+$ sha256sum  004 46359acd… 005 d1003904… 006 0860023a… (= proposal)  rollback f20a63d6…   — migration SQL unchanged
+
+=== 2026-10-28 — Observation E fix: Career brief MERGE (cloud checks) ===
+apps/web: npx vitest run → Test Files 9 passed, Tests 64 passed (56 + 8 merge tests); npx tsc --noEmit OK; npx eslint . OK; npm run build exit 0
+agents:  pytest tests → 285 collected: 282 passed, 3 failed (same 3 cloud-environment-only); new: test_profile_version_concurrency.py (2),
+         test_p3_profile_history_inspector.py (1)
+         concurrency: second session blocks on unique(owner_id, profile_version) until the first commits, then fails 23505 — no last-write-wins
+
+=== 2026-10-28 — P3-B eligibility engine (local only; cloud checks) ===
+$ pytest tests/eligibility -q                    17 passed
+$ ruff check src/internpilot/eligibility tests/eligibility ../scripts/p3b_dry_evaluate.py   All checks passed!
+$ mypy src/internpilot/eligibility               Success: no issues found in 6 source files
+$ pytest tests -q                                303 collected: 300 passed, 3 failed (same 3 cloud-environment-only)
+$ python3 -I scripts/p3b_dry_evaluate.py --summary
+job-a eligible avail=available excluded=False score=64.11 conf=high  (all gates pass)
+job-b eligible avail=available excluded=True  score=36.11 conf=low   (G8 fail → skip by owner preference; not ineligible)
+job-c ineligible avail=unknown excluded=False score=36.11 conf=low  (G6 fail elsewhere; G7 unknown)
+job-d needs_review avail=available excluded=False score=51.0 conf=high (G1 unknown: "Singaporeans only" excerpt)
+
+=== 2026-10-28 — P3-B targeted review fixes (G9 posting-specific requirements, absence-of-evidence wording, digest test) ===
+$ pytest tests/eligibility -q        20 passed
+$ ruff check …                        All checks passed!
+$ mypy src/internpilot/eligibility   Success: no issues found in 6 source files
+$ pytest tests -q                     306 collected: 303 passed, 3 failed (same 3 cloud-environment-only)
+$ python3 -I scripts/p3b_dry_evaluate.py --summary   job-a eligible G9=p · job-b needs_review (G8 fail, G9 unknown: no JD) · job-c ineligible (G6) · job-d needs_review (G1 unknown, G9 unknown)
+
+=== 2026-10-28 — P3-B tokeniser cosmetic fix (after f2587d4 walkthrough) ===
+$ pytest tests/eligibility -q   21 passed · ruff All checks passed! · mypy Success · pytest tests -q → 307 collected: 304 passed, 3 failed (same 3 cloud-only)
+
+=== 2026-10-28 — P3-B read-only hosted adapter implemented (owner CONDITIONAL GO); cloud checks, harness only ===
+$ pytest tests/db/test_hosted_readonly_uat_adapter.py -q    2 passed  (sample selection S1∪S2 cap 20, owner scoping, privacy of printed text,
+   contract validation of every evaluation, read-only session refuses UPDATE, row counts + full-row digests identical before/after, script has no SQL write form)
+$ ruff check scripts/p3b_hosted_readonly_uat.py tests/db/test_hosted_readonly_uat_adapter.py   All checks passed!
+$ pytest tests -q   309 collected: 306 passed, 3 failed (same 3 cloud-environment-only)
+# NOT run against hosted from the cloud: the one bounded hosted run is the owner's, from the Mac, after the macOS suite is green.
+
+=== 2026-10-30 — P3-B quality remediation (role classifier, sampler, curated skills, contract 1.1); cloud checks; hosted NOT touched ===
+$ ruff check src/internpilot/eligibility tests/eligibility tests/db/test_hosted_readonly_uat_adapter.py scripts/p3b_*.py   All checks passed!
+$ mypy src/internpilot/eligibility                Success: no issues found in 8 source files
+$ pytest tests -q                                 334 collected: 331 passed, 3 failed (same 3 cloud-environment-only)
+$ python3 -I scripts/p3b_dry_evaluate.py          CLI_EXIT=0 (4 fixture evaluations validate against contract 1.1)
+$ five sanitized UAT analogues, engine 3838133 vs working tree: see P3B_READONLY_ADAPTER_PROPOSAL.md §10 table
+
+=== 2026-10-30 — P3-B R1–R8 implementation (engine 0.3.0, contract 1.2); cloud checks; hosted NOT touched ===
+$ ruff check src/internpilot/eligibility tests/eligibility tests/db/test_hosted_readonly_uat_adapter.py scripts/p3b_*.py   All checks passed!
+$ mypy src/internpilot/eligibility                 Success: no issues found in 10 source files
+$ pytest tests/eligibility/test_r1_r8.py           53 collected, all passed
+$ pytest tests -q                                  387 collected: 384 passed, 3 failed (same 3 cloud-environment-only)
+$ python3 -I scripts/p3b_dry_evaluate.py           exit 0
+$ before/after reproductions (engine fdc5119 vs working tree): P3B_DESIGN_REVIEW_20261030.md §7
+
+=== 2026-10-30 — P3-B F1/F2 fix (engine 0.3.1, contract 1.2); cloud checks; hosted NOT touched ===
+$ ruff check … All checks passed! · mypy src/internpilot/eligibility Success (10 files)
+$ pytest tests/eligibility/test_f1_f2.py   22 passed
+$ pytest tests -q                           409 collected: 406 passed, 3 failed (same 3 cloud-environment-only)

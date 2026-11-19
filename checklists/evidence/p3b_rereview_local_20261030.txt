@@ -1,0 +1,28 @@
+## ruff
+EXE001 Shebang is present but file is not executable
+ --> /Users/<owner>/code/internpilot-ai/scripts/p3b_hosted_readonly_review.py:1:1
+  |
+1 | #!/usr/bin/env python3
+  | ^^^^^^^^^^^^^^^^^^^^^^
+2 | """P3-B detailed explanation review — READ-ONLY, bounded to named jobs (owner authorisation 2026-10-30).
+  |
+
+EXE001 Shebang is present but file is not executable
+ --> /Users/<owner>/code/internpilot-ai/scripts/p3b_hosted_readonly_uat.py:1:1
+  |
+1 | #!/usr/bin/env python3
+  | ^^^^^^^^^^^^^^^^^^^^^^
+2 | """P3-B real-data UAT — READ-ONLY hosted adapter (owner authorisation 2026-10-28, bounded to one run, ≤ 20 jobs).
+  |
+
+Found 2 errors.
+RUFF_EXIT=1
+## mypy
+Success: no issues found in 10 source files
+MYPY_EXIT=0
+## pytest
+........................................................................ [ 43%]
+........................................................................ [ 87%]
+.....................                                                    [100%]
+[internpilot pg harness] binaries /opt/homebrew/Cellar/postgresql@16/16.15_1/bin → server 16.15 (Homebrew)
+PYTEST_EXIT=0

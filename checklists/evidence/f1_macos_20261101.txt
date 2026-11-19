@@ -1,0 +1,41 @@
+## Ruff
+All checks passed!
+RUFF_EXIT=0
+## mypy
+Success: no issues found in 12 source files
+Success: no issues found in 1 source file
+MYPY_EXIT=0
+## Full pytest
+........................................................................ [ 14%]
+........................................................................ [ 28%]
+........................................................................ [ 43%]
+.........................................................F.............. [ 57%]
+........................................................................ [ 71%]
+........................................................................ [ 86%]
+.....................................................................    [100%]
+=================================== FAILURES ===================================
+_________ test_cli_fixture_mode_refuses_unsafe_out_and_prints_template _________
+
+m = <module 'f1_shortlist_t' from '/Users/<owner>/code/internpilot-ai/scripts/f1_shortlist.py'>
+tmp_path = PosixPath('/tmp/pytest-of-<user>/pytest-0/test_cli_fixture_mode_refuses_0')
+
+    def test_cli_fixture_mode_refuses_unsafe_out_and_prints_template(m, tmp_path):
+        r = subprocess.run([sys.executable, str(SCRIPT), "--template"], check=False, capture_output=True, text=True, cwd=str(REPO))
+        assert r.returncode == 0 and json.loads(r.stdout)["postings"][0]["ref"] == "M1"
+        r = subprocess.run([sys.executable, str(SCRIPT), "--fixture", str(FIX / "f1_demo.json"), "--now", "2026-11-01T00:00:00+00:00", "--out", str(tmp_path / "x.md")],
+                           check=False, capture_output=True, text=True, cwd=str(REPO))
+>       assert r.returncode == 1 and "REFUSED: --out must be under private/" in r.stderr
+E       AssertionError: assert (0 == 1)
+E        +  where 0 = CompletedProcess(args=['/Users/<owner>/code/internpilot-ai/agents/.venv/bin/python', '/Users/<owner>/code/internpilo... for commit)\nsafeguards: read-only; 0 rows written; 0 model calls; 0 fetches; evaluations not persisted\n', stderr='').returncode
+
+tests/eligibility/test_f1_shortlist.py:192: AssertionError
+[internpilot pg harness] binaries /opt/homebrew/Cellar/postgresql@16/16.15_1/bin → server 16.15 (Homebrew)
+=========================== short test summary info ============================
+FAILED tests/eligibility/test_f1_shortlist.py::test_cli_fixture_mode_refuses_unsafe_out_and_prints_template
+PYTEST_EXIT=1
+
+Saving session...
+...copying shared history...
+...saving history...truncating history files...
+...completed.
+PIPELINE_EXIT=1

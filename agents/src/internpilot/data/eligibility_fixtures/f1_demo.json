@@ -1,0 +1,252 @@
+{
+  "now": "2026-11-01T00:00:00+00:00",
+  "profile": {
+    "profile_id": "fixture-profile",
+    "profile_version": 4,
+    "work_auth_status": "unknown",
+    "school_eligibility_status": "unknown",
+    "availability_start": null,
+    "availability_end": null,
+    "checklist": {
+      "E1": {
+        "status": "needs_review",
+        "evidence_type": "none"
+      },
+      "E2": {
+        "status": "needs_review",
+        "evidence_type": "none"
+      },
+      "E3": {
+        "status": "needs_review",
+        "evidence_type": "none"
+      },
+      "E4": {
+        "status": "needs_review",
+        "evidence_type": "none"
+      },
+      "E8": {
+        "status": "owner_confirmed",
+        "evidence_type": "owner_attestation",
+        "confirmed_on": "2026-10-28",
+        "note": "Expected graduation July 2027 (anticipated)"
+      }
+    },
+    "tracks": [
+      "AI Solutions & AI Implementation",
+      "Product Analytics & Growth Analytics",
+      "Fintech & Payments Product Strategy"
+    ],
+    "excluded_tracks": [
+      "Pure Software Engineering / Backend Engineering"
+    ],
+    "preferred_companies": [
+      "Acme"
+    ],
+    "excluded_companies": [
+      "Blocked Co"
+    ],
+    "target_start": "2027-01",
+    "target_duration_months": 6,
+    "reported_context": {}
+  },
+  "facts": [
+    {
+      "id": "f1",
+      "category": "skill",
+      "claim": "Growth Strategy [PROFESSIONAL] — growth experiments and funnel analytics",
+      "trust": "document_backed",
+      "verified_by_owner": true,
+      "review_state": "accepted",
+      "corroboration": "cv_match"
+    },
+    {
+      "id": "f2",
+      "category": "skill",
+      "claim": "Product Analytics [PROFESSIONAL] — dashboards and SQL",
+      "trust": "self_reported",
+      "verified_by_owner": false,
+      "review_state": "pending",
+      "corroboration": "none"
+    },
+    {
+      "id": "f3",
+      "category": "experience",
+      "claim": "Head of Growth at Acme (2024–2025): growth experiments",
+      "trust": "document_backed",
+      "verified_by_owner": true,
+      "review_state": "accepted",
+      "corroboration": "cv_match"
+    },
+    {
+      "id": "f4",
+      "category": "skill",
+      "claim": "Funnel analytics playbooks",
+      "trust": "cv_reported",
+      "verified_by_owner": false,
+      "review_state": "rejected",
+      "corroboration": "none"
+    }
+  ],
+  "history": [],
+  "jobs": [
+    {
+      "id": "job-1",
+      "employer": "Acme Pte Ltd",
+      "title": "Growth Product Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Join our growth team in Singapore. You will run growth experiments and build funnel analytics dashboards with SQL. Requirements: familiarity with SQL. The internship runs from February to May 2027. Applications close 15 December 2026.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:acme:1",
+      "original_url": "https://boards.example.test/acme/1"
+    },
+    {
+      "id": "job-2",
+      "employer": "Nimbus Analytics",
+      "title": "Data Analyst Intern, Business Intelligence",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "You will analyze data and build dashboards. Required: SQL and Python. Demonstrated interest in quantitative analysis through pursuit of a Master's degree in data science or a related field. Duration: 6 months.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:nimbus:2",
+      "original_url": "https://boards.example.test/nimbus/2"
+    },
+    {
+      "id": "job-3",
+      "employer": "Orbit Pay",
+      "title": "Fintech Strategy Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Support the payments strategy team with market research and business cases. Experience with Excel and stakeholder management. Applications are reviewed on a rolling basis.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:orbit:3",
+      "original_url": "https://boards.example.test/orbit/3"
+    },
+    {
+      "id": "job-4",
+      "employer": "Quanta Labs",
+      "title": "Software Engineer, Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Experience coding in programming languages, such as Java, C++, Python, JavaScript, or similar languages. We work mostly in Go and Rust. You must be planning to graduate in late 2027 or 2028.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:quanta:4",
+      "original_url": "https://boards.example.test/quanta/4"
+    },
+    {
+      "id": "job-5",
+      "employer": "Helio Retail",
+      "title": "Marketing Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Support campaigns and lifecycle marketing. Nice to have: Google Analytics. Internship from Jul 2027 to Dec 2027.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:helio:5",
+      "original_url": "https://boards.example.test/helio/5"
+    },
+    {
+      "id": "job-6",
+      "employer": "Vega Capital",
+      "title": "Business Analyst (Graduate Programme)",
+      "status": "open",
+      "internship_type": "unknown",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Our graduate programme starts in 2027 for new grads.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:vega:6",
+      "original_url": "https://boards.example.test/vega/6"
+    },
+    {
+      "id": "job-7",
+      "employer": "Acme Pte Ltd",
+      "title": "Growth Analyst Intern",
+      "status": "stale",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Analyze growth funnels. Required: SQL.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:acme:7",
+      "original_url": "https://boards.example.test/acme/7"
+    },
+    {
+      "id": "job-8",
+      "employer": "Delta AI",
+      "title": "AI Solutions Intern",
+      "status": "open",
+      "internship_type": "unknown",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Build generative AI prototypes with LLMs and automation workflows for enterprise clients. Requirements: Python; familiarity with prompt engineering. Internship January to June 2027.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:delta:8",
+      "original_url": "https://boards.example.test/delta/8"
+    },
+    {
+      "id": "job-9",
+      "employer": "Tango Ops",
+      "title": "Operations Associate",
+      "status": "open",
+      "internship_type": "unknown",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Support regional operations. Singapore citizens only.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:tango:9",
+      "original_url": "https://boards.example.test/tango/9"
+    },
+    {
+      "id": "job-10",
+      "employer": "Blocked Co",
+      "title": "Product Strategy Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Product strategy support. Required: SQL.",
+      "last_seen_at": "2026-10-26T03:01:02+00:00",
+      "canonical_key": "greenhouse:blocked:10",
+      "original_url": "https://boards.example.test/blocked/10"
+    }
+  ],
+  "history_rows": [
+    {
+      "source_ref": "APP-010",
+      "employer_normalized": "acme pte ltd",
+      "title_normalized": "growth product intern",
+      "canonical_key": "greenhouse:acme:1",
+      "posting_url_normalized": null,
+      "submission_state": "unknown",
+      "research_stage": "cv_drafted"
+    },
+    {
+      "source_ref": "APP-011",
+      "employer_normalized": "orbit pay",
+      "title_normalized": "fintech strategy intern",
+      "canonical_key": null,
+      "posting_url_normalized": "https://orbit.example.test/careers/55",
+      "submission_state": "submitted",
+      "research_stage": "cv_drafted"
+    },
+    {
+      "source_ref": "APP-012",
+      "employer_normalized": "nimbus analytics",
+      "title_normalized": "data analyst intern",
+      "canonical_key": null,
+      "posting_url_normalized": null,
+      "submission_state": "not_submitted",
+      "research_stage": "researched"
+    }
+  ]
+}

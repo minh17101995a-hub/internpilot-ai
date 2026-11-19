@@ -1,0 +1,22 @@
+# InternPilot AI 2.0
+
+Evidence-based, human-supervised internship workflow on top of the P0–P3 system. Branch `p4/internpilot-2.0`,
+18 Nov 2026. The system finds, checks, scores and prepares; the owner reviews and applies. It never submits.
+
+| Document | Content |
+|---|---|
+| [01_ARCHITECTURE_AUDIT.md](01_ARCHITECTURE_AUDIT.md) | What existed at `5e93a44`, verified against recorded, and the gaps |
+| [02_PRODUCT_REQUIREMENTS.md](02_PRODUCT_REQUIREMENTS.md) | Rules, modules, states and the automation policy |
+| [03_DATA_MODEL_AND_MIGRATION_PLAN.md](03_DATA_MODEL_AND_MIGRATION_PLAN.md) | Reused tables, proposal 007, history import |
+| [04_EMAIL_TEMPLATES.md](04_EMAIL_TEMPLATES.md) | Digest and CV-ready alert, safety rules, what real delivery needs |
+| [05_REGRESSION_TEST_REPORT.md](05_REGRESSION_TEST_REPORT.md) | Test totals, the ten historical cases, quality gates |
+| [06_OPERATIONS.md](06_OPERATIONS.md) | Setup, dry run, settings, steps before anything live, rollback |
+| [07_GAPS_AND_LIMITATIONS.md](07_GAPS_AND_LIMITATIONS.md) | Status per component, limitations, open decisions |
+| [08_PRE_MERGE_REPORT.md](08_PRE_MERGE_REPORT.md) | P4.1 real-world validation and pre-merge QA: gates, results, decision |
+| [09_FINAL_PRE_MERGE_CHECKS.md](09_FINAL_PRE_MERGE_CHECKS.md) | Final checks: experience rule, EU boards, diff, flags, privacy, rollback |
+
+Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
+`pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
+`notify`, `history`, `cli`, `privacy.py`; `packages/cv-builder`; `db/proposals/007_*`;
+`apps/web/src/app/(app)/review`, `pipeline`, `apps/web/src/lib/pipeline`; `scripts/v2_daily_run.py`,
+`scripts/v2_history_import.py`.

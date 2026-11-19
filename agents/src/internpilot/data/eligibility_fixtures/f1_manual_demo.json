@@ -1,0 +1,54 @@
+{
+  "_instructions": [
+    "synthetic demo"
+  ],
+  "postings": [
+    {
+      "ref": "M1",
+      "employer": "Orbit Pay",
+      "title": "Fintech Strategy Intern",
+      "url": "https://orbit.example.test/careers/55",
+      "location": "Singapore",
+      "description_text": "Support the payments strategy team with market research and business cases. Experience with Excel and stakeholder management.",
+      "deadline": "2026-12-01",
+      "verified_on": "2026-11-01",
+      "verified_evidence": "posting page shows 'Apply' and no closing notice"
+    },
+    {
+      "ref": "M2",
+      "employer": "Sunrise Insurance",
+      "title": "AI Solutions & Automation Intern (Jan 2027)",
+      "url": "https://careers.sunrise.example.test/ai-intern",
+      "location": "Singapore",
+      "description_text": "Build automation and generative AI solutions. Required: Python. Preferred: credit-bearing internship of at least 6 months starting January 2027.",
+      "deadline": "",
+      "posting_start": "2027-01-04",
+      "posting_end": "2027-06-30",
+      "duration_months": 6
+    },
+    {
+      "ref": "M3",
+      "employer": "Bad Entry",
+      "title": "No URL Intern",
+      "url": "http://insecure.example.test",
+      "location": "Singapore"
+    },
+    {
+      "ref": "M4",
+      "employer": "Missing Fields",
+      "title": "",
+      "url": "https://x.example.test",
+      "location": "Singapore"
+    },
+    {
+      "ref": "M5",
+      "employer": "Lumen Consulting",
+      "title": "Strategy Consulting Intern",
+      "url": "https://lumen.example.test/jobs/7",
+      "location": "Singapore",
+      "description_text": "Strategy work for clients across APAC. Must be a final-year student. Apply by 30 November 2026.",
+      "verified_on": "2026-11-01",
+      "verified_evidence": ""
+    }
+  ]
+}

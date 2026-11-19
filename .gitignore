@@ -66,3 +66,8 @@ logs/
 *.sqlite
 *.db
 pg/
+
+# Candidate Intelligence Package: never commit personal source files (P3 import plan)
+private/
+candidate_package*/
+*.candidate.csv

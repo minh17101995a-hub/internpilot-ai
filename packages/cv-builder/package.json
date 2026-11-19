@@ -1,0 +1,10 @@
+{
+  "name": "@internpilot/cv-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Approved CV template ats-a4-v1 (docx). Invoked by the worker; never bundled into the web client.",
+  "main": "build_cv.js",
+  "dependencies": {
+    "docx": "9.8.1"
+  }
+}

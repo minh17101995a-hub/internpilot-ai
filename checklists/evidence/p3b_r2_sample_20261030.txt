@@ -1,0 +1,39 @@
+P3-B real-data UAT (READ-ONLY) — now=2026-10-28T16:00:00+00:00 library=p3b-0.3.1 profile=9207811d… version=4 facts=45
+sample pool: real Singapore-signal rows = 98; selected = 4 (cap 20; order: internship-signal priority, then canonical_key)
+filter decisions (role classifier shared with G5; before the cap):
+      4  eligible for sample: internship (stored_internship_with_signal, priority 1)
+     32  excluded: ambiguous role type (no_signal)
+      2  excluded: non-internship (stored_non_internship)
+     60  excluded: non-internship (title_non_internship)
+excluded ambiguous rows (kept identifiable, not relabelled): greenhouse:anthropic:5231205008 · Regional Research Economist, Economic Research | greenhouse:anthropic:5427309008 · APAC Recruiting Coordinator | greenhouse:anthropic:5433878008 · Customer Success | greenhouse:anthropic:5440812008 · International Accounting, APAC | greenhouse:anthropic:5448886008 · Finance & Strategy, Deal Strategy - APAC | greenhouse:databricks:8495065002 · APJ Manufacturing & Automotive Industry GTM Leader | greenhouse:databricks:8546786002 · GTM Talent Sourcer (Contract) | greenhouse:databricks:8567985002 · Solutions Architect (Lakebase) | greenhouse:databricks:8569594002 · Lakebase Sales Specialist | greenhouse:databricks:8771702002 · Recruiter (Contract)
+provenance: jobs/job_sources (P2 scout), candidate_profiles latest version, evidence_facts (005/006 columns), prior_opportunities (004); posting windows/durations NOT parsed; availability = stored discovery status, not employer-confirmed
+d7a1bcd1… key=greenhouse:stripe:8130883                Stripe                 “Software Engineer, Intern” [stored_internship_with_signal]
+     needs_review avail=listed_open excluded=False score=34.0   conf=low    G1=u G2=u G3=u G4=u G5=p G6=p G7=p G8=p G9=u
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G3(not specified)', 'G9'] | skills grounded 1, evidenced 1
+     next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, t
+5e17b52a… key=greenhouse:stripe:8186367                Stripe                 “Integration Reliability Engineer Intern, Technic” [stored_internship_with_signal]
+     needs_review avail=listed_open excluded=False score=42.33  conf=low    G1=u G2=u G3=u G4=u G5=p G6=p G7=p G8=p G9=u
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G3(not specified)', 'G9'] | skills grounded 3, evidenced 3
+     next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, t
+93f77d25… key=greenhouse:stripe:8186442                Stripe                 “Financial Data Analyst Intern, Technical Operati” [stored_internship_with_signal]
+     needs_review avail=listed_open excluded=False score=36.86  conf=low    G1=u G2=u G3=u G4=u G5=p G6=p G7=p G8=p G9=u
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G3(not specified)', 'G9'] | skills grounded 5, evidenced 3
+     next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, t
+5f6f071b… key=lever:palantir:3531977a-9b2f-40a0-a486-4 Palantir               “Software Engineer, Internship” [stored_internship_with_signal]
+     needs_review avail=listed_open excluded=False score=20.51  conf=low    G1=u G2=u G3=u G4=u G5=p G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G3(not specified)'] | skills grounded 0, evidenced 0
+     next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, t
+
+distribution: eligible=0 needs_review=4 ineligible=0 | availability: {'listed_open': 4} | owner_excluded: 0
+most common unresolved gates: G1 Work authorisation = unknown ×4; G2 School internship eligibility = unknown ×4; G3 Enrolment / graduation timing = not_specified ×4; G4 Availability window = unknown ×4; G9 Posting-specific requirements = unknown ×3
+most common missing candidate evidence (not evidenced ≠ lacking): G1: work authorisation not established: work_auth_status, E1, E2 not confirmed ×4; G2: school internship eligibility not established: school_eligibility_status, E3, E4 not confi ×4; G4: availability dates not set ×4; skill not evidenced in profile: Accounting / financial analysis ×1; skill not evidenced in profile: Data analysis ×1
+most common missing job information: G3: enrolment confirmed (owner-attested), but the posting does not state an end month to compa ×4; G9: the posting states requirement(s) in: academic_criteria — not checked against your evidenc ×3; no reliable skill requirements extractable from the description ×1
+actions ranked by evaluations whose uncertainty they could resolve (collecting evidence does not by itself pass a gate; the check is re-run on the new evidence):
+     4  [candidate] Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record 
+     4  [candidate] Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then recor
+     4  [job] Check the internship end date in the posting or with the employer
+     4  [candidate] Set availability start/end on Profile (hard statuses) and confirm E5
+     3  [job] Confirm the stated GPA / degree / programme requirement against your records
+
+safeguards: read-only transaction (default_transaction_read_only=on); 0 rows written; 0 model calls; evaluations not persisted; 4 evaluation(s)
+UAT_EXIT=0

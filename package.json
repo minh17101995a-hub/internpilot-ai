@@ -1,0 +1,22 @@
+{
+  "name": "internpilot-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "InternPilot AI monorepo: Next.js web app (apps/web), shared contracts (packages/contracts), Python worker (agents/).",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build -w apps/web",
+    "dev": "npm run dev -w apps/web",
+    "validate:kit": "python3 -I scripts/validate_kit.py",
+    "worker:test": "cd agents && .venv/bin/python -m pytest"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

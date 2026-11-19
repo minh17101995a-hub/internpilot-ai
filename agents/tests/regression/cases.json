@@ -1,0 +1,218 @@
+{
+ "note": "Synthetic postings and fictional employers. Each case reproduces the decisive condition of a historical case; no real posting text, employer or candidate data.",
+ "cases": [
+  {
+   "case": 1,
+   "id": "product_intern_intake_unknown",
+   "modelled_on": "product internship with a good product fit where the posting states no intake dates",
+   "posting": {
+    "employer": "Harbour Pay",
+    "title": "Product Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://job-boards.greenhouse.io/harbourpay/jobs/5001001",
+    "description": "About the role\nHarbour Pay is a payments fintech serving merchants across Southeast Asia. As a Product Intern you will support the product team on merchant onboarding features.\n\nResponsibilities\n- Write product requirements and acceptance criteria for new onboarding features.\n- Analyse usage data and prepare dashboards and KPI reports for the product team.\n- Run market research on competitor products and summarise the landscape.\n- Coordinate with engineering, design and compliance stakeholders on feature launches.\n- Support user acceptance testing before each launch.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Clear written and spoken English.\n- Comfortable with Excel.\n\nNice to have\n- Experience with SQL is a plus."
+   },
+   "expect": {
+    "eligibility": "clear",
+    "state": "SHORTLISTED",
+    "min_score": 80,
+    "auto_tailor": true,
+    "condition_contains": [
+     "does not state the internship dates"
+    ]
+   }
+  },
+  {
+   "case": 2,
+   "id": "affiliate_bd_remote_first",
+   "modelled_on": "remote-first affiliate business development role with strong direct experience; employer-side declarations remain",
+   "posting": {
+    "employer": "Lumen Exchange",
+    "title": "Affiliate Business Development Intern",
+    "location": "Remote - Asia",
+    "location_signal": "remote_unspecified",
+    "url": "https://jobs.lever.co/lumenexchange/0a1b2c3d-1111-4222-8333-444455556666",
+    "description": "About the role\nLumen Exchange is a digital asset exchange. This is a remote-first internship in the affiliate team.\n\nResponsibilities\n- Recruit, onboard and manage affiliates, partners and KOLs for the referral program.\n- Track partner performance and report results to the growth team every week.\n- Support campaigns and launches with partners across the region.\n- Analyse acquisition funnels and suggest experiments to improve conversion.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Fluent written and spoken English.\n- Interest in digital assets.\n\nNice to have\n- Experience with partner or affiliate programs is preferred."
+   },
+   "expect": {
+    "eligibility": "clear",
+    "state": "SHORTLISTED",
+    "min_score": 80,
+    "auto_tailor": true,
+    "condition_contains": [
+     "remote role",
+     "work authorisation"
+    ]
+   }
+  },
+  {
+   "case": 3,
+   "id": "business_management_python_essential",
+   "modelled_on": "business management internship where Python is essential and not on the candidate's record",
+   "posting": {
+    "employer": "Quanta Capital",
+    "title": "Business Management Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://apply.workable.com/quantacapital/j/ABCDEF1234",
+    "description": "About the role\nQuanta Capital is a payments and digital asset firm. The Business Management Intern supports the COO office.\n\nResponsibilities\n- Prepare KPI dashboards and quarterly business reviews for management.\n- Support product launches and partner programs with the growth team.\n- Document workflows and run regression testing on internal tools.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Python is essential for this role.\n- Strong Excel skills.\n- Clear written and spoken English."
+   },
+   "expect": {
+    "eligibility": "needs_confirmation",
+    "state": "NEEDS_CONFIRMATION",
+    "auto_tailor": false,
+    "blocking_contains": [
+     "Python (recorded as not held)"
+    ]
+   }
+  },
+  {
+   "case": 4,
+   "id": "sales_intern_partially_supported",
+   "modelled_on": "accessible sales internship whose sales duties are only partly supported by the evidence",
+   "posting": {
+    "employer": "Strait Pay",
+    "title": "Sales Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://job-boards.greenhouse.io/straitpay/jobs/5002002",
+    "description": "About the role\nStrait Pay is a payments fintech serving merchants. The Sales Intern supports the merchant sales team.\n\nResponsibilities\n- Generate leads and prospect new merchants through cold outreach.\n- Prepare pitch materials and support the team in closing deals.\n- Keep the sales pipeline up to date.\n- Onboard new partners and document the onboarding workflow.\n- Report weekly KPIs in dashboards.\n- Support product launches with the marketing team.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Clear written and spoken English."
+   },
+   "expect": {
+    "eligibility": "clear",
+    "state": "SHORTLISTED",
+    "min_score": 65,
+    "max_score": 79.9,
+    "auto_tailor": false
+   }
+  },
+  {
+   "case": 5,
+   "id": "digital_marketing_end_after_availability",
+   "modelled_on": "digital marketing internship whose stated end date is after the candidate's availability",
+   "posting": {
+    "employer": "Maison Belle",
+    "title": "Digital Marketing Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://careers.maisonbelle.example/jobs/250999",
+    "description": "About the role\nMaison Belle is a beauty and consumer goods group. The internship runs from January 2027 to July 2027.\n\nResponsibilities\n- Plan and report on social media and content campaigns.\n- Track campaign KPIs in dashboards and share insights with the brand team.\n- Support product launches with partners and influencers.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Clear written and spoken English.\n\nNice to have\n- Canva or Adobe skills are a plus."
+   },
+   "expect": {
+    "eligibility": "needs_confirmation",
+    "state": "NEEDS_CONFIRMATION",
+    "auto_tailor": false,
+    "blocking_contains": [
+     "ends after your availability"
+    ]
+   }
+  },
+  {
+   "case": 6,
+   "id": "fintech_ventures_bachelor_wording",
+   "modelled_on": "advisory internship whose wording names Bachelor's students only, without saying whether Master's students are accepted",
+   "posting": {
+    "employer": "Northgate Advisory",
+    "title": "Fintech and Ventures Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://careers.northgate.example/jobs/58775144",
+    "description": "About the role\nNorthgate Advisory is a consulting and professional services firm. The Fintech and Ventures team advises payments and lending clients.\n\nResponsibilities\n- Research fintech markets and prepare market assessments for clients.\n- Support go-to-market work for client launches and partnerships.\n- Prepare reports and coordinate with stakeholders across the firm.\n\nRequirements\n- Currently pursuing a Bachelor's degree in Business, Finance or a related field.\n- Clear written and spoken English."
+   },
+   "expect": {
+    "eligibility": "needs_confirmation",
+    "state": "NEEDS_CONFIRMATION",
+    "auto_tailor": false,
+    "blocking_contains": [
+     "does not say whether master's students are accepted"
+    ]
+   }
+  },
+  {
+   "case": 7,
+   "id": "product_data_analyst_mandarin_sql",
+   "modelled_on": "product data analyst internship with mandatory Mandarin and mandatory SQL",
+   "posting": {
+    "employer": "Lumen Exchange",
+    "title": "Product Data Analyst Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://jobs.lever.co/lumenexchange/0a1b2c3d-7777-4888-8999-aaaabbbbcccc",
+    "description": "About the role\nLumen Exchange is a digital asset exchange. The Product Data Analyst Intern supports the product analytics team.\n\nResponsibilities\n- Build dashboards and analyse product funnels.\n- Prepare weekly KPI reports for product stakeholders.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Fluency in Mandarin is required to work with regional teams.\n- Proficiency in SQL is required.\n- Clear written and spoken English."
+   },
+   "expect": {
+    "eligibility": "ineligible",
+    "state": "INELIGIBLE",
+    "auto_tailor": false,
+    "hard_contains": [
+     "LANGUAGE REQUIREMENT NOT MET"
+    ],
+    "blocking_contains": [
+     "SQL (recorded as not held)"
+    ]
+   }
+  },
+  {
+   "case": 8,
+   "id": "previously_submitted_role",
+   "modelled_on": "a role already on record as submitted by the owner: never recommended again",
+   "posting": {
+    "employer": "Harbour Pay",
+    "title": "Growth Marketing Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://job-boards.greenhouse.io/harbourpay/jobs/5001777?gh_src=abc123",
+    "description": "About the role\nHarbour Pay is a payments fintech.\n\nResponsibilities\n- Plan growth campaigns and partner referral programs.\n- Report campaign KPIs in dashboards.\n\nRequirements\n- Currently pursuing a Bachelor's or Master's degree in Business, Economics or a related field.\n- Clear written and spoken English."
+   },
+   "history": {
+    "record_id": "SYN-SUB-01",
+    "status": "SUBMITTED_USER_CONFIRMED",
+    "employer": "Harbour Pay",
+    "role_title": "Growth Marketing Intern",
+    "posting_url": "https://job-boards.greenhouse.io/harbourpay/jobs/5001777",
+    "requisition_id": "5001777"
+   },
+   "expect": {
+    "state": "DUPLICATE",
+    "auto_tailor": false
+   }
+  },
+  {
+   "case": 9,
+   "id": "missing_official_jd",
+   "modelled_on": "a role whose official job description could not be read: never verified, never tailored",
+   "posting": {
+    "employer": "Opal Labs",
+    "title": "Product Operations Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://careers.opallabs.example/jobs/777",
+    "description": null,
+    "jd_unreadable": true
+   },
+   "expect": {
+    "eligibility": "source_limited",
+    "state": "SOURCE_LIMITED",
+    "auto_tailor": false
+   }
+  },
+  {
+   "case": 10,
+   "id": "existing_approved_cv_preserved",
+   "modelled_on": "a role with an approved CV already on file: the original is preserved and a change creates a new version",
+   "posting": {
+    "employer": "Harbour Pay",
+    "title": "Product Intern",
+    "location": "Singapore",
+    "location_signal": "singapore",
+    "url": "https://job-boards.greenhouse.io/harbourpay/jobs/5001001",
+    "description": "same as case 1"
+   },
+   "expect": {
+    "original_unchanged": true,
+    "new_version": 2
+   }
+  }
+ ]
+}

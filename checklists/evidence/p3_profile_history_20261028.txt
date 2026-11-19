@@ -1,0 +1,53 @@
+candidate_profiles versions (owner-scoped): 4
+
+== version 1 id=643fbfdb… created_at=2026-10-26 11:28:58+0000 reviewed_at=None
+   hard: work_auth=unknown school_eligibility=unknown availability=None..None
+   career_brief keys: ['credit_bearing_minimum_weeks_reported', 'education', 'internship_window_reported', 'positioning', 'preferred_duration_months', 'school_rules', 'targeting', 'work_auth'] checklist_saved_on=None
+   (no eligibility_checklist stored in this version)
+
+== version 2 id=bcaad4bf… created_at=2026-10-28 01:34:41+0000 reviewed_at=None
+   hard: work_auth=unknown school_eligibility=unknown availability=None..None
+   career_brief keys: ['excluded_companies', 'excluded_tracks', 'notes', 'preferred_companies', 'target_duration_months', 'target_market', 'target_start', 'tracks'] checklist_saved_on=None
+   (no eligibility_checklist stored in this version)
+
+== version 3 id=5db18662… created_at=2026-10-28 13:04:58+0000 reviewed_at=2026-10-28 13:04:59.502521+00:00
+   hard: work_auth=unknown school_eligibility=unknown availability=None..None
+   career_brief keys: ['eligibility_checklist_saved_on', 'excluded_companies', 'excluded_tracks', 'notes', 'preferred_companies', 'target_duration_months', 'target_market', 'target_start', 'tracks'] checklist_saved_on=2026-10-28
+   E1   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E2   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E3   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E4   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E5   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E6   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E7   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E8   status=owner_confirmed evidence=owner_attestation confirmed_on=2026-10-28 source=no document=no note=yes  (CHANGED vs previous version)
+   E9   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E10  status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E11  status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (CHANGED vs previous version)
+   E8 note: "Currently enrolled in MSc programme at the university. Expected graduation: July 2027 (anticipated; subject to university confirmation)"
+
+== version 4 id=9207811d… created_at=2026-10-28 13:09:18+0000 reviewed_at=2026-10-28 13:09:19.264790+00:00
+   hard: work_auth=unknown school_eligibility=unknown availability=None..None
+   career_brief keys: ['eligibility_checklist_saved_on', 'excluded_companies', 'excluded_tracks', 'notes', 'preferred_companies', 'target_duration_months', 'target_market', 'target_start', 'tracks'] checklist_saved_on=2026-10-28
+   E1   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E2   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E3   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E4   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E5   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E6   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E7   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E8   status=owner_confirmed evidence=owner_attestation confirmed_on=2026-10-28 source=no document=no note=yes  (CHANGED vs previous version)
+   E9   status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E10  status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E11  status=needs_review    evidence=none              confirmed_on=- source=no document=no note=no  (unchanged)
+   E8 note: "Currently enrolled in MSc programme at the university. Expected graduation: July 2027 (anticipated; subject to university confirmation)."
+
+newest 8 of 63 audit_events (newest first):
+   #100 2026-10-28 13:09:19+0000 owner   profile_eligibility_set      candidate_profile:9207811d {"attested": false, "attestation_text": null, "availability_end": null, "work_auth_status": "unknown", "availability_start": null, "school_eligibility_status": "unknown"}
+   #99 2026-10-28 13:09:18+0000 owner   profile_version_created      candidate_profile:9207811d {"profile_version": 4}
+   #98 2026-10-28 13:04:59+0000 owner   profile_eligibility_set      candidate_profile:5db18662 {"attested": false, "attestation_text": null, "availability_end": null, "work_auth_status": "unknown", "availability_start": null, "school_eligibility_status": "unknown"}
+   #97 2026-10-28 13:04:58+0000 owner   profile_version_created      candidate_profile:5db18662 {"profile_version": 3}
+   #96 2026-10-28 01:34:41+0000 owner   profile_version_created      candidate_profile:bcaad4bf {"profile_version": 2}
+   #95 2026-10-26 15:47:44+0000 owner   fact_reviewed                evidence_fact:36a70431 {"decision": "leave_unverified", "review_id": 10, "document_id": null, "claim_sha256": "a9ae78a1b947644e05c33cd87d3cc95a0ae1fd5d49422ec3b12e454c4bb315dc", "corroboration": null, "excerpt_sha256": null}
+   #94 2026-10-26 15:42:26+0000 owner   fact_reviewed                evidence_fact:36a70431 {"decision": "reject", "review_id": 9, "document_id": null, "claim_sha256": "a9ae78a1b947644e05c33cd87d3cc95a0ae1fd5d49422ec3b12e454c4bb315dc", "corroboration": null, "excerpt_sha256": null}
+   #93 2026-10-26 15:38:33+0000 owner   fact_reviewed                evidence_fact:36a70431 {"decision": "unverify", "review_id": 8, "document_id": "9236c3af-d6d6-44df-a673-665051186cd8", "claim_sha256": "a9ae78a1b947644e05c33cd87d3cc95a0ae1fd5d49422ec3b12e454c4bb315dc", "corroboration": null, "excerpt_sha256": null}

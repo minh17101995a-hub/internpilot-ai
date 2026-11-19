@@ -1,0 +1,38 @@
+[project]
+name = "internpilot-agents"
+version = "0.1.0"
+description = "InternPilot AI worker: discovery, evaluation, tailoring and (flag-gated) execution. P1 = skeleton only."
+requires-python = ">=3.12"
+dependencies = [
+  "psycopg[binary]>=3.2",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "jsonschema>=4.23",
+  "pdfplumber>=0.11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "ruff>=0.6", "mypy>=1.11", "types-jsonschema"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+internpilot = ["schemas/*.json", "data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+markers = ["localpg: requires local PostgreSQL binaries", "hosted: requires SUPABASE_DATABASE_URL to a disposable project", "private: needs the owner's private fixtures under private/internpilot2 (skipped elsewhere)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true

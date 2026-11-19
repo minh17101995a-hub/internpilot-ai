@@ -10,7 +10,7 @@
 | **Gmail API** (`developers.google.com/workspace/gmail/api/auth/scopes`) | `gmail.readonly` and `gmail.metadata` are **restricted** scopes: restricted-scope OAuth verification; apps that store/transmit restricted-scope data on servers "must go through a security assessment" (page wording). `gmail.labels` is non-sensitive. | n/a (never used to send) | **UNVERIFIED:** whether a personal, single-user OAuth client in *Testing* publishing status can run indefinitely without verification, and the known 7-day refresh-token expiry for Testing-status external apps. Owner must confirm with the Google Cloud console before P2+ enables ingestion. Until then `ENABLE_GMAIL_INGESTION=false`. |
 | **Vercel cron** (for scheduling context) | Hobby: daily only, ±59 min; UTC only; Pro per-minute | — | see ADR-004 |
 | LinkedIn | **No scraping, ever.** Only owner-consented Gmail job-alert emails (P2+) or URLs the owner pastes manually (`provider='manual'`). | **None.** | — |
-| MyCareersFuture / SMU portals | Not in scope until a separate terms/access analysis (`docs/06`). | — | — |
+| MyCareersFuture / university portals | Not in scope until a separate terms/access analysis (`docs/06`). | — | — |
 
 Not fetched in this session (claims carried from the kit, not re-checked): `hire.lever.co/developer/documentation`, Gmail list-messages page, Supabase RLS/storage pages, Vercel manage-cron-jobs page.
 

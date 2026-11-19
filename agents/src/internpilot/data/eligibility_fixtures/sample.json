@@ -1,0 +1,151 @@
+{
+  "now": "2026-10-28T12:00:00+00:00",
+  "profile": {
+    "profile_id": "fixture-profile",
+    "profile_version": 3,
+    "work_auth_status": "owner_confirmed",
+    "school_eligibility_status": "owner_confirmed",
+    "availability_start": "2027-01-04",
+    "availability_end": "2027-07-02",
+    "checklist": {
+      "E1": {
+        "status": "owner_confirmed",
+        "evidence_type": "document",
+        "confirmed_on": "2026-10-28",
+        "source": "synthetic reference for E1 (fixture)"
+      },
+      "E2": {
+        "status": "owner_confirmed",
+        "evidence_type": "document",
+        "confirmed_on": "2026-10-28",
+        "source": "synthetic reference for E2 (fixture)"
+      },
+      "E3": {
+        "status": "owner_confirmed",
+        "evidence_type": "official_source",
+        "confirmed_on": "2026-10-28",
+        "source": "synthetic reference for E3 (fixture)"
+      },
+      "E4": {
+        "status": "owner_confirmed",
+        "evidence_type": "official_source",
+        "confirmed_on": "2026-10-28",
+        "allowed_min_weeks": 12,
+        "allowed_max_weeks": 26,
+        "source": "synthetic reference for E4 (fixture)"
+      },
+      "E8": {
+        "status": "owner_confirmed",
+        "evidence_type": "owner_attestation",
+        "confirmed_on": "2026-10-28",
+        "note": "Expected graduation July 2027 (anticipated)"
+      }
+    },
+    "tracks": [
+      "growth",
+      "product"
+    ],
+    "excluded_tracks": [
+      "sales"
+    ],
+    "preferred_companies": [
+      "Acme"
+    ],
+    "excluded_companies": [
+      "Blocked Co"
+    ],
+    "target_start": "2027-01",
+    "target_duration_months": 6,
+    "reported_context": {}
+  },
+  "facts": [
+    {
+      "id": "f1",
+      "category": "skill",
+      "claim": "Growth Strategy [PROFESSIONAL] — growth experiments and funnel analytics",
+      "trust": "document_backed",
+      "verified_by_owner": true,
+      "review_state": "accepted",
+      "corroboration": "cv_match"
+    },
+    {
+      "id": "f2",
+      "category": "skill",
+      "claim": "Product Analytics [PROFESSIONAL] — dashboards and SQL",
+      "trust": "self_reported",
+      "verified_by_owner": false,
+      "review_state": "pending",
+      "corroboration": "none"
+    },
+    {
+      "id": "f3",
+      "category": "experience",
+      "claim": "Head of Growth at Acme (2024–2025): growth experiments",
+      "trust": "document_backed",
+      "verified_by_owner": true,
+      "review_state": "accepted",
+      "corroboration": "cv_match"
+    },
+    {
+      "id": "f4",
+      "category": "skill",
+      "claim": "Funnel analytics playbooks",
+      "trust": "cv_reported",
+      "verified_by_owner": false,
+      "review_state": "rejected",
+      "corroboration": "none"
+    }
+  ],
+  "history": [
+    {
+      "source_ref": "APP-900",
+      "match_level": "probable",
+      "submission_state": "unknown",
+      "research_stage": "cv_drafted"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "job-a",
+      "employer": "Acme Pte Ltd",
+      "title": "Growth Product Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location": "Singapore",
+      "location_signal": "singapore",
+      "description_text": "Run growth experiments and build funnel analytics dashboards with SQL.",
+      "last_seen_at": "2026-10-25T00:00:00+00:00",
+      "posting_start": "2027-01-11",
+      "posting_end": "2027-06-30",
+      "posting_duration_months": 6
+    },
+    {
+      "id": "job-b",
+      "employer": "Blocked Co",
+      "title": "Growth Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location_signal": "singapore",
+      "last_seen_at": "2026-10-25T00:00:00+00:00"
+    },
+    {
+      "id": "job-c",
+      "employer": "Far Ltd",
+      "title": "Growth Analyst Intern",
+      "status": "unverified",
+      "internship_type": "unknown",
+      "location_signal": "elsewhere",
+      "last_seen_at": "2026-08-01T00:00:00+00:00"
+    },
+    {
+      "id": "job-d",
+      "employer": "Acme Pte Ltd",
+      "title": "Growth Product Intern",
+      "status": "open",
+      "internship_type": "internship",
+      "location_signal": "singapore",
+      "description_text": "Singaporeans only. Growth experiments.",
+      "last_seen_at": "2026-10-25T00:00:00+00:00"
+    }
+  ]
+}

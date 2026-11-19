@@ -1,0 +1,17 @@
+# G-1 Stage A baseline (redacted)
+counts: {"applications": 0, "audit_events": 63, "candidate_profiles": 4, "evidence_facts": 45, "job_evaluations": 0, "jobs": 2619, "prior_opportunities": 46}
+latest_version: 4
+[PASS] snapshot contract
+[PASS] candidate_profiles = 4
+[PASS] latest version = 4
+[PASS] audit_events = 63
+[PASS] job_evaluations = 0
+[PASS] applications = 0
+[PASS] work_auth_status = unknown
+[PASS] school_eligibility_status = unknown
+[PASS] availability unset
+[PASS] E5 needs_review / none / missing
+[PASS] E5 no source/document/note/hours
+[PASS] E8 owner_confirmed / owner_attestation / owner_attested
+[PASS] E8 note present
+BASELINE_CHECK=PASS

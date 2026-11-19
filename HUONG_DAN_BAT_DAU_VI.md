@@ -21,7 +21,7 @@
 
 ## Input cá nhân chưa được cung cấp/kiểm chứng
 - Master CV bản gốc, mốc employment và con số KPI có bằng chứng.
-- Thời gian internship chính xác, điều kiện work authorization, quy định của SMU, thông tin email/phone.
+- Thời gian internship chính xác, điều kiện work authorization, quy định của university, thông tin email/phone.
 - Những nội dung trên phải được cung cấp qua ứng dụng riêng tư và được bạn duyệt; Claude không được tự tạo.
 
 ## Bản đầu tiên nên dùng

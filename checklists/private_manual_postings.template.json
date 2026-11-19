@@ -1,0 +1,25 @@
+{
+  "_instructions": [
+    "Owner-entered postings (provenance: owner_entered_unverified). Copy the posting text yourself; nothing is fetched.",
+    "Keep this file under private/ (git-ignored). Never put personal identifiers in it. ≤ 25 entries.",
+    "Required: employer, title, url (https://…), location. Optional: description_text (the posting text you copied),",
+    "deadline (YYYY-MM-DD or the posting's words), posting_start / posting_end (YYYY-MM-DD) ONLY if the posting states them,",
+    "duration_months ONLY if stated, verified_on (YYYY-MM-DD) + verified_evidence (what you saw) to mark it source_verified."
+  ],
+  "postings": [
+    {
+      "ref": "M1",
+      "employer": "Example Pte Ltd",
+      "title": "AI Solutions Intern (Jan–Jun 2027)",
+      "url": "https://careers.example.com/jobs/123",
+      "location": "Singapore",
+      "description_text": "Paste the posting text here.",
+      "deadline": "",
+      "posting_start": "",
+      "posting_end": "",
+      "duration_months": null,
+      "verified_on": "",
+      "verified_evidence": ""
+    }
+  ]
+}

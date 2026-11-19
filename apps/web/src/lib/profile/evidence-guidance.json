@@ -1,0 +1,444 @@
+{
+  "contract_version": "evidence_guidance-1.0",
+  "disclaimer": "Completing checklist items never guarantees eligibility. Each action is necessary, not sufficient: gates also depend on what each posting states and on job-specific checks. Owner attestation is recorded as owner-attested and never as confirmed; a reference alone confirms nothing until you confirm the item; nothing is verified or interpreted automatically.",
+  "items": {
+    "E1": {
+      "cannot": "Does not by itself establish that you may take this internship; G1 also needs E2, the hard status and a posting without restrictions.",
+      "clarifies": "Which residency or pass basis you would work under (type only).",
+      "gates": [
+        "G1"
+      ]
+    },
+    "E2": {
+      "cannot": "The app records what your source says; it does not interpret immigration rules.",
+      "clarifies": "Whether your pass stays valid through the internship and permits full-time work, as your source states it.",
+      "gates": [
+        "G1"
+      ]
+    },
+    "E3": {
+      "cannot": "Does not establish school eligibility alone; G2 also needs E4, its duration rule and the posting's stated duration.",
+      "clarifies": "Whether a full-time internship of this length is permitted for your programme.",
+      "gates": [
+        "G2"
+      ]
+    },
+    "E4": {
+      "cannot": "A rule only counts on a confirmed E4 with a referenced official source or document; postings without a stated duration stay unknown.",
+      "clarifies": "university approval / credit-bearing registration and the official allowed duration (min/max).",
+      "gates": [
+        "G2"
+      ]
+    },
+    "E5": {
+      "cannot": "G4 compares your dates with the posting's stated window; an unstated window stays unknown.",
+      "clarifies": "Your availability; hours per week are recorded as context.",
+      "gates": [
+        "G4"
+      ]
+    },
+    "E8": {
+      "cannot": "An expected month stays 'anticipated' until a referenced university document confirms it; graduation-cohort conditions in postings remain your decision.",
+      "clarifies": "Enrolment and expected graduation month, with its provenance.",
+      "gates": [
+        "G3",
+        "G9"
+      ]
+    }
+  },
+  "library_version": "p3b-0.5.0",
+  "max_rule_weeks": 104.0,
+  "state_labels": {
+    "confirmed": "Confirmed — owner-confirmed with a referenced document or official source",
+    "documented": "Reference recorded — not yet confirmed by you; counts for nothing",
+    "missing": "Missing",
+    "not_applicable": "Not applicable — waived by you",
+    "owner_attested": "Owner-attested — your statement; not enough for G1/G2"
+  },
+  "state_vectors": [
+    {
+      "evidence_type": "none",
+      "has_document": false,
+      "has_source": false,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": false,
+      "has_source": true,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": true,
+      "has_source": false,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": true,
+      "has_source": true,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": false,
+      "has_source": false,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": false,
+      "has_source": true,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": true,
+      "has_source": false,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": true,
+      "has_source": true,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": false,
+      "has_source": false,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": false,
+      "has_source": true,
+      "state": "documented",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": true,
+      "has_source": false,
+      "state": "documented",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": true,
+      "has_source": true,
+      "state": "documented",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": false,
+      "has_source": false,
+      "state": "missing",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": false,
+      "has_source": true,
+      "state": "documented",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": true,
+      "has_source": false,
+      "state": "documented",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": true,
+      "has_source": true,
+      "state": "documented",
+      "status": "needs_review",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": false,
+      "has_source": false,
+      "state": "missing",
+      "status": "owner_confirmed",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": false,
+      "has_source": true,
+      "state": "missing",
+      "status": "owner_confirmed",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": true,
+      "has_source": false,
+      "state": "missing",
+      "status": "owner_confirmed",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": true,
+      "has_source": true,
+      "state": "missing",
+      "status": "owner_confirmed",
+      "tier": "unknown"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": false,
+      "has_source": false,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": false,
+      "has_source": true,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": true,
+      "has_source": false,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": true,
+      "has_source": true,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": false,
+      "has_source": false,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": false,
+      "has_source": true,
+      "state": "confirmed",
+      "status": "owner_confirmed",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": true,
+      "has_source": false,
+      "state": "confirmed",
+      "status": "owner_confirmed",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": true,
+      "has_source": true,
+      "state": "confirmed",
+      "status": "owner_confirmed",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": false,
+      "has_source": false,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": false,
+      "has_source": true,
+      "state": "confirmed",
+      "status": "owner_confirmed",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": true,
+      "has_source": false,
+      "state": "owner_attested",
+      "status": "owner_confirmed",
+      "tier": "owner_attested"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": true,
+      "has_source": true,
+      "state": "confirmed",
+      "status": "owner_confirmed",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": false,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": false,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": true,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "none",
+      "has_document": true,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": false,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": false,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": true,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "owner_attestation",
+      "has_document": true,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": false,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": false,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": true,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "document",
+      "has_document": true,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": false,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": false,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": true,
+      "has_source": false,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    },
+    {
+      "evidence_type": "official_source",
+      "has_document": true,
+      "has_source": true,
+      "state": "not_applicable",
+      "status": "not_applicable",
+      "tier": "confirmed"
+    }
+  ]
+}

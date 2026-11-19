@@ -1,0 +1,481 @@
+{
+ "schema_version": "1.0",
+ "registry_version": "synthetic-1",
+ "notes": [
+  "Fictional candidate for tests. No real person, employer or figure."
+ ],
+ "header": {
+  "name": "ALEX TAN",
+  "contact": "alex.tan@example.test | +00 0000 0000 | example.test/alex",
+  "availability": "Available full-time for a six-month internship, 1 January – 30 June 2027 | Testville"
+ },
+ "education": [
+  {
+   "org": "NORTHFIELD UNIVERSITY",
+   "detail": "",
+   "line": "Master of Science in Applied Analytics",
+   "dates": "Aug 2026 – Expected Aug 2027"
+  },
+  {
+   "org": "RIVERSIDE COLLEGE",
+   "detail": ", Testville",
+   "line": "Bachelor of Commerce, GPA 3.4/4.0",
+   "dates": "Aug 2014 – Jun 2018"
+  }
+ ],
+ "employers": [
+  {
+   "key": "ORB",
+   "org": "ORBITAL LABS",
+   "detail": " – Payments platform, Testville",
+   "detail_alternatives": [
+    " – Software company, Testville"
+   ],
+   "dates": "Mar 2021 – Oct 2026",
+   "roles": [
+    {
+     "key": "R1",
+     "title": "Growth Lead",
+     "dates": "Jan 2024 – Oct 2026"
+    },
+    {
+     "key": "R2",
+     "title": "Marketing Manager",
+     "dates": "Mar 2021 – Dec 2023"
+    }
+   ]
+  },
+  {
+   "key": "KIT",
+   "org": "KITE MEDIA",
+   "detail": " – Testville",
+   "dates": "Jul 2018 – Feb 2021",
+   "roles": [
+    {
+     "key": "R3",
+     "title": "Marketing Executive",
+     "dates": "Jul 2018 – Feb 2021"
+    }
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "key": "P1",
+   "org": "SIDE PROJECT",
+   "detail": " – Workflow prototype (personal project)",
+   "dates": "Sep 2026 – Present"
+  }
+ ],
+ "statements": [
+  {
+   "id": "G1",
+   "owner": "R1",
+   "text": "Led a customer segmentation study with Product and Data teams to prioritise three launch markets",
+   "atoms": [
+    "g1"
+   ],
+   "tags": [
+    "product",
+    "segment",
+    "analytics"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "G2",
+   "owner": "R1",
+   "text": "Introduced a quarterly KPI review across Growth and Product, and launched two onboarding features that contributed to 120K+ new users",
+   "atoms": [
+    "g2",
+    "g3"
+   ],
+   "tags": [
+    "kpi",
+    "governance",
+    "launch"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "G2a",
+   "owner": "R1",
+   "text": "Introduced a quarterly KPI review across Growth and Product",
+   "atoms": [
+    "g2"
+   ],
+   "tags": [
+    "kpi",
+    "governance"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "G2b",
+   "owner": "R1",
+   "text": "Launched two onboarding features that contributed to 120K+ new users",
+   "atoms": [
+    "g3"
+   ],
+   "tags": [
+    "launch",
+    "product"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "M1",
+   "owner": "R2",
+   "text": "Built weekly performance dashboards and an experimentation calendar for the marketing team",
+   "atoms": [
+    "m1"
+   ],
+   "tags": [
+    "dashboard",
+    "analytics",
+    "experimentation"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "M2",
+   "owner": "R2",
+   "text": "Scaled a partner referral program to 300+ partners; ran A/B tests across email and landing pages",
+   "atoms": [
+    "m2",
+    "m3"
+   ],
+   "tags": [
+    "partnerships",
+    "experimentation"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "M2a",
+   "owner": "R2",
+   "text": "Scaled a partner referral program to 300+ partners",
+   "atoms": [
+    "m2"
+   ],
+   "tags": [
+    "partnerships",
+    "acquisition"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "M2b",
+   "owner": "R2",
+   "text": "Ran A/B tests across email and landing pages",
+   "atoms": [
+    "m3"
+   ],
+   "tags": [
+    "experimentation",
+    "testing"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "M2p",
+   "owner": "R2",
+   "text": "Grew a partner referral program to 300+ partners through outreach",
+   "atoms": [
+    "m2"
+   ],
+   "tags": [
+    "partnerships",
+    "outreach"
+   ],
+   "sources": [
+    "S2"
+   ],
+   "status": "pending_review"
+  },
+  {
+   "id": "K1",
+   "owner": "R3",
+   "text": "Managed paid campaigns across two channels and reported results to clients every month",
+   "atoms": [
+    "k1"
+   ],
+   "tags": [
+    "performance_marketing",
+    "reporting"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "X1",
+   "owner": "P1",
+   "text": "Defined requirements and acceptance criteria for a workflow prototype built with an AI coding assistant",
+   "atoms": [
+    "x1"
+   ],
+   "tags": [
+    "product",
+    "requirements",
+    "ai"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "X2",
+   "owner": "P1",
+   "text": "Validated the prototype through regression testing and dry runs, with no live submission",
+   "atoms": [
+    "x2"
+   ],
+   "tags": [
+    "testing",
+    "governance",
+    "ai"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  },
+  {
+   "id": "Xc",
+   "owner": "P1",
+   "text": "Defined requirements for a workflow prototype and validated it through regression testing and dry runs",
+   "atoms": [
+    "x1",
+    "x2"
+   ],
+   "tags": [
+    "product",
+    "requirements",
+    "testing"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved"
+  }
+ ],
+ "layouts": {
+  "R1": [
+   [
+    "G1",
+    "G2"
+   ],
+   [
+    "G1",
+    "G2a",
+    "G2b"
+   ]
+  ],
+  "R2": [
+   [
+    "M1",
+    "M2"
+   ],
+   [
+    "M1",
+    "M2a",
+    "M2b"
+   ],
+   [
+    "M1",
+    "M2p",
+    "M2b"
+   ]
+  ],
+  "R3": [
+   [
+    "K1"
+   ]
+  ],
+  "P1": [
+   [
+    "X1",
+    "X2"
+   ],
+   [
+    "Xc"
+   ]
+  ]
+ },
+ "skill_blocks": [
+  {
+   "id": "K-PROD",
+   "tags": [
+    "product"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved",
+   "lines": [
+    [
+     "Product & Delivery",
+     "Product requirements; acceptance and regression testing; product launches; customer segmentation."
+    ],
+    [
+     "Analytics",
+     "Dashboards and KPI reporting; structured experimentation and A/B testing; Excel (Intermediate)."
+    ],
+    [
+     "AI Tools",
+     "AI coding assistants; AI-assisted analysis."
+    ],
+    [
+     "Languages",
+     "English (professional); Malay (conversational)."
+    ]
+   ]
+  },
+  {
+   "id": "K-GROW",
+   "tags": [
+    "marketing_growth",
+    "bd_partnerships"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved",
+   "lines": [
+    [
+     "Growth & Partnerships",
+     "Partner programs; performance marketing; customer acquisition and retention."
+    ],
+    [
+     "Analytics",
+     "Dashboards and KPI reporting; structured experimentation and A/B testing; Excel (Intermediate)."
+    ],
+    [
+     "AI Tools",
+     "AI coding assistants; AI-assisted analysis."
+    ],
+    [
+     "Languages",
+     "English (professional); Malay (conversational)."
+    ]
+   ]
+  },
+  {
+   "id": "K-DRAFT",
+   "tags": [
+    "sales"
+   ],
+   "sources": [
+    "S2"
+   ],
+   "status": "pending_review",
+   "lines": [
+    [
+     "Commercial",
+     "Partner programs; customer segmentation; outreach."
+    ],
+    [
+     "Languages",
+     "English (professional); Malay (conversational)."
+    ]
+   ]
+  }
+ ],
+ "summaries": [
+  {
+   "id": "S-PROD",
+   "tags": [
+    "product",
+    "analytics_ai"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved",
+   "text": "Growth lead with 5+ years at a payments platform who has launched onboarding features with Product and Data teams, now an MSc candidate moving into product management. Combines customer segmentation, dashboards and experimentation with product-owner practice on a workflow prototype."
+  },
+  {
+   "id": "S-GROW",
+   "tags": [
+    "marketing_growth",
+    "bd_partnerships"
+   ],
+   "sources": [
+    "S1"
+   ],
+   "status": "approved",
+   "text": "Growth lead with 5+ years at a payments platform who scaled a partner referral program to 300+ partners and built the reporting behind it. MSc candidate bringing dashboards, experimentation and cross-team coordination."
+  },
+  {
+   "id": "S-DRAFT",
+   "tags": [
+    "sales"
+   ],
+   "sources": [
+    "S2"
+   ],
+   "status": "pending_review",
+   "text": "Growth lead with 5+ years at a payments platform, experienced in partner outreach and customer segmentation, seeking to support a commercial team through structured research and clear communication."
+  }
+ ],
+ "sources": [
+  {
+   "id": "S1",
+   "label": "Approved master CV (synthetic)",
+   "kind": "owner_approved",
+   "dated": "2026-11-01",
+   "pdf_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "docx_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  {
+   "id": "S2",
+   "label": "Prepared CV awaiting review (synthetic)",
+   "kind": "prepared",
+   "dated": "2026-11-10"
+  }
+ ],
+ "constraints": {
+  "forbidden_patterns": [
+   "\\bSQL\\b",
+   "\\bPython\\b",
+   "Mandarin|Chinese",
+   "\\bSolidity\\b",
+   "Jul(y)? 2027",
+   "Mar 2021 – Present"
+  ],
+  "present_allowed_on": [
+   "P1"
+  ],
+  "default_project_heading": "SELECTED PROJECTS",
+  "project_headings": {
+   "product": "SELECTED PRODUCT PROJECTS"
+  }
+ }
+}

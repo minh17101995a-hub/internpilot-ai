@@ -4,7 +4,7 @@
 **InternPilot AI** is a single-user application operating system for Singapore internships. It finds currently advertised opportunities, assesses verified eligibility and strategic fit, tailors an evidence-grounded CV for every selected JD, asks the owner to review each application package, and assists/submits only using a technically and contractually allowed channel. Priority opportunities are surfaced promptly; normal opportunities arrive in a daily shortlist.
 
 ## User, context and assumptions
-- Primary user: experienced business/growth leader completing MSc Business AI (SMU), pursuing a Singapore internship from Jan 2027 for approximately 6 months. Confirm exact dates, programme internship rules and authorization using user-provided evidence.
+- Primary user: experienced business/growth leader completing MSc Business AI (university), pursuing a Singapore internship from Jan 2027 for approximately 6 months. Confirm exact dates, programme internship rules and authorization using user-provided evidence.
 - Prefer career tracks: (1) AI Product / Strategy / Transformation, (2) Innovation / Product Operations / Venture Building, (3) Growth / Fintech Strategy / GTM.
 - Exclude by default: core-only ML research, SWE, data science/quant engineering or roles requiring undisclosed specialized qualifications.
 - Target a meaningful **qualified and confirmed applications** funnel, not unreviewed mass applications.

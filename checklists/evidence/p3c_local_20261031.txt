@@ -1,0 +1,40 @@
+# P3-C C1–C4 local validation — cloud workspace (2026-10-31). Synthetic / fixture data only; no hosted access.
+## Python (agents/tests): 482 collected → 479 passed, 3 known cloud-only failures (scout test_adapters ×2, network guard)
+##   new: tests/eligibility/test_p3c_evidence.py — 31 passed (incl. exhaustive plan-vs-gates grid of 164 profiles; web guidance copy byte-equal)
+## ruff (touched files): All checks passed!   mypy --strict src/internpilot/eligibility: Success, 12 source files
+## Web (apps/web): vitest 10 files / 76 tests passed (new tests/p3c.test.ts: 14); tsc --noEmit exit 0; eslint exit 0; next build OK
+## Synthetic current-state demo (tests/eligibility/four_job_fixtures.py profile; NOT the hosted profile):
+P3-C evidence plan (local) — p3b-0.5.0 — profile v4
+Completing checklist items never guarantees eligibility. Each action is necessary, not sufficient: gates also depend on what each posting states and on job-specific checks. Owner attestation is recorded as owner-attested and never as confirmed; a reference alone confirms nothing until you confirm the item; nothing is verified or interpreted automatically.
+
+G1 Work authorisation: candidate side incomplete
+   [ ] work-authorisation hard status set to owner_confirmed with attestation — missing
+   [ ] E1 residency basis confirmed with a referenced document or official source — missing
+   [ ] E2 pass validity / permission confirmed with a referenced document or official source — missing
+   (job-side, unknown until checked) any posting statement on citizenship, residency, right to work or sponsorship needs a job-specific owner check (planned for P3-D)
+G2 School internship eligibility: candidate side incomplete
+   [ ] school-eligibility hard status set to owner_confirmed with attestation — missing
+   [ ] E3 full-time internship permission confirmed with a referenced document or official source — missing
+   [ ] E4 university approval / registration confirmed with a referenced document or official source — missing
+   [ ] E4 academic duration rule (min/max weeks, ≤ 104) recorded on the confirmed E4 item — missing
+   (job-side, unknown until checked) the posting must state its internship duration, and that duration must lie inside the recorded academic rule
+G3 Enrolment / graduation timing: candidate side complete
+   [x] E8 enrolment recorded as owner_confirmed (attestation suffices for your own enrolment) — owner_attested
+   [x] expected graduation month recorded (structured YYYY-MM, or 'Month YYYY' in E8) — owner_reported
+   (job-side, unknown until checked) the posting must state its internship end month, before your graduation month
+   (job-side, unknown until checked) a posting's graduation-cohort condition is checked separately (G9) and is never an end date
+G4 Availability window: candidate side incomplete
+   [ ] availability start and end dates set — missing
+   (job-side, unknown until checked) the posting must state its internship window, inside your availability dates
+
+Ranked owner actions (necessary, not sufficient):
+ 1. Set availability start and end dates (E5 hours per week optional) [G4; now missing] — would complete the candidate side of G4; the gate still depends on the job-side conditions — never a guaranteed pass
+ 2. Record E1 — residency / pass basis (type only, no document numbers) [G1; now missing] — necessary for G1, not sufficient: 2 other candidate condition(s) remain — never a guaranteed pass
+ 3. Record E2 — pass validity end date and whether it allows this full-time internship [G1; now missing] — necessary for G1, not sufficient: 2 other candidate condition(s) remain — never a guaranteed pass
+ 4. Set the work-authorisation hard status (with attestation) once E1 and E2 are confirmed [G1; now missing] — necessary for G1, not sufficient: 2 other candidate condition(s) remain — never a guaranteed pass
+ 5. Record E3 — whether a full-time internship of this length is permitted (MOM / university basis) [G2; now missing] — necessary for G2, not sufficient: 3 other candidate condition(s) remain — never a guaranteed pass
+ 6. Record E4 — university approval / credit-bearing registration [G2; now missing] — necessary for G2, not sufficient: 3 other candidate condition(s) remain — never a guaranteed pass
+ 7. Record the E4 academic duration rule (min/max, in the unit the official source uses) [G2; now missing] — necessary for G2, not sufficient: 3 other candidate condition(s) remain — never a guaranteed pass
+ 8. Set the school-eligibility hard status (with attestation) once E3/E4 are confirmed [G2; now missing] — necessary for G2, not sufficient: 3 other candidate condition(s) remain — never a guaranteed pass
+sha 88569ddc90e8dfa5
+job-side unknowns 8

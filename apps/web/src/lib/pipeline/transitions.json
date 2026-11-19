@@ -1,0 +1,397 @@
+{
+ "note": "Generated from agents/src/internpilot/pipeline/state.py. A worker test keeps this file, the state machine and proposal 007 identical.",
+ "states": [
+  "DISCOVERED",
+  "JD_VERIFIED",
+  "EVALUATED",
+  "SHORTLISTED",
+  "CV_DRAFTED",
+  "QA_PASSED",
+  "READY_FOR_OWNER_REVIEW",
+  "OWNER_REVIEWED",
+  "SUBMITTED_USER_CONFIRMED",
+  "INELIGIBLE",
+  "NEEDS_CONFIRMATION",
+  "SOURCE_LIMITED",
+  "ARCHIVED",
+  "QA_FAILED",
+  "REJECTED_BY_OWNER",
+  "CLOSED",
+  "DUPLICATE"
+ ],
+ "transitions": [
+  {
+   "from": "DISCOVERED",
+   "to": "JD_VERIFIED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "DISCOVERED",
+   "to": "SOURCE_LIMITED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "DISCOVERED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "DISCOVERED",
+   "to": "DUPLICATE",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "JD_VERIFIED",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "JD_VERIFIED",
+   "to": "SOURCE_LIMITED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "JD_VERIFIED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "JD_VERIFIED",
+   "to": "DUPLICATE",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "EVALUATED",
+   "to": "SHORTLISTED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "EVALUATED",
+   "to": "INELIGIBLE",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "EVALUATED",
+   "to": "NEEDS_CONFIRMATION",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "EVALUATED",
+   "to": "ARCHIVED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "EVALUATED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "EVALUATED",
+   "to": "DUPLICATE",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SHORTLISTED",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SHORTLISTED",
+   "to": "CV_DRAFTED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SHORTLISTED",
+   "to": "NEEDS_CONFIRMATION",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SHORTLISTED",
+   "to": "REJECTED_BY_OWNER",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "SHORTLISTED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "CV_DRAFTED",
+   "to": "QA_PASSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "CV_DRAFTED",
+   "to": "QA_FAILED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "CV_DRAFTED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "QA_PASSED",
+   "to": "READY_FOR_OWNER_REVIEW",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "QA_PASSED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "READY_FOR_OWNER_REVIEW",
+   "to": "CV_DRAFTED",
+   "owner_only": false,
+   "is_override": true
+  },
+  {
+   "from": "READY_FOR_OWNER_REVIEW",
+   "to": "OWNER_REVIEWED",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "READY_FOR_OWNER_REVIEW",
+   "to": "REJECTED_BY_OWNER",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "READY_FOR_OWNER_REVIEW",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "OWNER_REVIEWED",
+   "to": "CV_DRAFTED",
+   "owner_only": false,
+   "is_override": true
+  },
+  {
+   "from": "OWNER_REVIEWED",
+   "to": "SUBMITTED_USER_CONFIRMED",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "OWNER_REVIEWED",
+   "to": "REJECTED_BY_OWNER",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "OWNER_REVIEWED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "INELIGIBLE",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "INELIGIBLE",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "NEEDS_CONFIRMATION",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "NEEDS_CONFIRMATION",
+   "to": "SHORTLISTED",
+   "owner_only": false,
+   "is_override": true
+  },
+  {
+   "from": "NEEDS_CONFIRMATION",
+   "to": "REJECTED_BY_OWNER",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "NEEDS_CONFIRMATION",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SOURCE_LIMITED",
+   "to": "JD_VERIFIED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SOURCE_LIMITED",
+   "to": "REJECTED_BY_OWNER",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "SOURCE_LIMITED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "SOURCE_LIMITED",
+   "to": "DUPLICATE",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "ARCHIVED",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "ARCHIVED",
+   "to": "SHORTLISTED",
+   "owner_only": false,
+   "is_override": true
+  },
+  {
+   "from": "ARCHIVED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "QA_FAILED",
+   "to": "CV_DRAFTED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "QA_FAILED",
+   "to": "REJECTED_BY_OWNER",
+   "owner_only": true,
+   "is_override": false
+  },
+  {
+   "from": "QA_FAILED",
+   "to": "CLOSED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "REJECTED_BY_OWNER",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": true
+  },
+  {
+   "from": "CLOSED",
+   "to": "DISCOVERED",
+   "owner_only": false,
+   "is_override": false
+  },
+  {
+   "from": "DUPLICATE",
+   "to": "EVALUATED",
+   "owner_only": false,
+   "is_override": true
+  }
+ ],
+ "required_payload": {
+  "JD_VERIFIED": [
+   "source_url",
+   "snapshot_sha256",
+   "verified_at"
+  ],
+  "EVALUATED": [
+   "evaluation_sha256"
+  ],
+  "SHORTLISTED": [
+   "evaluation_sha256"
+  ],
+  "INELIGIBLE": [
+   "evaluation_sha256",
+   "reason"
+  ],
+  "NEEDS_CONFIRMATION": [
+   "reason"
+  ],
+  "SOURCE_LIMITED": [
+   "reason"
+  ],
+  "ARCHIVED": [
+   "evaluation_sha256"
+  ],
+  "CV_DRAFTED": [
+   "resume_version"
+  ],
+  "QA_PASSED": [
+   "resume_version",
+   "cv_sha256",
+   "qa_report_sha256"
+  ],
+  "QA_FAILED": [
+   "resume_version",
+   "reason"
+  ],
+  "READY_FOR_OWNER_REVIEW": [
+   "resume_version",
+   "cv_sha256"
+  ],
+  "OWNER_REVIEWED": [
+   "resume_version",
+   "cv_sha256"
+  ],
+  "REJECTED_BY_OWNER": [
+   "reason"
+  ],
+  "SUBMITTED_USER_CONFIRMED": [
+   "owner_statement",
+   "confirmed_at"
+  ],
+  "CLOSED": [
+   "reason"
+  ],
+  "DUPLICATE": [
+   "duplicate_of"
+  ]
+ },
+ "non_transition_events": [
+  "apply_link_opened",
+  "cv_downloaded",
+  "cv_previewed",
+  "jd_rechecked",
+  "notification_sent"
+ ],
+ "min_reason_length": 10
+}

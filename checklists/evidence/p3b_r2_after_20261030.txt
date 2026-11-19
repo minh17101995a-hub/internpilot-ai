@@ -1,0 +1,42 @@
+# P2 hosted validation — phase=preflight-006 flags=none (dry run) — 2026-10-30T09:56:23+08:00
+## connect
+  [PASS] DB URL is a Session Pooler URL — host=aws-<n>-<region>.pooler.supabase.com port=5432 user=postgres.<ref>
+  [PASS] project ref matches SUPABASE_URL
+  [PASS] agents/.env SUBMISSION_MODE=disabled — got disabled
+  [PASS] agents/.env WORKER_MODE=dry_run — got dry_run
+  [PASS] agents/.env ENABLE_REAL_JOB_FETCH=false — got false
+  [PASS] agents/.env MODEL_CALLS_ENABLED=false — got false
+  [PASS] agents/.env DAILY_APPLICATION_LIMIT=0 — got 0
+  [PASS] connected to hosted PostgreSQL — server 17.11, role postgres
+  [PASS] app_owner has exactly one row — owner 357b8ddf… 
+  recorded migrations: ['20261025000000 001_initial', '20261025000100 002_p0_review', '20261025000200 003_p2_scout', '20261027000000 004_p3_candidate_history', '20261028000000 005_fact_review_audit', '20261029000000 006_origin_trust']
+  [PASS] 001 recorded
+  [PASS] 002 recorded
+  003 recorded: True
+## preflight-006 (read-only; 20261029000000_006_origin_trust.sql)
+  [PASS] owner identity: exactly one app_owner row and it equals OWNER_USER_ID — hosted=357b8ddf… expected=357b8ddf…
+  [FAIL] migration history: exactly 001-005 recorded — ['20261025000000', '20261025000100', '20261025000200', '20261027000000', '20261028000000', '20261029000000']
+  [FAIL] no 006 objects present yet
+  [PASS] proposal file exists — db/proposals/006_origin_trust.proposed.sql
+  proposal sha256=0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15
+  [PASS] 006 is additive (only allow-listed idempotent re-creations drop anything)
+  [PASS] local migrations dir is an approved prefix of 001-006 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql', '20261029000000_006_origin_trust.sql']
+  [PASS] staged migration file is byte-identical to the reviewed proposal
+  [FAIL] dry run lists exactly one pending migration: 006 — exit 0 pending=[]
+  [PASS] security: all public tables have RLS
+  [PASS] security: every SECURITY DEFINER function pins search_path
+  [PASS] precondition: no queued or leased work items
+  [PASS] precondition: no worker database session is open
+  [PASS] precondition: no live source is enabled
+  baseline row counts (owner-scoped, 16 tables): jobs=2619, job_sources=6, evidence_facts=45, candidate_profiles=4, candidate_documents=1, work_items=8, agent_runs=9, audit_events=63, applications=0, application_packages=0, approvals=0, job_evaluations=0, resume_versions=0, prior_opportunities=46, prior_opportunity_events=46, import_batches=1
+  facts by provenance prefix (prefix, trust, class, verified → n): T2-candidate/self_reported/T2/u=27; T3/cv_reported/T3/u=18
+  006 will reclassify (T2-candidate → class T2): 0 facts
+  006 will correct current trust on 0 unverified facts: 
+  [PASS] no fact with an unknown provenance prefix (006 would refuse) — unknown=0
+  [PASS] every verified fact carries a verified trust (reconciliation targets unverified rows only)
+  [PASS] no fact independently corroborated before 006
+  review rows=23; audit rows=63; invariant digest (claims/provenance/verification/documents/review states/corroboration)=e9e66266d7ca7870…; prior_opportunities digest=a869a5f8e31e4efe…
+  preflight complete: READ-ONLY, nothing changed. One or more checks FAILED — do not execute.
+## summary: 24 passed, 3 failed — ['migration history: exactly 001-005 recorded', 'no 006 objects present yet', 'dry run lists exactly one pending migration: 006']
+evidence appended to checklists/evidence/p2_hosted_20261030.md
+AFTER_EXIT=1

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://internpilot.example/schemas/evaluation/1.0",
+  "title": "evaluation",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "job_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "profile_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eligibility": {
+      "type": "string",
+      "enum": [
+        "eligible",
+        "ineligible",
+        "needs_review"
+      ]
+    },
+    "eligibility_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "score_breakdown": {
+      "type": "object",
+      "properties": {
+        "role_alignment": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "experience_evidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 25
+        },
+        "timing_eligibility": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "industry_preference": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "learning_value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "recency": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        }
+      },
+      "required": [
+        "role_alignment",
+        "experience_evidence",
+        "timing_eligibility",
+        "industry_preference",
+        "learning_value",
+        "recency"
+      ],
+      "additionalProperties": false
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "evidence_fact_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "evidence_gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "model_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "evaluated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "profile_id",
+    "eligibility",
+    "eligibility_reasons",
+    "score",
+    "score_breakdown",
+    "rationale",
+    "evidence_fact_ids",
+    "evidence_gaps",
+    "evaluated_at"
+  ],
+  "additionalProperties": false
+}

@@ -9,7 +9,7 @@ Upload CV and materials via authenticated web form into private file storage. Th
 | Target geography | Singapore | Confirm |
 | Internship window | Jan 2027, approximately 6 months | Exact start/end and hours |
 | Priority careers | AI Product, AI Strategy, Transformation, Innovation, Growth/Fintech | Ordering and exclusions |
-| Degree | SMU MSc in Business AI (MBAI as user shorthand) | Confirm formal programme title and education dates from CV |
+| Degree | MSc programme at the university (MSc as user shorthand) | Confirm formal programme title and education dates from CV |
 | Experience | Senior growth/fintech experience | Verify employment dates/titles/impact evidence from CV |
 | AI strengths | Agentic AI, AI prototyping, automation, experiments | Evidence/project URLs and precise skill scope |
 | Work authorization | UNKNOWN | Owner must answer, no inference |
@@ -22,7 +22,7 @@ Upload CV and materials via authenticated web form into private file storage. Th
 | Preferred companies / blacklist | UNKNOWN | Owner confirm |
 
 ## Explicit exclusions from user direction
-- Do not autonomously add small MBAI group exercises BetterRate, REWEAR and REFASH to CV.
+- Do not autonomously add small MSc group exercises Exercise A, Exercise B and Exercise C to CV.
 - Do not automatically insert course exercises as real employer projects or evidence of external business outcomes.
 
 ## Provenance rule

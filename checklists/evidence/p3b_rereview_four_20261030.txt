@@ -1,0 +1,1663 @@
+P3-B detailed explanation review (READ-ONLY) — now=2026-10-28T16:00:00+00:00 library=p3b-0.4.0 contract=1.3 profile=9207811d… version=4 facts=45 jobs=4
+
+=== d7a1bcd1-e204-46d8-a7d2-f15a8b62257a (prefix d7a1bcd1) key=greenhouse:stripe:8130883 · Stripe · “Software Engineer, Intern”
+--- skill-extraction diagnostic ---
+  description: 5759 chars, 56 line breaks, 47 sentence ends, 18 bullet lines
+  statement pieces: statement=55
+  longest piece: 312 chars (a very long piece usually means list items were not split)
+  vocabulary skills mentioned: 5 (extracted 1, not extracted 4; first mention shown)
+    - Stakeholder management: responsibility (responsibility cue before the mention) → extracted as responsibility | “Collaborate with other engineers and cross-functional stakeholders to proactively seek and incorporate”
+    - Java: context (team / stack context, not a requirement) → not extracted | “We work mostly in Ruby, Java, Javascript, Go, and Scala.”
+    - JavaScript / TypeScript: context (team / stack context, not a requirement) → not extracted | “We work mostly in Ruby, Java, Javascript, Go, and Scala.”
+    - Payments / fintech: context (team / stack context, not a requirement) → not extracted | “Recent intern projects include expanding Stripe’s Payments Foundation Model capabilities to improve generali”
+    - Fraud / risk analysis: context (no requirement cue) → not extracted | “And our significant advances in risk and fraud infrastructure over many years are making the int”
+--- full evaluation (contract 1.2) ---
+{
+  "contract_version": "1.3",
+  "eligibility": "needs_review",
+  "eligibility_basis": "missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: academic_criteria — not checked against your evidence | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+  "eligibility_reasons": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "assessment": "unknown",
+      "category": "legal_eligibility",
+      "gate": "G1",
+      "inputs": {
+        "E1": "needs_review/none",
+        "E2": "needs_review/none",
+        "posting text": "present",
+        "work_auth_status": "unknown"
+      },
+      "name": "Work authorisation",
+      "posting_excerpt": null,
+      "reason": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "result": "unknown",
+      "rule": "work_auth_status owner_confirmed AND E1 and E2 confirmed with a document or official source; any posting statement about citizenship, residency, right/authorisation to work, local candidates or sponsorship requires a job-specific owner check (never inferred either way)",
+      "tiers": {
+        "E1": "unknown",
+        "E2": "unknown",
+        "work_auth_status": "unknown"
+      }
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "assessment": "unknown",
+      "category": "academic_eligibility",
+      "gate": "G2",
+      "inputs": {
+        "E3": "needs_review/none",
+        "E4": "needs_review/none",
+        "academic duration rule (E4)": "not recorded",
+        "posting duration": "not_specified",
+        "school_eligibility_status": "unknown"
+      },
+      "name": "School internship eligibility",
+      "posting_excerpt": null,
+      "reason": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "result": "unknown",
+      "rule": "school_eligibility_status owner_confirmed AND E3/E4 confirmed with a document or official source AND an academic duration rule recorded on E4 with that evidence AND the posting's explicitly stated duration inside the rule; career-brief preferences are never used as an academic limit",
+      "tiers": {
+        "E3": "unknown",
+        "E4": "unknown",
+        "school_eligibility_status": "unknown"
+      }
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "assessment": "not_specified",
+      "category": "academic_eligibility",
+      "gate": "G3",
+      "inputs": {
+        "E8": "owner_confirmed/owner_attestation confirmed_on=2026-10-28",
+        "E8 note": "present (not shown)",
+        "expected graduation (month)": "2027-07 (anticipated)",
+        "posting end (month)": "not_specified"
+      },
+      "name": "Enrolment / graduation timing",
+      "posting_excerpt": null,
+      "reason": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+      "result": "unknown",
+      "rule": "E8 owner_confirmed (attestation suffices for the owner's own enrolment) AND the posting's stated end month is before the expected graduation month; an end in or after that month, or an unstated end, is unknown — never inferred",
+      "tiers": {
+        "E8": "owner_attested"
+      }
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "assessment": "unknown",
+      "category": "timing",
+      "gate": "G4",
+      "inputs": {
+        "E5": "needs_review",
+        "availability": "-..-",
+        "posting window": "not_specified"
+      },
+      "name": "Availability window",
+      "posting_excerpt": null,
+      "reason": "availability dates not set",
+      "result": "unknown",
+      "rule": "availability_start/end set AND the posting's explicitly stated window lies inside it; disjoint windows fail; partial overlap, same-boundary months without exact days, vague or unstated windows are unknown",
+      "tiers": {
+        "availability": "unknown"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G5",
+      "inputs": {
+        "basis": "stored_internship_with_signal",
+        "internship_type (discovery)": "internship",
+        "title": "Software Engineer, Intern"
+      },
+      "name": "Role type",
+      "posting_excerpt": "Software Engineer, Intern",
+      "reason": "discovery classification and title both state an internship",
+      "result": "pass",
+      "rule": "internship signal in the title, or a description statement that this role is an internship, passes; an explicit new-graduate / graduate-programme / permanent / full-time / senior title, or discovery's non-internship classification, fails; conflicting signals, past-internship mentions and missing signals stay unknown (never pass)",
+      "tiers": {
+        "role_type": "confirmed"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G6",
+      "inputs": {
+        "assessment": "singapore",
+        "location field": "Singapore",
+        "location_signal (discovery)": "singapore"
+      },
+      "name": "Location basis",
+      "posting_excerpt": "Singapore",
+      "reason": "the location field names Singapore as the workplace and no description statement contradicts it",
+      "result": "pass",
+      "rule": "workplace = the structured location field plus explicit description statements ('based in', 'located in', 'work location:'); market, territory, client and language mentions are context only. Singapore with no contrary workplace statement passes; a field naming no Singapore fails; multi-location or a conflicting workplace statement is unknown (never a confirmed fail)",
+      "tiers": {
+        "location": "reported"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_availability",
+      "gate": "G7",
+      "inputs": {
+        "age_days": "2",
+        "last_seen_at": "2026-10-26T03:01:02.418853+00:00",
+        "last_verified_at": "-",
+        "status": "open"
+      },
+      "name": "Posting availability",
+      "posting_excerpt": null,
+      "reason": "listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability",
+      "result": "pass",
+      "rule": "stored discovery status open AND seen in a listing scan within 30 days passes (listed_open — not employer confirmation); closed/stale fail; unverified stays unknown — freshness alone never proves liveness",
+      "tiers": {
+        "status": "reported"
+      }
+    },
+    {
+      "action": "Decide whether this role falls under your excluded track 'Pure Software Engineering / Backend Engineering' (your stored preferences are not changed)",
+      "assessment": "unknown",
+      "category": "owner_exclusion",
+      "gate": "G8",
+      "inputs": {
+        "employer (normalised)": "stripe",
+        "excluded_companies": "",
+        "excluded_tracks": "Pure Software Engineering / Backend Engineering, Machine Learning Research / AI Algorithm Research, Deep Learning Model ",
+        "track match": "possible_match: phrase 'software engineering' of excluded track 'Pure Software Engineering / Backend Engineering'"
+      },
+      "name": "Owner exclusions",
+      "posting_excerpt": "Software Engineer, Intern",
+      "reason": "possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Intern' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically",
+      "result": "unknown",
+      "rule": "excluded company matches only by normalised exact name or an owner-approved alias (no substring matching); excluded track matches whole words in the title; an owner exclusion is a preference, not legal ineligibility",
+      "tiers": {
+        "owner_preference": "confirmed",
+        "track match": "unknown"
+      }
+    },
+    {
+      "action": "Confirm the stated GPA / degree / programme requirement against your records",
+      "assessment": "unknown",
+      "category": "posting_requirements",
+      "gate": "G9",
+      "inputs": {
+        "excerpts": "omputer science through pursuit of a Bachelor’s or Master’s degree in computer science, math, or a related discipline.\n\n- Experie",
+        "families_found": "academic_criteria"
+      },
+      "name": "Posting-specific requirements",
+      "posting_excerpt": "omputer science through pursuit of a Bachelor’s or Master’s degree in computer science, math, or a related discipline.\n\n- Experie",
+      "reason": "the posting states requirement(s) in: academic_criteria — not checked against your evidence",
+      "result": "unknown",
+      "rule": "job-specific requirements stated in the posting are unknown until the owner confirms them; a missing description leaves them unreadable (unknown); general work-authorisation/academic evidence never satisfies a posting-specific restriction by itself",
+      "tiers": {
+        "academic_criteria": "unknown"
+      }
+    }
+  ],
+  "evaluated_at": "2026-10-28T16:00:00+00:00",
+  "evaluation_sha256": "75a1b2cd524a564d818dae1f8b3b69b607a930ef66610df9d23aac9533f31a43",
+  "evidence_confidence": "low",
+  "evidence_confidence_reason": "only reported (unreviewed) facts matched",
+  "evidence_fact_ids": [
+    "a313087b-215c-4311-ae79-3c909867fc3e"
+  ],
+  "evidence_gaps": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "gate": "G1",
+      "kind": "unknown",
+      "missing": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "gate": "G2",
+      "kind": "unknown",
+      "missing": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "gate": "G3",
+      "kind": "not_specified",
+      "missing": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+      "side": "job"
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "gate": "G4",
+      "kind": "unknown",
+      "missing": "availability dates not set",
+      "side": "candidate"
+    },
+    {
+      "action": "Decide whether this role falls under your excluded track 'Pure Software Engineering / Backend Engineering' (your stored preferences are not changed)",
+      "gate": "G8",
+      "kind": "unknown",
+      "missing": "possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Intern' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm the stated GPA / degree / programme requirement against your records",
+      "gate": "G9",
+      "kind": "unknown",
+      "missing": "the posting states requirement(s) in: academic_criteria — not checked against your evidence",
+      "side": "job"
+    },
+    {
+      "action": "Re-review the fact with a document if it should count",
+      "category": "skill",
+      "fact_id": "36a70431-5a0a-44b2-ac3f-2292072aaee3",
+      "kind": "excluded_evidence",
+      "missing": "fact 36a70431… (skill, left_unverified) not usable as evidence",
+      "side": "candidate"
+    }
+  ],
+  "fit_rationale": "Eligibility needs_review (missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: academic_criteria — not checked against your evidence | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07). Posting availability: listed_open (listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability). Owner exclusion: possible match, owner confirmation required — possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Intern' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically. Fit 14/100; evidence confidence low (only reported (unreviewed) facts matched). Fit is informational and never makes a non-internship or unresolved role suitable.",
+  "job_id": "d7a1bcd1-e204-46d8-a7d2-f15a8b62257a",
+  "library_version": "p3b-0.4.0",
+  "model_version": null,
+  "owner_excluded": false,
+  "owner_exclusion": {
+    "matched": "possible_match: phrase 'software engineering' of excluded track 'Pure Software Engineering / Backend Engineering'",
+    "note": "an owner exclusion is a preference, never legal or academic ineligibility; a possible match is never applied automatically",
+    "reason": "possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Intern' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically",
+    "status": "possible_match"
+  },
+  "posting_available": "listed_open",
+  "prior_history_flags": [],
+  "profile_id": "9207811d-b621-40d1-94f6-f10a0c7b811f",
+  "profile_version": 4,
+  "recommendation": "confirm the possible owner-exclusion match first (possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Intern' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically); resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation; Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status; Check the internship end date in the posting or with the employer; Set availability start/end on Profile (hard statuses) and confirm E5; Confirm the stated GPA / degree / programme requirement against your records",
+  "safeguards": {
+    "hosted": false,
+    "model_calls": "none",
+    "writes": "none"
+  },
+  "score": 14.0,
+  "score_breakdown": {
+    "dimensions": [
+      {
+        "facts": [
+          {
+            "fact_id": "a313087b-215c-4311-ae79-3c909867fc3e",
+            "matched": [
+              "Stakeholder management"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          }
+        ],
+        "id": "skills",
+        "raw": 0.4000000000000001,
+        "reason": "1 of 1 grounded skill requirements evidenced in the profile, weighted by requirement level and evidence tier",
+        "weight": 0.35,
+        "weighted": 14.0
+      },
+      {
+        "facts": [],
+        "id": "track",
+        "raw": 0.0,
+        "reason": "title tokens vs tracks ['AI Solutions & AI Implementation', 'AI Strategy & AI Transformation', 'Agentic AI & Business Workflow Automation', 'AI Product Management & Product Strategy', 'AI-enabled Product Operations', 'Growth Strategy & Product Growth', 'Product Analytics & Growth Analytics', 'Business Analytics & Strategy Insights', 'Marketing Analytics & Martech', 'Fintech & Payments Product Strategy']: best overlap 0.00",
+        "weight": 0.25,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "experience",
+        "raw": 0.0,
+        "reason": "insufficient evidence: no experience/project/achievement fact mentions the job's grounded terms (Software engineering, Stakeholder management) — not a gap in the candidate",
+        "weight": 0.2,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "preferences",
+        "raw": 0.0,
+        "reason": "not a preferred employer",
+        "weight": 0.15,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "completeness",
+        "raw": 0.0,
+        "reason": "0 of 1 matched facts are confirmed",
+        "weight": 0.05,
+        "weighted": 0.0
+      }
+    ],
+    "weights": {
+      "completeness": 0.05,
+      "experience": 0.2,
+      "preferences": 0.15,
+      "provisional": true,
+      "skills": 0.35,
+      "tier_multipliers": {
+        "confirmed": 1.0,
+        "owner_attested": 0.7,
+        "reported": 0.4,
+        "unknown": 0.0
+      },
+      "title_only_cap": 60.0,
+      "track": 0.25
+    }
+  },
+  "score_capped": false,
+  "score_title_only": false,
+  "skill_requirements": {
+    "extracted": true,
+    "items": [
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "a313087b-215c-4311-ae79-3c909867fc3e",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "Collaborate with other engineers and cross-functional stakeholders to proactively seek and incorporate",
+        "level": "responsibility",
+        "skill": "Stakeholder management"
+      }
+    ],
+    "note": "curated vocabulary applied to requirement/responsibility statements and the title; 'not evidenced' means no profile fact records it, never that the candidate lacks it"
+  },
+  "warnings": [
+    "experience: insufficient grounded evidence — no experience/project/achievement fact mentions the job's skills or role (generic word overlap is not counted; not a gap in the candidate)"
+  ]
+}
+
+=== 5e17b52a-4a66-452e-8cec-c52c94e069a4 (prefix 5e17b52a) key=greenhouse:stripe:8186367 · Stripe · “Integration Reliability Engineer Intern, Technical Operation”
+--- skill-extraction diagnostic ---
+  description: 6429 chars, 60 line breaks, 40 sentence ends, 18 bullet lines
+  statement pieces: statement=62
+  longest piece: 224 chars (a very long piece usually means list items were not split)
+  vocabulary skills mentioned: 8 (extracted 3, not extracted 5; first mention shown)
+    - SQL: context (no requirement cue) → extracted as required | “te problems in systems by examining code, writing SQL queries, reading logs, and inspecting data pipeli”
+    - Python: context (team / stack context, not a requirement) → not extracted | “We work mostly in Ruby, Go, and Python.”
+    - Accounting / financial analysis: context (team / stack context, not a requirement) → not extracted | “to detect anomalies in financial data, improving reconciliation tooling, or streamlining certificate management w”
+    - Data analysis: context (no requirement cue) → not extracted | “data engineering, systems debugging, or financial data analysis”
+    - Stakeholder management: responsibility (responsibility cue before the mention) → extracted as responsibility | “Collaborate with other engineers and cross-functional stakeholders to proactively seek and incorporate”
+    - Git: context (no requirement cue) → not extracted | “Comfort with developer tools (e.g. git)”
+    - Payments / fintech: context (no requirement cue) → extracted as responsibility | “APAC Payments TechOps is a team based in Singapore.”
+    - Fraud / risk analysis: context (no requirement cue) → not extracted | “And our significant advances in risk and fraud infrastructure over many years are making the int”
+--- full evaluation (contract 1.2) ---
+{
+  "contract_version": "1.3",
+  "eligibility": "needs_review",
+  "eligibility_basis": "missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: academic_criteria — not checked against your evidence | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+  "eligibility_reasons": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "assessment": "unknown",
+      "category": "legal_eligibility",
+      "gate": "G1",
+      "inputs": {
+        "E1": "needs_review/none",
+        "E2": "needs_review/none",
+        "posting text": "present",
+        "work_auth_status": "unknown"
+      },
+      "name": "Work authorisation",
+      "posting_excerpt": null,
+      "reason": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "result": "unknown",
+      "rule": "work_auth_status owner_confirmed AND E1 and E2 confirmed with a document or official source; any posting statement about citizenship, residency, right/authorisation to work, local candidates or sponsorship requires a job-specific owner check (never inferred either way)",
+      "tiers": {
+        "E1": "unknown",
+        "E2": "unknown",
+        "work_auth_status": "unknown"
+      }
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "assessment": "unknown",
+      "category": "academic_eligibility",
+      "gate": "G2",
+      "inputs": {
+        "E3": "needs_review/none",
+        "E4": "needs_review/none",
+        "academic duration rule (E4)": "not recorded",
+        "posting duration": "not_specified",
+        "school_eligibility_status": "unknown"
+      },
+      "name": "School internship eligibility",
+      "posting_excerpt": null,
+      "reason": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "result": "unknown",
+      "rule": "school_eligibility_status owner_confirmed AND E3/E4 confirmed with a document or official source AND an academic duration rule recorded on E4 with that evidence AND the posting's explicitly stated duration inside the rule; career-brief preferences are never used as an academic limit",
+      "tiers": {
+        "E3": "unknown",
+        "E4": "unknown",
+        "school_eligibility_status": "unknown"
+      }
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "assessment": "not_specified",
+      "category": "academic_eligibility",
+      "gate": "G3",
+      "inputs": {
+        "E8": "owner_confirmed/owner_attestation confirmed_on=2026-10-28",
+        "E8 note": "present (not shown)",
+        "expected graduation (month)": "2027-07 (anticipated)",
+        "posting end (month)": "not_specified"
+      },
+      "name": "Enrolment / graduation timing",
+      "posting_excerpt": null,
+      "reason": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+      "result": "unknown",
+      "rule": "E8 owner_confirmed (attestation suffices for the owner's own enrolment) AND the posting's stated end month is before the expected graduation month; an end in or after that month, or an unstated end, is unknown — never inferred",
+      "tiers": {
+        "E8": "owner_attested"
+      }
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "assessment": "unknown",
+      "category": "timing",
+      "gate": "G4",
+      "inputs": {
+        "E5": "needs_review",
+        "availability": "-..-",
+        "posting window": "not_specified"
+      },
+      "name": "Availability window",
+      "posting_excerpt": null,
+      "reason": "availability dates not set",
+      "result": "unknown",
+      "rule": "availability_start/end set AND the posting's explicitly stated window lies inside it; disjoint windows fail; partial overlap, same-boundary months without exact days, vague or unstated windows are unknown",
+      "tiers": {
+        "availability": "unknown"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G5",
+      "inputs": {
+        "basis": "stored_internship_with_signal",
+        "internship_type (discovery)": "internship",
+        "title": "Integration Reliability Engineer Intern, Technical Operations"
+      },
+      "name": "Role type",
+      "posting_excerpt": "Integration Reliability Engineer Intern, Technical Operations",
+      "reason": "discovery classification and title both state an internship",
+      "result": "pass",
+      "rule": "internship signal in the title, or a description statement that this role is an internship, passes; an explicit new-graduate / graduate-programme / permanent / full-time / senior title, or discovery's non-internship classification, fails; conflicting signals, past-internship mentions and missing signals stay unknown (never pass)",
+      "tiers": {
+        "role_type": "confirmed"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G6",
+      "inputs": {
+        "assessment": "singapore",
+        "location field": "Singapore",
+        "location_signal (discovery)": "singapore"
+      },
+      "name": "Location basis",
+      "posting_excerpt": "Singapore",
+      "reason": "the location field names Singapore as the workplace and no description statement contradicts it",
+      "result": "pass",
+      "rule": "workplace = the structured location field plus explicit description statements ('based in', 'located in', 'work location:'); market, territory, client and language mentions are context only. Singapore with no contrary workplace statement passes; a field naming no Singapore fails; multi-location or a conflicting workplace statement is unknown (never a confirmed fail)",
+      "tiers": {
+        "location": "reported"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_availability",
+      "gate": "G7",
+      "inputs": {
+        "age_days": "2",
+        "last_seen_at": "2026-10-26T03:01:02.418853+00:00",
+        "last_verified_at": "-",
+        "status": "open"
+      },
+      "name": "Posting availability",
+      "posting_excerpt": null,
+      "reason": "listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability",
+      "result": "pass",
+      "rule": "stored discovery status open AND seen in a listing scan within 30 days passes (listed_open — not employer confirmation); closed/stale fail; unverified stays unknown — freshness alone never proves liveness",
+      "tiers": {
+        "status": "reported"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "owner_exclusion",
+      "gate": "G8",
+      "inputs": {
+        "employer (normalised)": "stripe",
+        "excluded_companies": "",
+        "excluded_tracks": "Pure Software Engineering / Backend Engineering, Machine Learning Research / AI Algorithm Research, Deep Learning Model "
+      },
+      "name": "Owner exclusions",
+      "posting_excerpt": null,
+      "reason": "no owner exclusion applies (exact labels and their phrases checked)",
+      "result": "pass",
+      "rule": "excluded company matches only by normalised exact name or an owner-approved alias (no substring matching); excluded track matches whole words in the title; an owner exclusion is a preference, not legal ineligibility",
+      "tiers": {
+        "owner_preference": "confirmed"
+      }
+    },
+    {
+      "action": "Confirm the stated GPA / degree / programme requirement against your records",
+      "assessment": "unknown",
+      "category": "posting_requirements",
+      "gate": "G9",
+      "inputs": {
+        "excerpts": "puter science through pursuit of a Bachelor's, Master's, or PhD degree in computer science, information systems, data science, or",
+        "families_found": "academic_criteria"
+      },
+      "name": "Posting-specific requirements",
+      "posting_excerpt": "puter science through pursuit of a Bachelor's, Master's, or PhD degree in computer science, information systems, data science, or",
+      "reason": "the posting states requirement(s) in: academic_criteria — not checked against your evidence",
+      "result": "unknown",
+      "rule": "job-specific requirements stated in the posting are unknown until the owner confirms them; a missing description leaves them unreadable (unknown); general work-authorisation/academic evidence never satisfies a posting-specific restriction by itself",
+      "tiers": {
+        "academic_criteria": "unknown"
+      }
+    }
+  ],
+  "evaluated_at": "2026-10-28T16:00:00+00:00",
+  "evaluation_sha256": "b35843c4da919f002bc0804bac3d6aa23e388c7fef53a95e6933a4f8190d763e",
+  "evidence_confidence": "low",
+  "evidence_confidence_reason": "only reported (unreviewed) facts matched",
+  "evidence_fact_ids": [
+    "7db2c760-49cc-4390-97d0-eed3fd5911f8",
+    "a313087b-215c-4311-ae79-3c909867fc3e",
+    "c9ce1f09-35d1-438c-b20a-1e08f56edfe4"
+  ],
+  "evidence_gaps": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "gate": "G1",
+      "kind": "unknown",
+      "missing": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "gate": "G2",
+      "kind": "unknown",
+      "missing": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "gate": "G3",
+      "kind": "not_specified",
+      "missing": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+      "side": "job"
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "gate": "G4",
+      "kind": "unknown",
+      "missing": "availability dates not set",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm the stated GPA / degree / programme requirement against your records",
+      "gate": "G9",
+      "kind": "unknown",
+      "missing": "the posting states requirement(s) in: academic_criteria — not checked against your evidence",
+      "side": "job"
+    },
+    {
+      "action": "Re-review the fact with a document if it should count",
+      "category": "skill",
+      "fact_id": "36a70431-5a0a-44b2-ac3f-2292072aaee3",
+      "kind": "excluded_evidence",
+      "missing": "fact 36a70431… (skill, left_unverified) not usable as evidence",
+      "side": "candidate"
+    }
+  ],
+  "fit_rationale": "Eligibility needs_review (missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: academic_criteria — not checked against your evidence | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07). Posting availability: listed_open (listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability). Owner exclusion: none. Fit 22.33/100; evidence confidence low (only reported (unreviewed) facts matched). Fit is informational and never makes a non-internship or unresolved role suitable.",
+  "job_id": "5e17b52a-4a66-452e-8cec-c52c94e069a4",
+  "library_version": "p3b-0.4.0",
+  "model_version": null,
+  "owner_excluded": false,
+  "owner_exclusion": {
+    "matched": null,
+    "note": "an owner exclusion is a preference, never legal or academic ineligibility; a possible match is never applied automatically",
+    "reason": "no owner exclusion applies (exact labels and their phrases checked)",
+    "status": "none"
+  },
+  "posting_available": "listed_open",
+  "prior_history_flags": [],
+  "profile_id": "9207811d-b621-40d1-94f6-f10a0c7b811f",
+  "profile_version": 4,
+  "recommendation": "resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation; Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status; Check the internship end date in the posting or with the employer; Set availability start/end on Profile (hard statuses) and confirm E5; Confirm the stated GPA / degree / programme requirement against your records",
+  "safeguards": {
+    "hosted": false,
+    "model_calls": "none",
+    "writes": "none"
+  },
+  "score": 22.33,
+  "score_breakdown": {
+    "dimensions": [
+      {
+        "facts": [
+          {
+            "fact_id": "c9ce1f09-35d1-438c-b20a-1e08f56edfe4",
+            "matched": [
+              "SQL"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          },
+          {
+            "fact_id": "a313087b-215c-4311-ae79-3c909867fc3e",
+            "matched": [
+              "Stakeholder management"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          },
+          {
+            "fact_id": "7db2c760-49cc-4390-97d0-eed3fd5911f8",
+            "matched": [
+              "Payments / fintech"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          }
+        ],
+        "id": "skills",
+        "raw": 0.4,
+        "reason": "3 of 3 grounded skill requirements evidenced in the profile, weighted by requirement level and evidence tier",
+        "weight": 0.35,
+        "weighted": 14.0
+      },
+      {
+        "facts": [],
+        "id": "track",
+        "raw": 0.3333333333333333,
+        "reason": "title tokens vs tracks ['AI Solutions & AI Implementation', 'AI Strategy & AI Transformation', 'Agentic AI & Business Workflow Automation', 'AI Product Management & Product Strategy', 'AI-enabled Product Operations', 'Growth Strategy & Product Growth', 'Product Analytics & Growth Analytics', 'Business Analytics & Strategy Insights', 'Marketing Analytics & Martech', 'Fintech & Payments Product Strategy']: best overlap 0.33",
+        "weight": 0.25,
+        "weighted": 8.33
+      },
+      {
+        "facts": [],
+        "id": "experience",
+        "raw": 0.0,
+        "reason": "insufficient evidence: no experience/project/achievement fact mentions the job's grounded terms (Payments / fintech, Reliability / technical operations, SQL, Stakeholder management) — not a gap in the candidate",
+        "weight": 0.2,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "preferences",
+        "raw": 0.0,
+        "reason": "not a preferred employer",
+        "weight": 0.15,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "completeness",
+        "raw": 0.0,
+        "reason": "0 of 3 matched facts are confirmed",
+        "weight": 0.05,
+        "weighted": 0.0
+      }
+    ],
+    "weights": {
+      "completeness": 0.05,
+      "experience": 0.2,
+      "preferences": 0.15,
+      "provisional": true,
+      "skills": 0.35,
+      "tier_multipliers": {
+        "confirmed": 1.0,
+        "owner_attested": 0.7,
+        "reported": 0.4,
+        "unknown": 0.0
+      },
+      "title_only_cap": 60.0,
+      "track": 0.25
+    }
+  },
+  "score_capped": false,
+  "score_title_only": false,
+  "skill_requirements": {
+    "extracted": true,
+    "items": [
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "c9ce1f09-35d1-438c-b20a-1e08f56edfe4",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "Familiarity with SQL and working with data, either through coursework",
+        "level": "required",
+        "skill": "SQL"
+      },
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "a313087b-215c-4311-ae79-3c909867fc3e",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "Collaborate with other engineers and cross-functional stakeholders to proactively seek and incorporate",
+        "level": "responsibility",
+        "skill": "Stakeholder management"
+      },
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "7db2c760-49cc-4390-97d0-eed3fd5911f8",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "production and has meaningful impact to Stripe's payment operations",
+        "level": "responsibility",
+        "skill": "Payments / fintech"
+      }
+    ],
+    "note": "curated vocabulary applied to requirement/responsibility statements and the title; 'not evidenced' means no profile fact records it, never that the candidate lacks it"
+  },
+  "warnings": [
+    "experience: insufficient grounded evidence — no experience/project/achievement fact mentions the job's skills or role (generic word overlap is not counted; not a gap in the candidate)"
+  ]
+}
+
+=== 93f77d25-6e25-49f4-975e-338e45daf67a (prefix 93f77d25) key=greenhouse:stripe:8186442 · Stripe · “Financial Data Analyst Intern, Technical Operations”
+--- skill-extraction diagnostic ---
+  description: 6105 chars, 58 line breaks, 37 sentence ends, 18 bullet lines
+  statement pieces: statement=59
+  longest piece: 276 chars (a very long piece usually means list items were not split)
+  vocabulary skills mentioned: 10 (extracted 5, not extracted 5; first mention shown)
+    - SQL: context (team / stack context, not a requirement) → extracted as required | “We work mostly in SQL, Python, and Ruby.”
+    - Python: context (team / stack context, not a requirement) → not extracted | “We work mostly in SQL, Python, and Ruby.”
+    - Accounting / financial analysis: responsibility (responsibility cue before the mention) → extracted as responsibility | “ta by writing queries and examining data quality, reconciliation accuracy, or cost structures across Stripe's paym”
+    - Dashboards / data visualisation: context (team / stack context, not a requirement) → not extracted | “g data quality checks for payment flows, creating dashboards to surface aging balance trends, automating compl”
+    - Data analysis: context (learning outcome, not a requirement) → extracted as required | “real financial data, gain experience in payments data analysis and operational problem-solving, and have opportu”
+    - Product management: context (no requirement cue) → not extracted | “manager, and every project is part of the team's roadmap and will directly help Stripe's mission.”
+    - Stakeholder management: responsibility (responsibility cue before the mention) → extracted as required | “ate with engineers, product managers, and finance stakeholders to seek and incorporate feedback on your work”
+    - Git: context (no requirement cue) → not extracted | “Comfort with developer tools (e.g. git) and data visualization”
+    - Payments / fintech: context (describes the team, not a requirement) → extracted as responsibility | “The APAC Payments TechOps team ensures the accuracy of financial da”
+    - Fraud / risk analysis: context (no requirement cue) → not extracted | “And our significant advances in risk and fraud infrastructure over many years are making the int”
+--- full evaluation (contract 1.2) ---
+{
+  "contract_version": "1.3",
+  "eligibility": "needs_review",
+  "eligibility_basis": "missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: academic_criteria — not checked against your evidence | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+  "eligibility_reasons": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "assessment": "unknown",
+      "category": "legal_eligibility",
+      "gate": "G1",
+      "inputs": {
+        "E1": "needs_review/none",
+        "E2": "needs_review/none",
+        "posting text": "present",
+        "work_auth_status": "unknown"
+      },
+      "name": "Work authorisation",
+      "posting_excerpt": null,
+      "reason": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "result": "unknown",
+      "rule": "work_auth_status owner_confirmed AND E1 and E2 confirmed with a document or official source; any posting statement about citizenship, residency, right/authorisation to work, local candidates or sponsorship requires a job-specific owner check (never inferred either way)",
+      "tiers": {
+        "E1": "unknown",
+        "E2": "unknown",
+        "work_auth_status": "unknown"
+      }
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "assessment": "unknown",
+      "category": "academic_eligibility",
+      "gate": "G2",
+      "inputs": {
+        "E3": "needs_review/none",
+        "E4": "needs_review/none",
+        "academic duration rule (E4)": "not recorded",
+        "posting duration": "not_specified",
+        "school_eligibility_status": "unknown"
+      },
+      "name": "School internship eligibility",
+      "posting_excerpt": null,
+      "reason": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "result": "unknown",
+      "rule": "school_eligibility_status owner_confirmed AND E3/E4 confirmed with a document or official source AND an academic duration rule recorded on E4 with that evidence AND the posting's explicitly stated duration inside the rule; career-brief preferences are never used as an academic limit",
+      "tiers": {
+        "E3": "unknown",
+        "E4": "unknown",
+        "school_eligibility_status": "unknown"
+      }
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "assessment": "not_specified",
+      "category": "academic_eligibility",
+      "gate": "G3",
+      "inputs": {
+        "E8": "owner_confirmed/owner_attestation confirmed_on=2026-10-28",
+        "E8 note": "present (not shown)",
+        "expected graduation (month)": "2027-07 (anticipated)",
+        "posting end (month)": "not_specified"
+      },
+      "name": "Enrolment / graduation timing",
+      "posting_excerpt": null,
+      "reason": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+      "result": "unknown",
+      "rule": "E8 owner_confirmed (attestation suffices for the owner's own enrolment) AND the posting's stated end month is before the expected graduation month; an end in or after that month, or an unstated end, is unknown — never inferred",
+      "tiers": {
+        "E8": "owner_attested"
+      }
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "assessment": "unknown",
+      "category": "timing",
+      "gate": "G4",
+      "inputs": {
+        "E5": "needs_review",
+        "availability": "-..-",
+        "posting window": "not_specified"
+      },
+      "name": "Availability window",
+      "posting_excerpt": null,
+      "reason": "availability dates not set",
+      "result": "unknown",
+      "rule": "availability_start/end set AND the posting's explicitly stated window lies inside it; disjoint windows fail; partial overlap, same-boundary months without exact days, vague or unstated windows are unknown",
+      "tiers": {
+        "availability": "unknown"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G5",
+      "inputs": {
+        "basis": "stored_internship_with_signal",
+        "internship_type (discovery)": "internship",
+        "title": "Financial Data Analyst Intern, Technical Operations"
+      },
+      "name": "Role type",
+      "posting_excerpt": "Financial Data Analyst Intern, Technical Operations",
+      "reason": "discovery classification and title both state an internship",
+      "result": "pass",
+      "rule": "internship signal in the title, or a description statement that this role is an internship, passes; an explicit new-graduate / graduate-programme / permanent / full-time / senior title, or discovery's non-internship classification, fails; conflicting signals, past-internship mentions and missing signals stay unknown (never pass)",
+      "tiers": {
+        "role_type": "confirmed"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G6",
+      "inputs": {
+        "assessment": "singapore",
+        "location field": "Singapore",
+        "location_signal (discovery)": "singapore"
+      },
+      "name": "Location basis",
+      "posting_excerpt": "Singapore",
+      "reason": "the location field names Singapore as the workplace and no description statement contradicts it",
+      "result": "pass",
+      "rule": "workplace = the structured location field plus explicit description statements ('based in', 'located in', 'work location:'); market, territory, client and language mentions are context only. Singapore with no contrary workplace statement passes; a field naming no Singapore fails; multi-location or a conflicting workplace statement is unknown (never a confirmed fail)",
+      "tiers": {
+        "location": "reported"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_availability",
+      "gate": "G7",
+      "inputs": {
+        "age_days": "2",
+        "last_seen_at": "2026-10-26T03:01:02.418853+00:00",
+        "last_verified_at": "-",
+        "status": "open"
+      },
+      "name": "Posting availability",
+      "posting_excerpt": null,
+      "reason": "listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability",
+      "result": "pass",
+      "rule": "stored discovery status open AND seen in a listing scan within 30 days passes (listed_open — not employer confirmation); closed/stale fail; unverified stays unknown — freshness alone never proves liveness",
+      "tiers": {
+        "status": "reported"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "owner_exclusion",
+      "gate": "G8",
+      "inputs": {
+        "employer (normalised)": "stripe",
+        "excluded_companies": "",
+        "excluded_tracks": "Pure Software Engineering / Backend Engineering, Machine Learning Research / AI Algorithm Research, Deep Learning Model "
+      },
+      "name": "Owner exclusions",
+      "posting_excerpt": null,
+      "reason": "no owner exclusion applies (exact labels and their phrases checked)",
+      "result": "pass",
+      "rule": "excluded company matches only by normalised exact name or an owner-approved alias (no substring matching); excluded track matches whole words in the title; an owner exclusion is a preference, not legal ineligibility",
+      "tiers": {
+        "owner_preference": "confirmed"
+      }
+    },
+    {
+      "action": "Confirm the stated GPA / degree / programme requirement against your records",
+      "assessment": "unknown",
+      "category": "posting_requirements",
+      "gate": "G9",
+      "inputs": {
+        "excerpts": "tive analysis through pursuit of a Bachelor's, Master's, or PhD degree in computer science, data science, finance, economics, info",
+        "families_found": "academic_criteria"
+      },
+      "name": "Posting-specific requirements",
+      "posting_excerpt": "tive analysis through pursuit of a Bachelor's, Master's, or PhD degree in computer science, data science, finance, economics, info",
+      "reason": "the posting states requirement(s) in: academic_criteria — not checked against your evidence",
+      "result": "unknown",
+      "rule": "job-specific requirements stated in the posting are unknown until the owner confirms them; a missing description leaves them unreadable (unknown); general work-authorisation/academic evidence never satisfies a posting-specific restriction by itself",
+      "tiers": {
+        "academic_criteria": "unknown"
+      }
+    }
+  ],
+  "evaluated_at": "2026-10-28T16:00:00+00:00",
+  "evaluation_sha256": "5de8e53fa7591202e2948c22bcd3f946cb23f30f79bb7e4cc227261e3f82b1c3",
+  "evidence_confidence": "low",
+  "evidence_confidence_reason": "only reported (unreviewed) facts matched",
+  "evidence_fact_ids": [
+    "7db2c760-49cc-4390-97d0-eed3fd5911f8",
+    "a313087b-215c-4311-ae79-3c909867fc3e",
+    "c9ce1f09-35d1-438c-b20a-1e08f56edfe4"
+  ],
+  "evidence_gaps": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "gate": "G1",
+      "kind": "unknown",
+      "missing": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "gate": "G2",
+      "kind": "unknown",
+      "missing": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "gate": "G3",
+      "kind": "not_specified",
+      "missing": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07",
+      "side": "job"
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "gate": "G4",
+      "kind": "unknown",
+      "missing": "availability dates not set",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm the stated GPA / degree / programme requirement against your records",
+      "gate": "G9",
+      "kind": "unknown",
+      "missing": "the posting states requirement(s) in: academic_criteria — not checked against your evidence",
+      "side": "job"
+    },
+    {
+      "action": "Re-review the fact with a document if it should count",
+      "category": "skill",
+      "fact_id": "36a70431-5a0a-44b2-ac3f-2292072aaee3",
+      "kind": "excluded_evidence",
+      "missing": "fact 36a70431… (skill, left_unverified) not usable as evidence",
+      "side": "candidate"
+    },
+    {
+      "action": "If you have this skill or experience, add a fact on Profile and review it with evidence; otherwise leave it — nothing is inferred either way",
+      "gate": "fit",
+      "kind": "missing_evidence",
+      "missing": "not evidenced in the profile: Accounting / financial analysis (responsibility), Data analysis (required) (absence of evidence, not proof the skill is lacking)",
+      "side": "candidate"
+    }
+  ],
+  "fit_rationale": "Eligibility needs_review (missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: academic_criteria — not checked against your evidence | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07). Posting availability: listed_open (listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability). Owner exclusion: none. Fit 16.86/100; evidence confidence low (only reported (unreviewed) facts matched). Fit is informational and never makes a non-internship or unresolved role suitable.",
+  "job_id": "93f77d25-6e25-49f4-975e-338e45daf67a",
+  "library_version": "p3b-0.4.0",
+  "model_version": null,
+  "owner_excluded": false,
+  "owner_exclusion": {
+    "matched": null,
+    "note": "an owner exclusion is a preference, never legal or academic ineligibility; a possible match is never applied automatically",
+    "reason": "no owner exclusion applies (exact labels and their phrases checked)",
+    "status": "none"
+  },
+  "posting_available": "listed_open",
+  "prior_history_flags": [],
+  "profile_id": "9207811d-b621-40d1-94f6-f10a0c7b811f",
+  "profile_version": 4,
+  "recommendation": "resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation; Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status; Check the internship end date in the posting or with the employer; Set availability start/end on Profile (hard statuses) and confirm E5; Confirm the stated GPA / degree / programme requirement against your records",
+  "safeguards": {
+    "hosted": false,
+    "model_calls": "none",
+    "writes": "none"
+  },
+  "score": 16.86,
+  "score_breakdown": {
+    "dimensions": [
+      {
+        "facts": [
+          {
+            "fact_id": "c9ce1f09-35d1-438c-b20a-1e08f56edfe4",
+            "matched": [
+              "SQL"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          },
+          {
+            "fact_id": "a313087b-215c-4311-ae79-3c909867fc3e",
+            "matched": [
+              "Stakeholder management"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          },
+          {
+            "fact_id": "7db2c760-49cc-4390-97d0-eed3fd5911f8",
+            "matched": [
+              "Payments / fintech"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          }
+        ],
+        "id": "skills",
+        "raw": 0.24347826086956526,
+        "reason": "3 of 5 grounded skill requirements evidenced in the profile, weighted by requirement level and evidence tier",
+        "weight": 0.35,
+        "weighted": 8.52
+      },
+      {
+        "facts": [],
+        "id": "track",
+        "raw": 0.3333333333333333,
+        "reason": "title tokens vs tracks ['AI Solutions & AI Implementation', 'AI Strategy & AI Transformation', 'Agentic AI & Business Workflow Automation', 'AI Product Management & Product Strategy', 'AI-enabled Product Operations', 'Growth Strategy & Product Growth', 'Product Analytics & Growth Analytics', 'Business Analytics & Strategy Insights', 'Marketing Analytics & Martech', 'Fintech & Payments Product Strategy']: best overlap 0.33",
+        "weight": 0.25,
+        "weighted": 8.33
+      },
+      {
+        "facts": [],
+        "id": "experience",
+        "raw": 0.0,
+        "reason": "insufficient evidence: no experience/project/achievement fact mentions the job's grounded terms (Accounting / financial analysis, Data / business analysis, Data analysis, Payments / fintech, Reliability / technical operations, SQL, Stakeholder management) — not a gap in the candidate",
+        "weight": 0.2,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "preferences",
+        "raw": 0.0,
+        "reason": "not a preferred employer",
+        "weight": 0.15,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "completeness",
+        "raw": 0.0,
+        "reason": "0 of 3 matched facts are confirmed",
+        "weight": 0.05,
+        "weighted": 0.0
+      }
+    ],
+    "weights": {
+      "completeness": 0.05,
+      "experience": 0.2,
+      "preferences": 0.15,
+      "provisional": true,
+      "skills": 0.35,
+      "tier_multipliers": {
+        "confirmed": 1.0,
+        "owner_attested": 0.7,
+        "reported": 0.4,
+        "unknown": 0.0
+      },
+      "title_only_cap": 60.0,
+      "track": 0.25
+    }
+  },
+  "score_capped": false,
+  "score_title_only": false,
+  "skill_requirements": {
+    "extracted": true,
+    "items": [
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "c9ce1f09-35d1-438c-b20a-1e08f56edfe4",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "Familiarity with SQL and querying relational databases, either through",
+        "level": "required",
+        "skill": "SQL"
+      },
+      {
+        "best_tier": "unknown",
+        "evidenced": false,
+        "evidenced_by": [],
+        "excerpt": "ta by writing queries and examining data quality, reconciliation accuracy, or cost structures across Stripe's paym",
+        "level": "responsibility",
+        "skill": "Accounting / financial analysis"
+      },
+      {
+        "best_tier": "unknown",
+        "evidenced": false,
+        "evidenced_by": [],
+        "excerpt": "A strong fundamental understanding of quantitative analysis through pursuit of a Bachelor's, Master's, or PhD",
+        "level": "required",
+        "skill": "Data analysis"
+      },
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "a313087b-215c-4311-ae79-3c909867fc3e",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "o write clearly to explain analytical findings to stakeholders, team members, and other Stripes",
+        "level": "required",
+        "skill": "Stakeholder management"
+      },
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "7db2c760-49cc-4390-97d0-eed3fd5911f8",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "tion accuracy, or cost structures across Stripe's payment flows",
+        "level": "responsibility",
+        "skill": "Payments / fintech"
+      }
+    ],
+    "note": "curated vocabulary applied to requirement/responsibility statements and the title; 'not evidenced' means no profile fact records it, never that the candidate lacks it"
+  },
+  "warnings": [
+    "absence of evidence is not evidence of absence: no profile fact evidences Accounting / financial analysis, Data analysis — the fit score measures evidence recorded in the profile, not the candidate's actual abilities",
+    "experience: insufficient grounded evidence — no experience/project/achievement fact mentions the job's skills or role (generic word overlap is not counted; not a gap in the candidate)"
+  ]
+}
+
+=== 5f6f071b-c353-4544-91a7-e9ec6420d1f8 (prefix 5f6f071b) key=lever:palantir:3531977a-9b2f-40a0-a486-4eeb38e75fc1 · Palantir · “Software Engineer, Internship”
+--- skill-extraction diagnostic ---
+  description: 4258 chars, 43 line breaks, 28 sentence ends, 14 bullet lines
+  statement pieces: statement=43
+  longest piece: 316 chars (a very long piece usually means list items were not split)
+  vocabulary skills mentioned: 6 (extracted 4, not extracted 2; first mention shown)
+    - Python: example (example given for a required statement) → extracted as example | “ding in programming languages, such as Java, C++, Python, JavaScript, or similar languages.”
+    - Databricks / Spark: context (team / stack context, not a requirement) → not extracted | “Open-source technologies like Cassandra, Spark, Elasticsearch, React, and Redux”
+    - Java: context (team / stack context, not a requirement) → extracted as example | “Varying languages, including Java and Go for backend and Typescript for frontend”
+    - JavaScript / TypeScript: context (team / stack context, not a requirement) → extracted as example | “languages, including Java and Go for backend and Typescript for frontend”
+    - C / C++: example (example given for a required statement) → extracted as example | “ce coding in programming languages, such as Java, C++, Python, JavaScript, or similar languages.”
+    - Git: context (team / stack context, not a requirement) → not extracted | “ard build tooling, including Gradle, Webpack, and GitHub”
+--- full evaluation (contract 1.2) ---
+{
+  "contract_version": "1.3",
+  "eligibility": "needs_review",
+  "eligibility_basis": "missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: enrolment_or_year_of_study — not checked against your evidence; graduation cohort 'late 2027 or 2028': your 2027-07 (owner-attested, anticipated — not university-confirmed) appears OUTSIDE it — not decided automatically | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07; the posting's graduation-cohort condition is a separate requirement (see G9) and is not used as an end date",
+  "eligibility_reasons": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "assessment": "unknown",
+      "category": "legal_eligibility",
+      "gate": "G1",
+      "inputs": {
+        "E1": "needs_review/none",
+        "E2": "needs_review/none",
+        "posting text": "present",
+        "work_auth_status": "unknown"
+      },
+      "name": "Work authorisation",
+      "posting_excerpt": null,
+      "reason": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "result": "unknown",
+      "rule": "work_auth_status owner_confirmed AND E1 and E2 confirmed with a document or official source; any posting statement about citizenship, residency, right/authorisation to work, local candidates or sponsorship requires a job-specific owner check (never inferred either way)",
+      "tiers": {
+        "E1": "unknown",
+        "E2": "unknown",
+        "work_auth_status": "unknown"
+      }
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "assessment": "unknown",
+      "category": "academic_eligibility",
+      "gate": "G2",
+      "inputs": {
+        "E3": "needs_review/none",
+        "E4": "needs_review/none",
+        "academic duration rule (E4)": "not recorded",
+        "posting duration": "not_specified",
+        "school_eligibility_status": "unknown"
+      },
+      "name": "School internship eligibility",
+      "posting_excerpt": null,
+      "reason": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "result": "unknown",
+      "rule": "school_eligibility_status owner_confirmed AND E3/E4 confirmed with a document or official source AND an academic duration rule recorded on E4 with that evidence AND the posting's explicitly stated duration inside the rule; career-brief preferences are never used as an academic limit",
+      "tiers": {
+        "E3": "unknown",
+        "E4": "unknown",
+        "school_eligibility_status": "unknown"
+      }
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "assessment": "not_specified",
+      "category": "academic_eligibility",
+      "gate": "G3",
+      "inputs": {
+        "E8": "owner_confirmed/owner_attestation confirmed_on=2026-10-28",
+        "E8 note": "present (not shown)",
+        "expected graduation (month)": "2027-07 (anticipated)",
+        "posting end (month)": "not_specified",
+        "posting graduation-cohort condition": "present — assessed in G9, not an internship end date"
+      },
+      "name": "Enrolment / graduation timing",
+      "posting_excerpt": null,
+      "reason": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07; the posting's graduation-cohort condition is a separate requirement (see G9) and is not used as an end date",
+      "result": "unknown",
+      "rule": "E8 owner_confirmed (attestation suffices for the owner's own enrolment) AND the posting's stated end month is before the expected graduation month; an end in or after that month, or an unstated end, is unknown — never inferred",
+      "tiers": {
+        "E8": "owner_attested"
+      }
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "assessment": "unknown",
+      "category": "timing",
+      "gate": "G4",
+      "inputs": {
+        "E5": "needs_review",
+        "availability": "-..-",
+        "posting window": "not_specified"
+      },
+      "name": "Availability window",
+      "posting_excerpt": null,
+      "reason": "availability dates not set",
+      "result": "unknown",
+      "rule": "availability_start/end set AND the posting's explicitly stated window lies inside it; disjoint windows fail; partial overlap, same-boundary months without exact days, vague or unstated windows are unknown",
+      "tiers": {
+        "availability": "unknown"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G5",
+      "inputs": {
+        "basis": "stored_internship_with_signal",
+        "internship_type (discovery)": "internship",
+        "title": "Software Engineer, Internship"
+      },
+      "name": "Role type",
+      "posting_excerpt": "Software Engineer, Internship",
+      "reason": "discovery classification and title both state an internship",
+      "result": "pass",
+      "rule": "internship signal in the title, or a description statement that this role is an internship, passes; an explicit new-graduate / graduate-programme / permanent / full-time / senior title, or discovery's non-internship classification, fails; conflicting signals, past-internship mentions and missing signals stay unknown (never pass)",
+      "tiers": {
+        "role_type": "confirmed"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_applicability",
+      "gate": "G6",
+      "inputs": {
+        "assessment": "singapore",
+        "location field": "Singapore, Singapore",
+        "location_signal (discovery)": "singapore"
+      },
+      "name": "Location basis",
+      "posting_excerpt": "Singapore, Singapore",
+      "reason": "the location field names Singapore as the workplace and no description statement contradicts it",
+      "result": "pass",
+      "rule": "workplace = the structured location field plus explicit description statements ('based in', 'located in', 'work location:'); market, territory, client and language mentions are context only. Singapore with no contrary workplace statement passes; a field naming no Singapore fails; multi-location or a conflicting workplace statement is unknown (never a confirmed fail)",
+      "tiers": {
+        "location": "reported"
+      }
+    },
+    {
+      "action": null,
+      "assessment": "confirmed_pass",
+      "category": "posting_availability",
+      "gate": "G7",
+      "inputs": {
+        "age_days": "2",
+        "last_seen_at": "2026-10-26T03:01:02.418853+00:00",
+        "last_verified_at": "-",
+        "status": "open"
+      },
+      "name": "Posting availability",
+      "posting_excerpt": null,
+      "reason": "listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability",
+      "result": "pass",
+      "rule": "stored discovery status open AND seen in a listing scan within 30 days passes (listed_open — not employer confirmation); closed/stale fail; unverified stays unknown — freshness alone never proves liveness",
+      "tiers": {
+        "status": "reported"
+      }
+    },
+    {
+      "action": "Decide whether this role falls under your excluded track 'Pure Software Engineering / Backend Engineering' (your stored preferences are not changed)",
+      "assessment": "unknown",
+      "category": "owner_exclusion",
+      "gate": "G8",
+      "inputs": {
+        "employer (normalised)": "palantir",
+        "excluded_companies": "",
+        "excluded_tracks": "Pure Software Engineering / Backend Engineering, Machine Learning Research / AI Algorithm Research, Deep Learning Model ",
+        "track match": "possible_match: phrase 'software engineering' of excluded track 'Pure Software Engineering / Backend Engineering'"
+      },
+      "name": "Owner exclusions",
+      "posting_excerpt": "Software Engineer, Internship",
+      "reason": "possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Internship' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically",
+      "result": "unknown",
+      "rule": "excluded company matches only by normalised exact name or an owner-approved alias (no substring matching); excluded track matches whole words in the title; an owner exclusion is a preference, not legal ineligibility",
+      "tiers": {
+        "owner_preference": "confirmed",
+        "track match": "unknown"
+      }
+    },
+    {
+      "action": "Ask the employer whether a 2027-07 graduation qualifies for 'late 2027 or 2028' before applying (your date is anticipated, not university-confirmed — check it with university too); also confirm the stated condition(s): final internship — record the outcome; nothing is inferred",
+      "assessment": "unknown",
+      "category": "posting_requirements",
+      "gate": "G9",
+      "inputs": {
+        "cohort conditions (posting)": "final internship",
+        "comparison": "your 2027-07 (owner-attested, anticipated — not university-confirmed) appears OUTSIDE it",
+        "excerpts": "+, Python, JavaScript, or similar languages.\n\n- You must be planning to graduate in late 2027 or 2028, and this should be your final interns",
+        "expected graduation (E8)": "2027-07 (owner-attested, anticipated — not university-confirmed)",
+        "families_found": "enrolment_or_year_of_study",
+        "graduation cohort (posting)": "'late 2027 or 2028' → 2027-09..2027-12, 2028-01..2028-12 (season words read approximately)"
+      },
+      "name": "Posting-specific requirements",
+      "posting_excerpt": "r languages.\n\n- You must be planning to graduate in late 2027 or 2028, and this should be your final internsh",
+      "reason": "the posting states requirement(s) in: enrolment_or_year_of_study — not checked against your evidence; graduation cohort 'late 2027 or 2028': your 2027-07 (owner-attested, anticipated — not university-confirmed) appears OUTSIDE it — not decided automatically",
+      "result": "unknown",
+      "rule": "job-specific requirements stated in the posting are unknown until the owner confirms them; a missing description leaves them unreadable (unknown); general work-authorisation/academic evidence never satisfies a posting-specific restriction by itself",
+      "tiers": {
+        "enrolment_or_year_of_study": "unknown"
+      }
+    }
+  ],
+  "evaluated_at": "2026-10-28T16:00:00+00:00",
+  "evaluation_sha256": "19b583f58becd57f76dd89ab2639fa63b1f2b08fc2ba337de8f683731bf0b8b3",
+  "evidence_confidence": "low",
+  "evidence_confidence_reason": "only reported (unreviewed) facts matched",
+  "evidence_fact_ids": [
+    "0120716f-0829-4a92-a1c0-eaa9312055f5",
+    "c91fc12d-29ce-4b52-b15e-21a2c31feee2"
+  ],
+  "evidence_gaps": [
+    {
+      "action": "Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation",
+      "gate": "G1",
+      "kind": "unknown",
+      "missing": "work authorisation not established: work_auth_status, E1, E2 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status",
+      "gate": "G2",
+      "kind": "unknown",
+      "missing": "school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed",
+      "side": "candidate"
+    },
+    {
+      "action": "Check the internship end date in the posting or with the employer",
+      "gate": "G3",
+      "kind": "not_specified",
+      "missing": "enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07; the posting's graduation-cohort condition is a separate requirement (see G9) and is not used as an end date",
+      "side": "job"
+    },
+    {
+      "action": "Set availability start/end on Profile (hard statuses) and confirm E5",
+      "gate": "G4",
+      "kind": "unknown",
+      "missing": "availability dates not set",
+      "side": "candidate"
+    },
+    {
+      "action": "Decide whether this role falls under your excluded track 'Pure Software Engineering / Backend Engineering' (your stored preferences are not changed)",
+      "gate": "G8",
+      "kind": "unknown",
+      "missing": "possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Internship' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically",
+      "side": "candidate"
+    },
+    {
+      "action": "Ask the employer whether a 2027-07 graduation qualifies for 'late 2027 or 2028' before applying (your date is anticipated, not university-confirmed — check it with university too); also confirm the stated condition(s): final internship — record the outcome; nothing is inferred",
+      "gate": "G9",
+      "kind": "unknown",
+      "missing": "the posting states requirement(s) in: enrolment_or_year_of_study — not checked against your evidence; graduation cohort 'late 2027 or 2028': your 2027-07 (owner-attested, anticipated — not university-confirmed) appears OUTSIDE it — not decided automatically",
+      "side": "job"
+    },
+    {
+      "action": "Re-review the fact with a document if it should count",
+      "category": "skill",
+      "fact_id": "36a70431-5a0a-44b2-ac3f-2292072aaee3",
+      "kind": "excluded_evidence",
+      "missing": "fact 36a70431… (skill, left_unverified) not usable as evidence",
+      "side": "candidate"
+    },
+    {
+      "action": "If you have this skill or experience, add a fact on Profile and review it with evidence; otherwise leave it — nothing is inferred either way",
+      "gate": "fit",
+      "kind": "missing_evidence",
+      "missing": "not evidenced in the profile: Java (example), C / C++ (example) (absence of evidence, not proof the skill is lacking)",
+      "side": "candidate"
+    }
+  ],
+  "fit_rationale": "Eligibility needs_review (missing evidence / unknown eligibility: G1 Work authorisation — work authorisation not established: work_auth_status, E1, E2 not confirmed; G2 School internship eligibility — school internship eligibility not established: school_eligibility_status, E3, E4 not confirmed; G4 Availability window — availability dates not set; G9 Posting-specific requirements — the posting states requirement(s) in: enrolment_or_year_of_study — not checked against your evidence; graduation cohort 'late 2027 or 2028': your 2027-07 (owner-attested, anticipated — not university-confirmed) appears OUTSIDE it — not decided automatically | not specified by the posting: G3 Enrolment / graduation timing — enrolment confirmed (owner-attested), but the posting does not state an internship end month to compare with graduation 2027-07; the posting's graduation-cohort condition is a separate requirement (see G9) and is not used as an end date). Posting availability: listed_open (listed as open by job discovery, last seen in a listing scan 2 days ago — stored discovery status, not employer-confirmed availability). Owner exclusion: possible match, owner confirmation required — possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Internship' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically. Fit 7/100; evidence confidence low (only reported (unreviewed) facts matched). Fit is informational and never makes a non-internship or unresolved role suitable.",
+  "job_id": "5f6f071b-c353-4544-91a7-e9ec6420d1f8",
+  "library_version": "p3b-0.4.0",
+  "model_version": null,
+  "owner_excluded": false,
+  "owner_exclusion": {
+    "matched": "possible_match: phrase 'software engineering' of excluded track 'Pure Software Engineering / Backend Engineering'",
+    "note": "an owner exclusion is a preference, never legal or academic ineligibility; a possible match is never applied automatically",
+    "reason": "possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Internship' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically",
+    "status": "possible_match"
+  },
+  "posting_available": "listed_open",
+  "prior_history_flags": [],
+  "profile_id": "9207811d-b621-40d1-94f6-f10a0c7b811f",
+  "profile_version": 4,
+  "recommendation": "confirm the possible owner-exclusion match first (possible match with your excluded track 'Pure Software Engineering / Backend Engineering': the title 'Software Engineer, Internship' matches its phrase 'software engineering' — owner confirmation required; not excluded automatically); resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record the hard status with the attestation; Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then record the hard status; Check the internship end date in the posting or with the employer; Set availability start/end on Profile (hard statuses) and confirm E5; Ask the employer whether a 2027-07 graduation qualifies for 'late 2027 or 2028' before applying (your date is anticipated, not university-confirmed — check it with university too); also confirm the stated condition(s): final internship — record the outcome; nothing is inferred",
+  "safeguards": {
+    "hosted": false,
+    "model_calls": "none",
+    "writes": "none"
+  },
+  "score": 7.0,
+  "score_breakdown": {
+    "dimensions": [
+      {
+        "facts": [
+          {
+            "fact_id": "c91fc12d-29ce-4b52-b15e-21a2c31feee2",
+            "matched": [
+              "Python"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          },
+          {
+            "fact_id": "0120716f-0829-4a92-a1c0-eaa9312055f5",
+            "matched": [
+              "JavaScript / TypeScript"
+            ],
+            "multiplier": 0.4,
+            "overlap": 1,
+            "tier": "reported"
+          }
+        ],
+        "id": "skills",
+        "raw": 0.2,
+        "reason": "2 of 4 grounded skill requirements evidenced in the profile, weighted by requirement level and evidence tier",
+        "weight": 0.35,
+        "weighted": 7.0
+      },
+      {
+        "facts": [],
+        "id": "track",
+        "raw": 0.0,
+        "reason": "title tokens vs tracks ['AI Solutions & AI Implementation', 'AI Strategy & AI Transformation', 'Agentic AI & Business Workflow Automation', 'AI Product Management & Product Strategy', 'AI-enabled Product Operations', 'Growth Strategy & Product Growth', 'Product Analytics & Growth Analytics', 'Business Analytics & Strategy Insights', 'Marketing Analytics & Martech', 'Fintech & Payments Product Strategy']: best overlap 0.00",
+        "weight": 0.25,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "experience",
+        "raw": 0.0,
+        "reason": "insufficient evidence: no experience/project/achievement fact mentions the job's grounded terms (C / C++, Java, JavaScript / TypeScript, Python, Software engineering) — not a gap in the candidate",
+        "weight": 0.2,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "preferences",
+        "raw": 0.0,
+        "reason": "not a preferred employer",
+        "weight": 0.15,
+        "weighted": 0.0
+      },
+      {
+        "facts": [],
+        "id": "completeness",
+        "raw": 0.0,
+        "reason": "0 of 2 matched facts are confirmed",
+        "weight": 0.05,
+        "weighted": 0.0
+      }
+    ],
+    "weights": {
+      "completeness": 0.05,
+      "experience": 0.2,
+      "preferences": 0.15,
+      "provisional": true,
+      "skills": 0.35,
+      "tier_multipliers": {
+        "confirmed": 1.0,
+        "owner_attested": 0.7,
+        "reported": 0.4,
+        "unknown": 0.0
+      },
+      "title_only_cap": 60.0,
+      "track": 0.25
+    }
+  },
+  "score_capped": false,
+  "score_title_only": false,
+  "skill_requirements": {
+    "extracted": true,
+    "items": [
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "c91fc12d-29ce-4b52-b15e-21a2c31feee2",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "ding in programming languages, such as Java, C++, Python, JavaScript, or similar languages.",
+        "level": "example",
+        "skill": "Python"
+      },
+      {
+        "best_tier": "unknown",
+        "evidenced": false,
+        "evidenced_by": [],
+        "excerpt": "perience coding in programming languages, such as Java, C++, Python, JavaScript, or similar languages.",
+        "level": "example",
+        "skill": "Java"
+      },
+      {
+        "best_tier": "reported",
+        "evidenced": true,
+        "evidenced_by": [
+          {
+            "fact_id": "0120716f-0829-4a92-a1c0-eaa9312055f5",
+            "tier": "reported"
+          }
+        ],
+        "excerpt": "programming languages, such as Java, C++, Python, JavaScript, or similar languages.",
+        "level": "example",
+        "skill": "JavaScript / TypeScript"
+      },
+      {
+        "best_tier": "unknown",
+        "evidenced": false,
+        "evidenced_by": [],
+        "excerpt": "ce coding in programming languages, such as Java, C++, Python, JavaScript, or similar languages.",
+        "level": "example",
+        "skill": "C / C++"
+      }
+    ],
+    "note": "curated vocabulary applied to requirement/responsibility statements and the title; 'not evidenced' means no profile fact records it, never that the candidate lacks it"
+  },
+  "warnings": [
+    "absence of evidence is not evidence of absence: no profile fact evidences Java, C / C++ — the fit score measures evidence recorded in the profile, not the candidate's actual abilities",
+    "experience: insufficient grounded evidence — no experience/project/achievement fact mentions the job's skills or role (generic word overlap is not counted; not a gap in the candidate)"
+  ]
+}
+
+safeguards: read-only transaction (default_transaction_read_only=on); 0 rows written; 0 model calls; evaluations not persisted; 4 named job(s) only; privacy self-check passed (no claim text, notes or URLs)
+REVIEW_EXIT=0

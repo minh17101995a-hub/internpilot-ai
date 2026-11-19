@@ -1,0 +1,26 @@
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 69%]
+........................................................................ [ 93%]
+.....................                                                    [100%]
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+PYTEST_EXIT=0
+
+Saving session...
+...saving history...truncating history files...
+...completed.
+..                                                                       [100%]
+==================================== PASSES ====================================
+______ test_adapter_is_read_only_owner_scoped_private_and_contract_valid _______
+---------------------------- Captured stdout setup -----------------------------
+
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+=========================== short test summary info ============================
+PASSED tests/db/test_hosted_readonly_uat_adapter.py::test_adapter_is_read_only_owner_scoped_private_and_contract_valid
+PASSED tests/db/test_hosted_readonly_uat_adapter.py::test_adapter_script_contains_no_write_statements
+ADAPTER_EXIT=0
+
+Saving session...
+...saving history...truncating history files...
+...completed.

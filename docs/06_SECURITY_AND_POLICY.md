@@ -30,7 +30,7 @@ The app handles sensitive candidate files, employment history, contact details a
 - Greenhouse public board **GET** is generally unauthenticated; application **POST** needs board API key from authorized controller, not available to a normal applicant by default.
 - Lever public job postings may be fetched without employer credentials; programmatic apply has site-specific requirements/auth and is not a universal applicant API.
 - Gmail read-only scope when ingestion needed; requesting a sensitive/restricted Google scope may trigger verification or access review for public distribution. Owner-only pilot may differ; document actual OAuth setup.
-- MyCareersFuture/SMU/other portals only after separate terms/access analysis; do not bypass auth or undocumented API restrictions.
+- MyCareersFuture/university/other portals only after separate terms/access analysis; do not bypass auth or undocumented API restrictions.
 
 ## Approval audit
 Approved record should include who, when, job, employer, package hash, CV hash, answers hash, permitted execution mode, explicit consent text and immutable snapshot. Expose read-only historical approval. If hashes mismatch, reject execution.

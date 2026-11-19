@@ -55,5 +55,22 @@ A Singapore-focused internship application operating system that discovers jobs,
 ## Sources
 See `docs/10_SOURCE_REFERENCES.md`. Documentation links are reference context, not authorization to submit applications to employers.
 
+## P1 — running the foundation (added 2026-10-25)
+Layout: `apps/web` (Next.js 16, TypeScript, Tailwind), `packages/contracts` (JSON Schemas + TS types), `agents/` (Python worker), `supabase/migrations/` (001 verbatim copy of `db/migrations/001_initial.sql` + `002_p0_review.sql`), `docs/` (P0 design, see `docs/ADR_DECISIONS.md`).
+
+1. Prerequisites: Node 20+, Python 3.12+, a **disposable** Supabase project you own. Optional for local DB tests: PostgreSQL binaries (`initdb`/`pg_ctl`) on PATH or under `/Library/PostgreSQL/*/bin`.
+2. `npm install` at the repo root; `cd agents && python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'`.
+3. Copy the two sections of `.env.example` into `apps/web/.env.local` and `agents/.env` (export the latter in your shell). Never paste values into chat or commit them.
+4. Apply migrations to the disposable project: `npx supabase db push --db-url "$SUPABASE_DATABASE_URL"` (or `psql "$SUPABASE_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/<file>` in order). Both files must apply once; 001 is intentionally not replayable.
+5. In the Supabase dashboard: Authentication → disable public sign-ups; create the owner user (email + password); copy its UUID into `OWNER_USER_ID`; then run once in the SQL editor: `insert into public.app_owner(owner_id) values ('<that uuid>');`.
+6. `npm run dev` → http://localhost:3000 → sign in → Profile. `npm run lint`, `npm run typecheck`, `npm test` (web unit tests), `npm run worker:test` (Python: config, queue, and the local-Postgres migration/RLS suite).
+7. Worker smoke: `cd agents && . .venv/bin/activate && python -m internpilot.worker --once heartbeat` (needs `SUPABASE_DATABASE_URL`; records an `agent_runs` heartbeat visible on the Dashboard).
+8. `SUBMISSION_MODE=disabled` everywhere. The worker and the web tier both refuse to start otherwise.
+
+P0 artifacts: `docs/ADR_DECISIONS.md`, `docs/API_ENDPOINTS.md`, `docs/DB_REVIEW.md`, `docs/SOURCE_INTEGRATION.md`, `docs/SUBMISSION_POLICY.md`, `docs/PHASE_ACCEPTANCE.md`, `docs/OWNER_INPUTS_UNVERIFIED.md`.
+
 ## Kit integrity test
 Run `python scripts/validate_kit.py` (install `jsonschema` for semantic checks). It requires no credentials and makes no network calls.
+
+## InternPilot 2.0 (added 2026-11-18, branch `p4/internpilot-2.0`)
+Discover, verify, screen, tailor, check and notify, with the owner reviewing and applying. Start with `docs/v2/README.md`. Dry run with fictional data: `python3 scripts/v2_daily_run.py --demo`. Nothing in 2.0 submits an application, contacts an employer or sends a real email; proposal 007 is not applied.

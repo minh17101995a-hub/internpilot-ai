@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "profile_version": "synthetic-1",
+  "availability_start": "2027-01-01",
+  "availability_end": "2027-06-30",
+  "degree_level": "master",
+  "degrees_held": ["bachelor"],
+  "expected_graduation": "2027-08",
+  "verified_languages": ["English"],
+  "verified_skills": ["Excel", "Generative AI tools"],
+  "skill_levels": {"Excel": "intermediate"},
+  "not_held_skills": ["SQL", "Python", "Solidity / smart contracts"],
+  "remote_ok": true,
+  "school_approval": "owner_reported",
+  "track_weights": {"product": 1.0, "strategy_ops": 1.0, "marketing_growth": 0.9, "bd_partnerships": 0.9,
+                    "analytics_ai": 0.8, "consulting": 0.8, "sales": 0.5},
+  "default_track_weight": 0.4,
+  "industries": {"fintech and payments": ["ORB"]},
+  "adjacent_industries": ["digital assets", "banking and capital markets", "e-commerce and marketplaces"],
+  "excluded_employers": ["Zeta Media"],
+  "employer_aliases": {"zeta media": ["zeta clips"]},
+  "provenance": {"all": "fictional candidate for tests; no real person"}
+}

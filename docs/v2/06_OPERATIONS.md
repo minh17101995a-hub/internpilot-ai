@@ -1,0 +1,132 @@
+# InternPilot AI 2.0 — Deployment and operation
+
+Nothing in this document has been run on the owner's Mac or against the hosted database for this branch, unless a
+line says so. No deployment exists. Live schedules and real email are off and stay off until the owner turns them on
+after reviewing the tests.
+
+## 1. Get the branch
+
+The branch `p4/internpilot-2.0` is a local branch in the repository. It is not pushed and `main` is unchanged.
+
+    git log --oneline p3/eligibility-scoring..p4/internpilot-2.0     # what changed
+    git checkout p4/internpilot-2.0
+    npm ci                                                            # the lock file gained the CV builder's library
+    cd agents && .venv/bin/pip install -e ".[dev]"                    # adds pdfplumber (new dependency)
+
+Requirements beyond P3: Node 20+ with the pinned `docx` 9.8.1 (installed by `npm ci`), `pdfplumber` (now in
+`agents/pyproject.toml`), and LibreOffice for PDF conversion. On macOS set `SOFFICE_BIN="/Applications/LibreOffice.app/Contents/MacOS/soffice"`. Without these the
+daily run still screens and routes postings; it creates no CV and says so in its report.
+
+## 2. Check it
+
+    cd agents && .venv/bin/python -m pytest                           # 672 tests; CV render tests skip without LibreOffice
+    .venv/bin/ruff check src && .venv/bin/mypy src
+    cd .. && npm run typecheck && npm run lint && npm test
+
+The `next build` command may stop once with a notice that the pinned Next.js version has a security advisory; running it
+again completes. Decide separately whether to upgrade Next.js.
+
+## 3. Try the daily run with fictional data
+
+    python3 scripts/v2_daily_run.py --demo --now 2026-11-19T09:00:00+08:00
+
+Fictional candidate, synthetic postings, temporary folder. It prints counts and the folder with the run report, the
+dry-run messages and the test CVs.
+
+## 4. Private inputs
+
+All private files live under `private/internpilot2/` (git-ignored). The tools refuse any other location.
+
+| File | Content | Source |
+|---|---|---|
+| `evidence_registry.json` | CV building blocks; an entry is `approved` only if it appears in a CV the owner submitted or approved | Built from the delivered CVs |
+| `screening_profile.json` | Availability, degree level, verified languages and tools, tools recorded as not held, remote and school-approval status, track weights, industries, excluded employers | Owner statements; the `provenance` map says which |
+| `history_manifest.json` | Earlier applications and packages with file hashes | Groups A, B, C and the submitted baseline |
+| `postings.json` | Postings for a manual run | A read-only source or owner-entered postings |
+
+Track weights and adjacent industries in the profile are provisional values. Review them before relying on the ranking.
+
+## 5. Check the history
+
+    python3 scripts/v2_history_import.py --manifest private/internpilot2/history_manifest.json
+    python3 scripts/v2_history_import.py --manifest private/internpilot2/history_manifest.json \
+        --plan-out private/internpilot2/history_import_plan.json
+
+Exit code 0 means every file is present with its recorded hash and the counts match the baseline. The plan never marks a
+row as submitted.
+
+## 6. Run for real postings (dry run)
+
+    python3 scripts/v2_daily_run.py --postings private/internpilot2/postings.json \
+        --profile private/internpilot2/screening_profile.json --registry private/internpilot2/evidence_registry.json \
+        --history private/internpilot2/history_manifest.json --state-dir private/internpilot2/run
+
+Outputs under `private/internpilot2/run/`: `state.json` (opportunities, append-only events, outbox),
+`run_report_<date>.json`, `review_queue_<date>.md` (what waits for you, grouped by state, with the official link, job key,
+CV versions, QA result, earlier record and open points), `cv/<employer_role>/<name>_vN.docx|pdf` with a private
+`<name>_vN.record.json` beside them (QA report, statements used, template, registry and JD hashes; never overwritten),
+and `outbox/*.eml` (not sent). Running it again with the same inputs changes nothing.
+
+Optional profile field `experience_years` (a floor, with provenance) lets the screening compare stated experience
+ranges. Outside an explicit range is EXPERIENCE RANGE MISMATCH: the role waits for you (NEEDS_CONFIRMATION) and no CV
+is made automatically, whatever the score; preference wording or the employer's own flexibility statement makes it an
+open point instead.
+
+Greenhouse boards (US or EU viewer domain) can be read in the same run, GET only, when you allow live reads:
+
+    WORKER_MODE=live_readonly python3 scripts/v2_daily_run.py --greenhouse https://job-boards.eu.greenhouse.io/<board>=<Company> \
+        --profile ... --registry ... --history ... --state-dir private/internpilot2/run
+
+A complete listing closes jobs it no longer shows; a failed or incomplete one closes nothing.
+
+Local database replay (development only): `internpilot.pipeline.db_sync.sync_store(conn, store)` writes a dry-run
+store into the proposal 007 tables through `pipeline_transition()`; it refuses any server that is not local.
+
+Postings file: a list of objects with `employer`, `title`, `url` (https) and, where known, `location`,
+`location_signal` (`singapore`, `remote_unspecified`, `regional`, `elsewhere`, `unknown`), `requisition_id`,
+`description` (the official text; leave it out if it was not read) and `listed` (`false` when the source no longer
+shows it).
+
+## 7. What a run does and does not do
+
+| Does | Does not |
+|---|---|
+| Reads the postings file | Fetch anything from the network |
+| Screens, scores and routes each posting | Treat an unknown as eligible |
+| Creates up to three CV packages a day and checks them; a CV held back by the cap or by missing tools is made on a later day while the posting is still listed | Overwrite a file or reuse a version number |
+| Writes notification files | Send an email |
+| Records every step with its evidence | Mark anything as submitted |
+
+## 8. Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DAILY_RUN_LOCAL_TIME` | unset | Unset: the P2 schedule (first tick of the UTC day, 08:00 SGT). `09:00`: due from 09:00 in `APP_TIMEZONE`, once per local date |
+| `AUTO_TAILOR_MIN_SCORE` | 80 | Lower bound for automatic CV preparation |
+| `REVIEW_MIN_SCORE` | 65 | Lower bound of the review queue |
+| `MAX_CV_PACKAGES_PER_RUN` | 3 | Cap per run |
+| `EMAIL_DELIVERY_MODE` | `disabled` | `disabled` or `dry_run`. No live value exists |
+| `SOFFICE_BIN`, `CV_BUILDER_JS` | `soffice`, repository builder | Document tools |
+
+Unchanged and still required: `SUBMISSION_MODE=disabled`, `DAILY_APPLICATION_LIMIT=0`, `WORKER_MODE=dry_run`,
+`ENABLE_REAL_JOB_FETCH=false`, `MODEL_CALLS_ENABLED=false`.
+
+The worker's queue does not yet run the 2.0 steps: `scan_daily` still means the P2 listing scan. The daily run above is
+started by hand or by a scheduler the owner sets up after review.
+
+## 9. Before enabling anything live
+
+| Step | Needs |
+|---|---|
+| Hosted storage | Proposal 007 reviewed, validator phases written, applied on the owner's instruction (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`) |
+| Real discovery | `ENABLE_REAL_JOB_FETCH=true` on the owner's instruction; sources reviewed; a postings adapter from `jobs` rows to the daily run |
+| A schedule at 09:00 SGT | A reviewed scheduler entry on a machine that is on at that time; one supervised run first |
+| Real email | Provider, secret in a secret manager, allowlist entry, a live sender with tests, one supervised message |
+| Web review pages | Proposal 007 applied; browser check of each owner decision |
+
+## 10. Rollback
+
+- Code: `git checkout p3/eligibility-scoring`; the 2.0 branch can be deleted without affecting other branches.
+- Private outputs: delete `private/internpilot2/run/` to start a clean dry run. Earlier packages are not touched by 2.0.
+- Database: nothing was applied. After 007, `db/proposals/007_rollback.proposed.sql` removes exactly its objects and
+  refuses while an owner-confirmed submission is recorded.

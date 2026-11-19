@@ -1,0 +1,42 @@
+## Isolated F1 tests
+..............                                                           [100%]
+ISOLATED_EXIT=0
+## Ruff
+All checks passed!
+RUFF_EXIT=0
+## mypy
+Success: no issues found in 12 source files
+Success: no issues found in 1 source file
+MYPY_EXIT=0
+## Full pytest
+........................................................................ [ 14%]
+........................................................................ [ 28%]
+........................................................................ [ 42%]
+........................................................................ [ 57%]
+........................................................................ [ 71%]
+........................................................................ [ 85%]
+.......................................................................  [100%]
+[internpilot pg harness] binaries /opt/homebrew/Cellar/postgresql@16/16.15_1/bin → server 16.15 (Homebrew)
+PYTEST_EXIT=0
+## Synthetic demo
+# F1 shortlist summary (sanitised) — f1-0.1.0
+inputs: db=10 manual=3 shown=10 rejected_manual=3
+decisions: excluded: non-internship (role classifier)=1, excluded: posting stale in the snapshot=1, kept: ambiguous=1, kept: internship=9
+ 1. Nimbus Analytics | Data Analyst Intern, Business Intelligence | Data / business analytics 11 | internship | database_snapshot_not_live_verified | needs_review | excl none | fit 6.63 (low) | window not stated by the posting (not_sp
+ 2. Sunrise Insurance | AI Solutions & Automation Intern (Jan 2027) | Business AI / AI solutions 8 | internship | owner_entered_unverified | needs_review | excl none | fit 23.68 (none) | stated 2027-01-04..2027-06-30 (structure
+ 3. Lumen Consulting | Strategy Consulting Intern | Strategy / consulting 5.83 | internship | owner_entered_unverified | needs_review | excl none | fit 10.42 (none) | window not stated by the posting (not_sp
+ 4. Delta AI | AI Solutions Intern | Business AI / AI solutions 5 | internship | database_snapshot_not_live_verified | needs_review | excl none | fit 13.16 (none) | stated 2027-01-01..2027-06-28 (descripti
+ 5. Acme Pte Ltd | Growth Product Intern | Growth / marketing 4.17 | internship | database_snapshot_not_live_verified | needs_review | excl none | fit 60.77 (high) | stated 2027-02-01..2027-05-28 (descripti
+ 6. Orbit Pay | Fintech Strategy Intern | Strategy / consulting 4.17 | internship | database_snapshot_not_live_verified | needs_review | excl none | fit 13.16 (none) | window not stated by the posting (not_sp
+ 7. Blocked Co | Product Strategy Intern | Strategy / consulting 3.33 | internship | database_snapshot_not_live_verified | needs_review | excl excluded | fit 26.5 (low) | window not stated by the posting (not_sp
+ 8. Helio Retail | Marketing Intern | Growth / marketing 3.33 | internship | database_snapshot_not_live_verified | needs_review | excl none | fit 0.0 (none) | stated 2027-07-01..2027-12-28 (descripti
+ 9. Tango Ops | Operations Associate | Operations / technical operations 2 | ambiguous | database_snapshot_not_live_verified | needs_review | excl none | fit 0.0 (none) | window not stated by the posting (not_sp
+10. Quanta Labs | Software Engineer, Intern | Software engineering (possible owner exclusion) 1 | internship | database_snapshot_not_live_verified | needs_review | excl possible_match | fit 0.0 (none) | window not stated by the posting (not_sp
+
+full report written to private/f1_demo.md (private, not for commit)
+safeguards: read-only; 0 rows written; 0 model calls; 0 fetches; evaluations not persisted
+DEMO_EXIT=0
+## Unsafe output refusal
+REFUSED: --out must be under the repository's private/ directory (resolved target is outside it): internpilot-ai/private/…
+REFUSE_EXIT=1
+PIPELINE_EXIT=0

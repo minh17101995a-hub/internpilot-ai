@@ -1,0 +1,117 @@
+........................................................................ [ 27%]
+........................................................................ [ 54%]
+........................................................................ [ 81%]
+.................................................                        [100%]
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+265 passed in 17.25s
+PYTEST_EXIT=0
+
+> internpilot-ai@0.1.0 typecheck
+> npm run typecheck --workspaces --if-present
+
+
+> web@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @internpilot/contracts@0.1.0 typecheck
+> tsc --noEmit -p tsconfig.json
+
+TSC_EXIT=0
+
+> internpilot-ai@0.1.0 lint
+> npm run lint --workspaces --if-present
+
+
+> web@0.1.0 lint
+> eslint
+
+LINT_EXIT=0
+
+> internpilot-ai@0.1.0 test
+> npm run test --workspaces --if-present
+
+
+> web@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /Users/<owner>/code/internpilot-ai/apps/web
+
+ ✓ tests/hash.test.ts (4 tests) 4ms
+ ✓ tests/errors.test.ts (2 tests) 30ms
+ ✓ tests/format.test.ts (4 tests) 52ms
+ ✓ tests/validation.test.ts (8 tests) 5ms
+ ✓ tests/require-owner.test.ts (6 tests) 23ms
+ ✓ tests/p3a.test.ts (26 tests) 24ms
+ ✓ tests/sources.test.ts (3 tests) 34ms
+ ✓ tests/heartbeat.test.ts (2 tests) 2ms
+ ✓ tests/supabase-server.test.ts (1 test) 2ms
+
+ Test Files  9 passed (9)
+      Tests  56 passed (56)
+   Start at  21:52:43
+   Duration  262ms (import 50%, tests 27%, setup 10%, transform 9%, worker 4%)
+
+VITEST_EXIT=0
+
+> internpilot-ai@0.1.0 build
+> npm run build -w apps/web
+
+
+> web@0.1.0 build
+> next build
+
+▲ Next.js 16.4.3 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 217ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1914ms
+  Running TypeScript ...
+  Finished TypeScript in 907ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/20) ...
+  Generating static pages using 7 workers (5/20) 
+  Generating static pages using 7 workers (10/20) 
+  Generating static pages using 7 workers (15/20) 
+✓ Generating static pages using 7 workers (20/20) in 312ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /activity
+├ ƒ /api/health
+├ ƒ /api/jobs
+├ ƒ /api/profile/cv-upload
+├ ƒ /api/profile/documents/[id]/download
+├ ƒ /api/scans
+├ ƒ /dashboard
+├ ƒ /history
+├   /history/[id]
+│ └ ◐ /history/[id]
+├ ƒ /jobs
+├   /jobs/[id]
+│ └ ◐ /jobs/[id]
+├ ƒ /login
+├ ƒ /pipeline
+├ ƒ /profile
+├ ƒ /profile/review
+├ ƒ /review
+├ ƒ /settings
+└ ƒ /settings/sources
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+BUILD_EXIT=0

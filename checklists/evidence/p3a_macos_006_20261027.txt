@@ -1,0 +1,396 @@
+........................................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+..............................................................           [100%]
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+278 passed in 19.26s
+PYTEST_EXIT=0
+============================= test session starts ==============================
+platform darwin -- Python 3.14.6, pytest-9.1.1, pluggy-1.7.0
+rootdir: /Users/<owner>/code/internpilot-ai/agents
+configfile: pyproject.toml
+collected 54 items
+
+tests/db/test_p3_origin_trust_proposal.py ...........                    [ 20%]
+tests/scripts/test_p2_hosted_validate.py ............................... [ 77%]
+............                                                             [100%]
+
+==================================== PASSES ====================================
+_ test_backfill_reconciles_the_45_fact_replica_and_repairs_only_the_drifted_fact _
+---------------------------- Captured stdout setup -----------------------------
+
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+__________ test_validator_preflight_and_post_validate_006_end_to_end ___________
+----------------------------- Captured stdout call -----------------------------
+## preflight-006 (read-only; 20261029000000_006_origin_trust.sql)
+  [PASS] owner identity: exactly one app_owner row and it equals OWNER_USER_ID — hosted=abababab… expected=abababab…
+  [PASS] migration history: exactly 001-005 recorded — ['20261025000000', '20261025000100', '20261025000200', '20261027000000', '20261028000000']
+  [PASS] no 006 objects present yet
+  [PASS] proposal file exists — db/proposals/006_origin_trust.proposed.sql
+  proposal sha256=0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15
+  [PASS] 006 is additive (only allow-listed idempotent re-creations drop anything)
+  [PASS] local migrations dir is an approved prefix of 001-006 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  not staged yet: at EXECUTE time copy the proposal verbatim to supabase/migrations/20261029000000_006_origin_trust.sql (sha above must match)
+  [PASS] security: all public tables have RLS
+  [PASS] security: every SECURITY DEFINER function pins search_path
+  [PASS] precondition: no queued or leased work items
+  [PASS] precondition: no worker database session is open
+  [PASS] precondition: no live source is enabled
+  baseline row counts (owner-scoped, 16 tables): jobs=0, job_sources=0, evidence_facts=45, candidate_profiles=1, candidate_documents=1, work_items=0, agent_runs=0, audit_events=15, applications=0, application_packages=0, approvals=0, job_evaluations=0, resume_versions=0, prior_opportunities=0, prior_opportunity_events=0, import_batches=1
+  facts by provenance prefix (prefix, trust, class, verified → n): T2-candidate/cv_reported/T3/u=13; T2-candidate/self_reported/T3/u=14; T3/cv_reported/T3/u=18
+  006 will reclassify (T2-candidate → class T2): 27 facts
+  006 will correct current trust on 13 unverified facts: 9fef7034… “Skill 0 [PROFESSIONAL] — roles at Acme…” cv_reported; 3385f886… “Skill 1 [PROFESSIONAL] — roles at Acme…” cv_reported; b9d84ed0… “Skill 10 [PROFESSIONAL] — roles at Acme…” cv_reported; 601113ac… “Skill 11 [PROFESSIONAL] — roles at Acme…” cv_reported; d3fd8aba… “Skill 2 [PROFESSIONAL] — roles at Acme…” cv_reported; a1522c34… “Skill 3 [PROFESSIONAL] — roles at Acme…” cv_reported; 09ff533e… “Skill 4 [PROFESSIONAL] — roles at Acme…” cv_reported; d207cec4… “Skill 5 [PROFESSIONAL] — roles at Acme…” cv_reported; 03daa47f… “Skill 6 [PROFESSIONAL] — roles at Acme…” cv_reported; ee2250af… “Skill 7 [PROFESSIONAL] — roles at Acme…” cv_reported; a946580c… “Skill 8 [PROFESSIONAL] — roles at Acme…” cv_reported; 24b28dd2… “Skill 9 [PROFESSIONAL] — roles at Acme…” cv_reported; e3bccd39… “Topic 0 [ACADEMIC] — MSc coursework…” cv_reported
+  [PASS] no fact with an unknown provenance prefix (006 would refuse) — unknown=0
+  [PASS] every verified fact carries a verified trust (reconciliation targets unverified rows only)
+  [PASS] no fact independently corroborated before 006
+  review rows=10; audit rows=15; invariant digest (claims/provenance/verification/documents/review states/corroboration)=3ffdc66c46d5d5b8…; prior_opportunities digest=…
+  preflight complete: READ-ONLY, nothing changed.
+  post-migration validation (006):
+  [PASS] 006 recorded in schema_migrations
+  [PASS] 006 table exists
+  [PASS] 006 functions exist — []
+  [PASS] evidence_facts.origin_trust exists
+  [PASS] verify_fact has exactly one overload
+  [PASS] all public tables have RLS
+  [PASS] every SECURITY DEFINER function pins search_path
+  [PASS] browser roles cannot write origin exceptions
+  [PASS] authenticated has no UPDATE/INSERT on origin_trust
+  [PASS] every fact has a base origin_trust
+  [PASS] origin rule holds: T1/T3 → cv_reported, T2-candidate/T2 → self_reported, T4 → unverified
+  [PASS] every unverified fact carries its origin trust
+  [PASS] no T2-candidate fact still classed T3
+  [PASS] no fact independently corroborated by the migration
+  [PASS] row counts unchanged across all 16 baseline tables — identical
+  [PASS] verified count unchanged by the migration
+  [PASS] invariant digest unchanged (claims, provenance, verification, documents, review states, corroboration)
+  [PASS] prior_opportunities digest unchanged
+  [PASS] review rows added == trust corrections announced by preflight (13) — added=13
+  [PASS] the added review rows are all direct_update by service, cv_reported→self_reported or ≠ origin→origin
+  [PASS] audit_events count unchanged (006 writes no audit rows)
+  [PASS] reclassified facts == preflight count (27)
+  facts by provenance prefix now: T2-candidate/self_reported/T2/u=27; T3/cv_reported/T3/u=18
+_ test_apply_pushes_once_with_yes_when_only_003_pending_and_project_confirmed __
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Finished supabase db push.
+    DRY RUN: migrations will *not* be pushed to the database.
+    Connecting to remote database...
+    Would push these migrations:
+     • 20261025000200_003_p2_scout.sql
+  [PASS] dry run lists exactly one pending migration: 003 — exit 0 pending=['20261025000200_003_p2_scout.sql']
+  [PASS] target project: hosted app_owner == OWNER_USER_ID (apps/web/.env.local) — hosted=357b8ddf… expected=357b8ddf…
+  [PASS] target project: 001 and 002 already recorded (P1-validated database)
+  (no linked project-ref file; identity confirmed via owner row and migration history)
+  push output:
+    Applying migration 20261025000200_003_p2_scout.sql...
+    Finished supabase db push.
+  [PASS] supabase db push --yes exit 0 — exit 0
+  [PASS] second dry run: nothing pending — pending=[]
+  [PASS] 003 recorded in schema_migrations
+  [PASS] jobs.consecutive_misses exists
+  [PASS] job_sources.last_error/last_run_id exist
+  [PASS] 003 indexes exist
+  [PASS] all public tables still have RLS
+___________ test_apply_refused_when_pending_list_is_not_exactly_003 ____________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Finished supabase db push.
+    DRY RUN: migrations will *not* be pushed to the database.
+    Connecting to remote database...
+    Would push these migrations:
+     • 20261025000200_003_p2_scout.sql
+     • 20261026000000_004_future.sql
+  [FAIL] dry run lists exactly one pending migration: 003 — exit 0 pending=['20261025000200_003_p2_scout.sql', '20261026000000_004_future.sql']
+  push NOT attempted (pending list or target-project check failed)
+  [FAIL] 003 recorded in schema_migrations
+  [FAIL] jobs.consecutive_misses exists
+  [FAIL] job_sources.last_error/last_run_id exist
+  [FAIL] 003 indexes exist
+  [PASS] all public tables still have RLS
+______________ test_apply_refused_when_npm_prompt_cancels_dry_run ______________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Need to install the following packages:
+    supabase@2.122.0
+    Ok to proceed? (y) npm error canceled
+  [FAIL] dry run lists exactly one pending migration: 003 — exit 1 pending=[]
+  push NOT attempted (pending list or target-project check failed)
+  [FAIL] 003 recorded in schema_migrations
+  [FAIL] jobs.consecutive_misses exists
+  [FAIL] job_sources.last_error/last_run_id exist
+  [FAIL] 003 indexes exist
+  [PASS] all public tables still have RLS
+__________ test_apply_refused_when_hosted_owner_differs_from_web_env ___________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Finished supabase db push.
+    DRY RUN: migrations will *not* be pushed to the database.
+    Connecting to remote database...
+    Would push these migrations:
+     • 20261025000200_003_p2_scout.sql
+  [PASS] dry run lists exactly one pending migration: 003 — exit 0 pending=['20261025000200_003_p2_scout.sql']
+  [FAIL] target project: hosted app_owner == OWNER_USER_ID (apps/web/.env.local) — hosted=11111111… expected=357b8ddf…
+  [PASS] target project: 001 and 002 already recorded (P1-validated database)
+  (no linked project-ref file; identity confirmed via owner row and migration history)
+  push NOT attempted (pending list or target-project check failed)
+  [FAIL] 003 recorded in schema_migrations
+  [FAIL] jobs.consecutive_misses exists
+  [FAIL] job_sources.last_error/last_run_id exist
+  [FAIL] 003 indexes exist
+  [PASS] all public tables still have RLS
+_________________ test_apply_refused_when_001_002_not_recorded _________________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Finished supabase db push.
+    DRY RUN: migrations will *not* be pushed to the database.
+    Connecting to remote database...
+    Would push these migrations:
+     • 20261025000200_003_p2_scout.sql
+  [PASS] dry run lists exactly one pending migration: 003 — exit 0 pending=['20261025000200_003_p2_scout.sql']
+  [PASS] target project: hosted app_owner == OWNER_USER_ID (apps/web/.env.local) — hosted=357b8ddf… expected=357b8ddf…
+  [FAIL] target project: 001 and 002 already recorded (P1-validated database)
+  (no linked project-ref file; identity confirmed via owner row and migration history)
+  push NOT attempted (pending list or target-project check failed)
+  [FAIL] 003 recorded in schema_migrations
+  [FAIL] jobs.consecutive_misses exists
+  [FAIL] job_sources.last_error/last_run_id exist
+  [FAIL] 003 indexes exist
+  [PASS] all public tables still have RLS
+________________________ test_dry_run_mode_never_pushes ________________________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Finished supabase db push.
+    DRY RUN: migrations will *not* be pushed to the database.
+    Connecting to remote database...
+    Would push these migrations:
+     • 20261025000200_003_p2_scout.sql
+  [PASS] dry run lists exactly one pending migration: 003 — exit 0 pending=['20261025000200_003_p2_scout.sql']
+  (dry run only; re-run with --apply to push 003)
+  [FAIL] 003 recorded in schema_migrations
+  [FAIL] jobs.consecutive_misses exists
+  [FAIL] job_sources.last_error/last_run_id exist
+  [FAIL] 003 indexes exist
+  [PASS] all public tables still have RLS
+___________________ test_push_failure_is_reported_not_hidden ___________________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  dry-run output:
+    Finished supabase db push.
+    DRY RUN: migrations will *not* be pushed to the database.
+    Connecting to remote database...
+    Would push these migrations:
+     • 20261025000200_003_p2_scout.sql
+  [PASS] dry run lists exactly one pending migration: 003 — exit 0 pending=['20261025000200_003_p2_scout.sql']
+  [PASS] target project: hosted app_owner == OWNER_USER_ID (apps/web/.env.local) — hosted=357b8ddf… expected=357b8ddf…
+  [PASS] target project: 001 and 002 already recorded (P1-validated database)
+  (no linked project-ref file; identity confirmed via owner row and migration history)
+  push output:
+    Applying migration 20261025000200_003_p2_scout.sql...
+    Finished supabase db push.
+  [FAIL] supabase db push --yes exit 0 — exit 1
+  [FAIL] second dry run: nothing pending — pending=['20261025000200_003_p2_scout.sql']
+  [FAIL] 003 recorded in schema_migrations
+  [FAIL] jobs.consecutive_misses exists
+  [FAIL] job_sources.last_error/last_run_id exist
+  [FAIL] 003 indexes exist
+  [PASS] all public tables still have RLS
+_______________________ test_already_applied_skips_push ________________________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  003 already recorded on hosted; skipping push
+  [PASS] 003 recorded in schema_migrations
+  [PASS] jobs.consecutive_misses exists
+  [PASS] job_sources.last_error/last_run_id exist
+  [PASS] 003 indexes exist
+  [PASS] all public tables still have RLS
+______ test_worker_not_started_when_item_not_visible_to_other_connection _______
+----------------------------- Captured stdout call -----------------------------
+  [FAIL] scan_manual work item committed and claimable by another connection [t] — status seen by a second connection=None
+  worker NOT started: the item is not visible outside this connection
+____________ test_run_writes_redacted_evidence_when_a_phase_raises _____________
+----------------------------- Captured stdout call -----------------------------
+  [FAIL] script completed without an exception — RuntimeError: connection failed for <redacted>
+  traceback (redacted):
+    Traceback (most recent call last):
+      File "/Users/<user>/code/internpilot-ai/scripts/p2_hosted_validate.py", line 1947, in run
+        code = main()
+      File "/Users/<user>/code/internpilot-ai/agents/tests/scripts/test_p2_hosted_validate.py", line 329, in boom
+        raise RuntimeError(f"connection failed for {DSN}")
+    RuntimeError: connection failed for <redacted>
+## summary: 0 passed, 1 failed — ['script completed without an exception']
+evidence appended to checklists/evidence/p2_hosted_20261027.md
+__________________ test_run_exit_code_reflects_failed_checks ___________________
+----------------------------- Captured stdout call -----------------------------
+  [FAIL] something
+## summary: 0 passed, 1 failed — ['something']
+evidence appended to checklists/evidence/p2_hosted_20261027.md
+______________ test_live_sources_disabled_when_worker_step_raises ______________
+----------------------------- Captured stdout call -----------------------------
+## live (one-time read-only discovery on four owner-authorised public boards)
+  [PASS] enabled sources are only the four authorised boards (+ the local synthetic fixture) — fixture:synthetic-board, greenhouse:anthropic, greenhouse:databricks, greenhouse:stripe, lever:palantir
+  [PASS] live sources disabled after the run (always, via finally) — disabled=4 still_enabled=0
+  stored jobs remain, labelled by provider; agents/.env still has ENABLE_REAL_JOB_FETCH=false
+____ test_live_scan_refused_and_sources_disabled_when_extra_source_enabled _____
+----------------------------- Captured stdout call -----------------------------
+## live (one-time read-only discovery on four owner-authorised public boards)
+  [FAIL] enabled sources are only the four authorised boards (+ the local synthetic fixture) — fixture:synthetic-board, greenhouse:anthropic, greenhouse:databricks, greenhouse:someothercorp, greenhouse:stripe, lever:palantir
+  live scan NOT started: unexpected enabled sources ['greenhouse:someothercorp']
+  [PASS] live sources disabled after the run (always, via finally) — disabled=4 still_enabled=0
+  stored jobs remain, labelled by provider; agents/.env still has ENABLE_REAL_JOB_FETCH=false
+________________ test_failed_disable_is_reported_not_swallowed _________________
+----------------------------- Captured stdout call -----------------------------
+## live (one-time read-only discovery on four owner-authorised public boards)
+  [FAIL] enabled sources are only the four authorised boards (+ the local synthetic fixture) — fixture:synthetic-board, greenhouse:anthropic, greenhouse:databricks, greenhouse:stripe, lever:palantir, lever:x
+  live scan NOT started: unexpected enabled sources ['lever:x']
+  [FAIL] live sources disabled after the run (always, via finally) — ConnectionError: pooler unreachable
+  ACTION REQUIRED: disable greenhouse/lever sources in Settings → Sources
+______________________ test_ctrl_c_still_writes_evidence _______________________
+----------------------------- Captured stdout call -----------------------------
+  [FAIL] script completed without an exception — KeyboardInterrupt (interrupted by the operator)
+## summary: 0 passed, 1 failed — ['script completed without an exception']
+evidence appended to checklists/evidence/p2_hosted_20261027.md
+_________________ test_evidence_masks_the_local_home_directory _________________
+----------------------------- Captured stdout call -----------------------------
+worker log: /Users/<user>/code/internpilot-ai/agents/.venv/bin/python
+____ test_migrate_004_dry_run_never_pushes_and_refuses_without_staged_file _____
+----------------------------- Captured stdout call -----------------------------
+## migrate-004 (APPLY: 20261027000000_004_p3_candidate_history.sql)
+  [PASS] proposal file exists — db/proposals/004_p3_candidate_history.proposed.sql
+  proposal sha256=46359acd9ea70a28…
+  migration file not yet in place: copy the proposal verbatim to supabase/migrations/20261027000000_004_p3_candidate_history.sql (done only at EXECUTE time)
+  [FAIL] migration file in place (required for push) — absent
+  [PASS] 004 is additive (only the four allow-listed re-creations drop anything)
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql']
+  [PASS] hosted has exactly 001, 002, 003 recorded — ['20261025000000', '20261025000100', '20261025000200']
+  baseline row counts (owner-scoped): jobs=2619, job_sources=0, evidence_facts=0, candidate_profiles=0, candidate_documents=0, work_items=0, agent_runs=0, audit_events=0, applications=0, application_packages=0, approvals=0, job_evaluations=0, resume_versions=0
+  [PASS] baseline: jobs = 2619 (2607 real + 12 fixtures) — jobs=2619
+  [PASS] baseline: applications/packages/approvals/evaluations/resume_versions = 0
+  [PASS] baseline: no 004 objects present yet
+  [PASS] precondition: no queued or leased work items
+  [PASS] precondition: no worker database session is open
+  [PASS] precondition: no live source is enabled
+  DRY RUN (pre-staging) complete: nothing changed
+______________ test_already_applied_skips_push_with_full_history _______________
+----------------------------- Captured stdout call -----------------------------
+## migrate (003_p2_scout)
+  [PASS] 003 is additive only (no drop/truncate/delete/reset)
+  003 statements: alter table public.jobs add column if not exists consecutive_misses in; alter table public.job_sources add column if not exists last_error tex; alter table public.job_sources add column if not exists last_run_id uu; create index if not exists idx_jobs_owner_status_seen on public.jobs(o; create index if not exists idx_jobs_owner_source_ext on public.jobs(ow; comment on column public.jobs.consecutive_misses is 'Successful scans 
+  [PASS] local migrations dir is an approved prefix of 001-005 (no unexpected files) — ['20261025000000_001_initial.sql', '20261025000100_002_p0_review.sql', '20261025000200_003_p2_scout.sql', '20261027000000_004_p3_candidate_history.sql', '20261028000000_005_fact_review_audit.sql']
+  003 already recorded on hosted; skipping push
+  [PASS] 003 recorded in schema_migrations
+  [PASS] jobs.consecutive_misses exists
+  [PASS] job_sources.last_error/last_run_id exist
+  [PASS] 003 indexes exist
+  [PASS] all public tables still have RLS
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+=========================== short test summary info ============================
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_backfill_reconciles_the_45_fact_replica_and_repairs_only_the_drifted_fact
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_unverify_restores_origin_through_repeated_cycles_with_and_without_documents
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_origin_trust_is_immutable_and_not_client_writable
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_migration_fails_closed_on_unknown_provenance
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_security_hygiene_and_grants
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_rule_ignores_current_and_historical_trust_for_imported_facts
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_documented_exception_overrides_the_rule_but_cannot_raise_trust
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_cross_owner_and_rls
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_005_history_preserved_byte_for_byte
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_006_rollback_round_trips_the_catalog_but_keeps_the_data_corrections
+PASSED tests/db/test_p3_origin_trust_proposal.py::test_validator_preflight_and_post_validate_006_end_to_end
+PASSED tests/scripts/test_p2_hosted_validate.py::test_real_push_uses_yes_flag_and_nothing_destructive
+PASSED tests/scripts/test_p2_hosted_validate.py::test_dry_run_is_read_only_and_never_auto_confirms
+PASSED tests/scripts/test_p2_hosted_validate.py::test_run_cli_closes_stdin_so_prompts_cannot_be_answered_implicitly
+PASSED tests/scripts/test_p2_hosted_validate.py::test_cli_output_is_redacted
+PASSED tests/scripts/test_p2_hosted_validate.py::test_parse_pending_exactly_003
+PASSED tests/scripts/test_p2_hosted_validate.py::test_parse_pending_rejects_extra_or_missing
+PASSED tests/scripts/test_p2_hosted_validate.py::test_apply_pushes_once_with_yes_when_only_003_pending_and_project_confirmed
+PASSED tests/scripts/test_p2_hosted_validate.py::test_apply_refused_when_pending_list_is_not_exactly_003
+PASSED tests/scripts/test_p2_hosted_validate.py::test_apply_refused_when_npm_prompt_cancels_dry_run
+PASSED tests/scripts/test_p2_hosted_validate.py::test_apply_refused_when_hosted_owner_differs_from_web_env
+PASSED tests/scripts/test_p2_hosted_validate.py::test_apply_refused_when_001_002_not_recorded
+PASSED tests/scripts/test_p2_hosted_validate.py::test_dry_run_mode_never_pushes
+PASSED tests/scripts/test_p2_hosted_validate.py::test_push_failure_is_reported_not_hidden
+PASSED tests/scripts/test_p2_hosted_validate.py::test_already_applied_skips_push
+PASSED tests/scripts/test_p2_hosted_validate.py::test_validator_connection_is_autocommit
+PASSED tests/scripts/test_p2_hosted_validate.py::test_require_idle_refuses_write_inside_open_transaction
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_not_started_when_item_not_visible_to_other_connection
+PASSED tests/scripts/test_p2_hosted_validate.py::test_run_writes_redacted_evidence_when_a_phase_raises
+PASSED tests/scripts/test_p2_hosted_validate.py::test_run_exit_code_reflects_failed_checks
+PASSED tests/scripts/test_p2_hosted_validate.py::test_live_probe_urls_match_adapters
+PASSED tests/scripts/test_p2_hosted_validate.py::test_live_phase_requires_explicit_approval_flag
+PASSED tests/scripts/test_p2_hosted_validate.py::test_live_scope_is_exactly_the_four_authorised_boards
+PASSED tests/scripts/test_p2_hosted_validate.py::test_live_sources_disabled_when_worker_step_raises
+PASSED tests/scripts/test_p2_hosted_validate.py::test_live_scan_refused_and_sources_disabled_when_extra_source_enabled
+PASSED tests/scripts/test_p2_hosted_validate.py::test_failed_disable_is_reported_not_swallowed
+PASSED tests/scripts/test_p2_hosted_validate.py::test_no_option_keeps_live_sources_enabled
+PASSED tests/scripts/test_p2_hosted_validate.py::test_ctrl_c_still_writes_evidence
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_runner_streams_output_and_reports_normal_exit
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_runner_sends_sigterm_first_on_timeout
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_runner_kills_only_after_grace_period
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_log_is_redacted
+PASSED tests/scripts/test_p2_hosted_validate.py::test_validation_has_recovery_phases_and_no_implicit_retry
+PASSED tests/scripts/test_p2_hosted_validate.py::test_secret_values_cover_dsn_forms
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_log_never_holds_credentials_even_without_finalization[killed]
+PASSED tests/scripts/test_p2_hosted_validate.py::test_worker_log_never_holds_credentials_even_without_finalization[crashed]
+PASSED tests/scripts/test_p2_hosted_validate.py::test_evidence_masks_the_local_home_directory
+PASSED tests/scripts/test_p2_hosted_validate.py::test_additive_check_accepts_proposal_004_and_rejects_destructive_ddl
+PASSED tests/scripts/test_p2_hosted_validate.py::test_migrate_004_dry_run_never_pushes_and_refuses_without_staged_file
+PASSED tests/scripts/test_p2_hosted_validate.py::test_no_sql_literal_mixes_percent_with_parameters
+PASSED tests/scripts/test_p2_hosted_validate.py::test_one_sends_sql_verbatim_when_no_args
+PASSED tests/scripts/test_p2_hosted_validate.py::test_last_recorded_baseline_parses_the_pre_push_snapshot
+PASSED tests/scripts/test_p2_hosted_validate.py::test_migrations_dir_must_be_an_approved_prefix_of_001_to_005
+PASSED tests/scripts/test_p2_hosted_validate.py::test_already_applied_skips_push_with_full_history
+============================== 54 passed in 5.59s ==============================
+PYTEST006_EXIT=0
+TSC_EXIT=0
+LINT_EXIT=0
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/Users/<owner>/code/internpilot-ai/apps/web[39m
+
+ [32m✓[39m tests/heartbeat.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/errors.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+ [32m✓[39m tests/format.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 77[2mms[22m[39m
+ [32m✓[39m tests/require-owner.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 60[2mms[22m[39m
+ [32m✓[39m tests/p3a.test.ts [2m([22m[2m26 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m tests/validation.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 55[2mms[22m[39m
+ [32m✓[39m tests/sources.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 81[2mms[22m[39m
+ [32m✓[39m tests/supabase-server.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m tests/hash.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m56 passed[39m[22m[90m (56)[39m
+[2m   Start at [22m 08:45:17
+[2m   Duration [22m 379ms[2m (import 47%, tests 33%, transform 9%, setup 8%, worker 3%)[22m
+
+VITEST_EXIT=0

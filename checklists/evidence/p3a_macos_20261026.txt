@@ -1,0 +1,38 @@
+# P3-A / Migration 005 rev 3 — AUTHORITATIVE macOS validation, 2026-10-26 (run by the owner 21:30–21:31 SGT)
+# Source: five owner-provided logs (/tmp/p3a_pytest.log, p3a_tsc.log, p3a_lint.log, p3a_vitest.log, p3a_build.log) read
+# verbatim through the linked computer and summarised here; home directory masked; no secrets present in the logs.
+# Branch p3/eligibility-scoring at 5b47f82 (code identical to 622319b for apps/web and the 005 proposal).
+
+## agents: pytest (full suite)
+harness: [internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin -> server 16.15 (Homebrew)
+summary: 265 passed in 20.22s
+failures: 0   errors: 0   skipped: 0 (no 's'/'x' markers in the progress lines; summary line carries no skipped/xfailed count)
+expected: 265 passed (262 cloud + the 3 cloud-environment-only cases that pass on macOS)  -> MATCH
+exit code: NOT PRESENT IN LOG (pytest prints no exit code; summary has no failure/error token)
+
+## apps/web: typecheck (npm run typecheck --workspaces: web `tsc --noEmit`, @internpilot/contracts `tsc --noEmit -p tsconfig.json`)
+output: no diagnostics (tsc prints every error; none printed); no "npm error" line
+exit code: NOT PRESENT IN LOG
+
+## apps/web: lint (npm run lint --workspaces: web `eslint`)
+output: no diagnostics; no "npm error" line
+exit code: NOT PRESENT IN LOG
+
+## apps/web: vitest run (v5.0.5)
+Test Files  9 passed (9)
+Tests       56 passed (56)   [hash 4, errors 2, format 4, validation 8, sources 3, p3a 26, require-owner 6, supabase-server 1, heartbeat 2]
+skipped/todo: none
+expected: 56 passed -> MATCH
+note: Vite configLoader warning about ESM syntax in vitest.config.ts (informational, pre-existing)
+exit code: NOT PRESENT IN LOG
+
+## apps/web: next build (Next.js 16.4.3, Turbopack, Cache Components, .env.local loaded)
+Compiled successfully in 2.2s; TypeScript finished; static pages 20/20; routes include /history, /history/[id] (partial prerender), /profile, /profile/review, /jobs, /jobs/[id]
+build artefacts on disk: apps/web/.next/BUILD_ID (the later run at 21:30 superseded the 21:20 build)
+errors: none ("Failed to compile" absent)
+exit code: NOT PRESENT IN LOG
+
+## verdict
+All five summaries complete and green; no unexpected failures or skips. Process exit codes were not captured by the logs.
+Owner to confirm with the one-liner below (append its output to this file):
+  cd ~/code/internpilot-ai && (cd agents && pytest -q >/dev/null 2>&1; echo PYTEST_EXIT=$?); (npm run typecheck >/dev/null 2>&1; echo TSC_EXIT=$?); (npm run lint >/dev/null 2>&1; echo LINT_EXIT=$?); (npm run test >/dev/null 2>&1; echo VITEST_EXIT=$?); (npm run build >/dev/null 2>&1; echo BUILD_EXIT=$?)

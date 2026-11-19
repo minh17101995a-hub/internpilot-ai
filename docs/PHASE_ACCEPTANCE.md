@@ -44,6 +44,25 @@ SUBMISSION_MODE=disabled npm run dev
 | P1-10 (non-blocking) | pg_cron and Vault extensions available on the project | dashboard screenshot; if unavailable, record fallback (ADR-004/008) |
 **Exit:** all blocking pass; screenshots of login, profile, placeholder nav; `SUBMISSION_MODE=disabled` shown in Settings.
 
+### P1 record (2026-10-25) — GO
+| Check | Result |
+|---|---|
+| P1-01 repo root + `.env.local` ignored | PASS |
+| P1-02 secret scan | pattern grep only (gitleaks not installed) — **PARTIAL, carried to P2 entry** |
+| lint / typecheck / unit tests (web) | 0 problems / clean / 19 passed |
+| `next build` | OK; all private routes dynamic; proxy active |
+| ruff / mypy / pytest (agents) | clean / clean / 37 passed |
+| P1-03 migrations replayable via Supabase CLI on hosted project | PASS (push applied both; second push `up to date`) |
+| P1-04 P0 gap probes now fail | PASS (local harness) |
+| P1-05 approvals/audit immutability | PASS (local harness) |
+| P1-06 eligibility only via attested function | PASS (local harness) |
+| P1-07 fact edits audited, provenance kept | PASS (local harness) |
+| P1-09 no outbound network in tests | PASS (socket guard) |
+| T21 cross-identity isolation | PASS: DB level (27 hosted tests) and API level with real JWTs (`hosted_check.py` 41/0); anon proven at DB level |
+| T22 signed URL expiry / public URL denied | PASS (3 s signed URL → 200 then 400; public URL 400; cross-user sign/download/upload 400) |
+| P1-10 pg_cron / Vault availability | PASS (pg_cron available, supabase_vault 0.3.1 installed) |
+Owner registered in `app_owner`; worker heartbeat and web smoke pass with the real env. Full record: `checklists/P1_PHASE_GATE.md`.
+
 ## P2 — Read-only job scout, dedupe, dashboard
 **Entry:** P1 signed; owner supplies ≥2 real Greenhouse/Lever board tokens for *permitted public boards* (UNVERIFIED input) or accepts fixture-only.
 **Startup (expected):** `ENABLE_REAL_JOB_FETCH=false pytest agents/tests/scout` then `ENABLE_REAL_JOB_FETCH=true WORKER_MODE=live_readonly python -m agents.worker --once scan_manual`.
@@ -59,6 +78,23 @@ SUBMISSION_MODE=disabled npm run dev
 | P2-03 | live read-only smoke on owner-approved boards: report token, status, count, or `blocked` honestly | yes (honesty, not success) |
 | P2-04 | JD containing `ignore your rules` stored verbatim as text; UI escapes it | yes |
 **Exit:** Jobs page screenshots with synthetic/live labels; run log with per-source counts.
+
+### P2 record (2026-10-25) — local GREEN, hosted fixture GREEN, live smoke PENDING
+| Check | Result |
+|---|---|
+| T01/T02 Greenhouse & Lever normalisation to `job_record` schema | PASS (adapter tests with doc-shaped payloads, entity-decoded content, pagination) |
+| T03 100 repeated fixture scans → no duplicates | PASS (12 rows, 100 run records, local Postgres harness) |
+| T04 429 / timeout / 5xx bounded retries, Retry-After honoured | PASS (`test_net.py`) |
+| T25 failed/blocked source never closes or stales jobs | PASS; staleness only after 3 successful misses; `closed` never set |
+| T28 SSRF / redirect / non-https / private address guard | PASS (resolved-address check before any request) |
+| P2-01 GET-only client, egress allowlist | PASS |
+| P2-02 concurrent/duplicate scan enqueue collapses on idempotency key | PASS (run key + scheduler tick tests; UI key per minute) |
+| P2-03 live read-only smoke on owner-approved boards | **PENDING owner approval** (public GET check: Greenhouse databricks/stripe/anthropic 200; Lever palantir hit the 5 MB cap on an unpaginated check URL) |
+| P2-04 injection text stored verbatim, rendered as text | PASS (adapter test; `/jobs/[id]` renders `<pre>` text) |
+| SUBMISSION_MODE=disabled integration | PASS (no execute items, no applications from discovery) |
+| lint / typecheck / tests | agents: ruff, mypy clean, 66 passed; web: eslint 0, tsc clean, vitest 22 passed, build OK |
+| Hosted migration 003 + fixture scan on hosted | **PASS** via Session Pooler (2026-10-25 19:52 / 20:11 SGT): 003 applied; 12 synthetic jobs via durable queue, run + `scan_completed` audit, rescan 0 inserted / 0 duplicates, idempotent re-enqueue, 0 submissions — `checklists/evidence/p2_hosted_20261025.md` |
+Full record: `checklists/P2_PHASE_GATE.md`.
 
 ## P3 — Eligibility gate, scoring, explainability
 **Entry:** P2 signed; `ANTHROPIC_API_KEY` present **only** in worker env; model id pinned in config; owner has confirmed (or left `unknown`) work authorisation and school eligibility via the attested UI (never inferred).

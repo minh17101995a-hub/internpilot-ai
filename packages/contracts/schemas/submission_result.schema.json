@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://internpilot.example/schemas/submission_result/1.0",
+  "title": "submission_result",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "application_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "package_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "approval_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "blocked",
+        "manual_handoff",
+        "needs_verification",
+        "applied"
+      ]
+    },
+    "execution_mode": {
+      "type": "string",
+      "enum": [
+        "disabled",
+        "assisted",
+        "permitted_browser",
+        "authorized_api"
+      ]
+    },
+    "attempt_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "confirmation_reference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "receipt_key": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verified_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "error_code": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "application_id",
+    "package_id",
+    "approval_id",
+    "state",
+    "execution_mode",
+    "attempt_key",
+    "confirmation_reference",
+    "receipt_key",
+    "verified_at",
+    "error_code",
+    "message"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,16 @@
+.                                                                        [100%]
+==================================== PASSES ====================================
+__ test_flow_6b_linking_contract_https_only_single_event_and_states_preserved __
+---------------------------- Captured stdout setup -----------------------------
+
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+=========================== short test summary info ============================
+PASSED tests/db/test_p3_candidate_history_proposal.py::test_flow_6b_linking_contract_https_only_single_event_and_states_preserved
+FLOW6B_EXIT=0
+........................................................................ [ 25%]
+........................................................................ [ 50%]
+........................................................................ [ 75%]
+......................................................................   [100%]
+[internpilot pg harness] binaries /opt/homebrew/opt/postgresql@16/bin → server 16.15 (Homebrew)
+PYTEST_EXIT=0

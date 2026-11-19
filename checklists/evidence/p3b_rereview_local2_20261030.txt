@@ -1,0 +1,12 @@
+## Ruff
+All checks passed!
+RUFF_EXIT=0
+## mypy
+Success: no issues found in 10 source files
+MYPY_EXIT=0
+## pytest
+........................................................................ [ 43%]
+........................................................................ [ 87%]
+.....................                                                    [100%]
+[internpilot pg harness] binaries /opt/homebrew/Cellar/postgresql@16/16.15_1/bin → server 16.15 (Homebrew)
+PYTEST_EXIT=0

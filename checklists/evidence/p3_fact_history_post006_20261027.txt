@@ -1,0 +1,96 @@
+facts matching 'Prompt Engineering': 1 (owner-scoped total: 45)
+
+== fact 36a70431… [skill] “Prompt Engineering [ACADEMIC] — LLM-assisted academic workfl…” provenance=T2-candidate:Conversation and user confirmations through 2026-10-26
+   now: verified=False trust=self_reported review_state=left_unverified corroboration=none document=none last_reviewed_at=2026-10-26 15:47:44.557786+00:00
+   evidence_fact_reviews rows: 7 (append-only; UPDATE/DELETE refused by trigger)
+   #5 2026-10-26 15:30:18+0000 accept           owner   verified False->True trust self_reported->owner_attested state pending->accepted corr none->none doc -->- note=None no excerpt
+   #6 2026-10-26 15:32:40+0000 unverify         owner   verified True->False trust owner_attested->cv_reported state accepted->pending corr none->none doc -->- note=None no excerpt
+   #7 2026-10-26 15:32:53+0000 accept           owner   verified False->True trust cv_reported->owner_attested state pending->accepted corr none->none doc -->- note=None no excerpt
+   #8 2026-10-26 15:38:33+0000 unverify         owner   verified True->False trust owner_attested->cv_reported state accepted->pending corr none->none doc -->- note=None no excerpt
+   #9 2026-10-26 15:42:26+0000 reject           owner   verified False->False trust cv_reported->cv_reported state pending->rejected corr none->none doc -->- note=None no excerpt
+   #10 2026-10-26 15:47:44+0000 leave_unverified owner   verified False->False trust cv_reported->cv_reported state rejected->left_unverified corr none->none doc -->- note='uat-final' no excerpt
+   #11 2026-10-27 01:34:42+0000 direct_update    service verified False->False trust cv_reported->self_reported state left_unverified->left_unverified corr none->none doc -->- note=None no excerpt
+   audit_events rows: 10
+   #86 2026-10-26 15:30:18+0000 owner   fact_verified          decision=None corroboration=None
+   #87 2026-10-26 15:30:18+0000 owner   fact_reviewed          decision=accept corroboration=none
+   #88 2026-10-26 15:32:40+0000 owner   fact_unverified        decision=None corroboration=None
+   #89 2026-10-26 15:32:40+0000 owner   fact_reviewed          decision=unverify corroboration=None
+   #90 2026-10-26 15:32:53+0000 owner   fact_verified          decision=None corroboration=None
+   #91 2026-10-26 15:32:53+0000 owner   fact_reviewed          decision=accept corroboration=none
+   #92 2026-10-26 15:38:33+0000 owner   fact_unverified        decision=None corroboration=None
+   #93 2026-10-26 15:38:33+0000 owner   fact_reviewed          decision=unverify corroboration=None
+   #94 2026-10-26 15:42:26+0000 owner   fact_reviewed          decision=reject corroboration=None
+   #95 2026-10-26 15:47:44+0000 owner   fact_reviewed          decision=leave_unverified corroboration=None
+
+owner-wide: verified=0 independent=0 reviewed(review_state<>'pending')=1 review rows=23
+facts matching 'Fictional Exchange': 11 (owner-scoped total: 45)
+
+== fact 592a9279… [experience] “Head of Growth, Exchange at Fictional Exchange (2026-01–present): Cust…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=linked 9236c3af… last_reviewed_at=2026-10-26 15:13:00.136220+00:00
+   evidence_fact_reviews rows: 4 (append-only; UPDATE/DELETE refused by trigger)
+   #1 2026-10-26 15:12:40+0000 accept           owner   verified False->False trust cv_reported->cv_reported state pending->pending corr none->none doc -->9236c3af note=None excerpt len=43 sha=a17adcdcbf4b loc=None confirms=(False,False,False)
+   #2 2026-10-26 15:12:40+0000 accept           owner   verified False->True trust cv_reported->document_backed state pending->accepted corr none->none doc 9236c3af->9236c3af note=None excerpt len=43 sha=a17adcdcbf4b loc=None confirms=(False,False,False)
+   #3 2026-10-26 15:12:40+0000 accept           owner   verified True->True trust document_backed->document_backed state accepted->accepted corr none->cv_match doc 9236c3af->9236c3af note=None excerpt len=43 sha=a17adcdcbf4b loc=None confirms=(False,False,False)
+   #4 2026-10-26 15:13:00+0000 unverify         owner   verified True->False trust document_backed->cv_reported state accepted->pending corr cv_match->none doc 9236c3af->9236c3af note=None no excerpt
+   audit_events rows: 5
+   #81 2026-10-26 15:12:40+0000 owner   fact_document_linked   decision=None corroboration=None
+   #82 2026-10-26 15:12:40+0000 owner   fact_verified          decision=None corroboration=None
+   #83 2026-10-26 15:12:40+0000 owner   fact_reviewed          decision=accept corroboration=cv_match
+   #84 2026-10-26 15:13:00+0000 owner   fact_unverified        decision=None corroboration=None
+   #85 2026-10-26 15:13:00+0000 owner   fact_reviewed          decision=unverify corroboration=None
+
+== fact b8765217… [project] “Fictional Exchange community programme: 500+ influencers; 2000+ content…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 0 (append-only; UPDATE/DELETE refused by trigger)
+   audit_events rows: 0
+
+== fact 49978620… [skill] “Growth Strategy [PROFESSIONAL] — Growth leadership roles at …” provenance=T2-candidate:Conversation and user confirmations through 2026-10-26
+   now: verified=False trust=self_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 1 (append-only; UPDATE/DELETE refused by trigger)
+   #12 2026-10-27 01:34:42+0000 direct_update    service verified False->False trust cv_reported->self_reported state pending->pending corr none->none doc -->- note=None no excerpt
+   audit_events rows: 0
+
+== fact bab178ba… [experience] “Product Marketing Lead at Fictional Exchange (2022-01–2022-12): GTM fo…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 0 (append-only; UPDATE/DELETE refused by trigger)
+   audit_events rows: 0
+
+== fact 73deaaaf… [experience] “Digital Marketing / Influencer Manager at Fictional Exchange (2020-09–…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 0 (append-only; UPDATE/DELETE refused by trigger)
+   audit_events rows: 0
+
+== fact 10c1843e… [achievement] “Fictional Exchange community programme: Influencers 500+ people (2020-2…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 0 (append-only; UPDATE/DELETE refused by trigger)
+   audit_events rows: 0
+
+== fact 3edec758… [achievement] “Fictional Exchange community programme: Educational content 2000+ piece…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 0 (append-only; UPDATE/DELETE refused by trigger)
+   audit_events rows: 0
+
+== fact 410917ad… [achievement] “Fictional Exchange community programme: Views 50000000+ views (2020-202…” provenance=T3:university Resume V3; candidate CV history
+   now: verified=False trust=cv_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 0 (append-only; UPDATE/DELETE refused by trigger)
+   audit_events rows: 0
+
+== fact 17670868… [skill] “Performance Marketing [PROFESSIONAL] — Fictional Exchange, Fictional App an…” provenance=T2-candidate:Conversation and user confirmations through 2026-10-26
+   now: verified=False trust=self_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 1 (append-only; UPDATE/DELETE refused by trigger)
+   #13 2026-10-27 01:34:42+0000 direct_update    service verified False->False trust cv_reported->self_reported state pending->pending corr none->none doc -->- note=None no excerpt
+   audit_events rows: 0
+
+== fact 3562d23c… [skill] “Product Marketing [PROFESSIONAL] — Fictional Exchange Lending and Liqu…” provenance=T2-candidate:Conversation and user confirmations through 2026-10-26
+   now: verified=False trust=self_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 1 (append-only; UPDATE/DELETE refused by trigger)
+   #14 2026-10-27 01:34:42+0000 direct_update    service verified False->False trust cv_reported->self_reported state pending->pending corr none->none doc -->- note=None no excerpt
+   audit_events rows: 0
+
+== fact 7db2c760… [skill] “Fintech and Digital Assets [PROFESSIONAL] — Fictional Exchange and Coi…” provenance=T2-candidate:Conversation and user confirmations through 2026-10-26
+   now: verified=False trust=self_reported review_state=pending corroboration=none document=none last_reviewed_at=None
+   evidence_fact_reviews rows: 1 (append-only; UPDATE/DELETE refused by trigger)
+   #21 2026-10-27 01:34:42+0000 direct_update    service verified False->False trust cv_reported->self_reported state pending->pending corr none->none doc -->- note=None no excerpt
+   audit_events rows: 0
+
+owner-wide: verified=0 independent=0 reviewed(review_state<>'pending')=1 review rows=23

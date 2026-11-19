@@ -1,0 +1,58 @@
+P3-B real-data UAT (READ-ONLY) — now=2026-10-28T16:00:00+00:00 library=p3b-0.1.0 profile=9207811d… version=4 facts=45
+sample: S1 (open ∩ singapore ∩ internship) = 4; S2 (singapore ∩ JD present) = 14; selected = 14 (cap 20, union ordered by canonical_key)
+provenance: jobs/job_sources (P2 scout), candidate_profiles latest version, evidence_facts (005/006 columns), prior_opportunities (004); posting windows/durations NOT parsed
+f5263717… key=greenhouse:anthropic:5448886008          Anthropic              “Finance & Strategy, Deal Strategy - APAC”
+     needs_review avail=available excluded=False score=64.39  conf=low    G1=u G2=u G3=p G4=u G5=u G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+a9134e5b… key=greenhouse:databricks:8585188002         Databricks             “Strategic DNB Hunter Account Executive (China)”
+     needs_review avail=available excluded=False score=34.22  conf=low    G1=u G2=u G3=p G4=u G5=u G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+0e7965fa… key=greenhouse:stripe:7960875                Stripe                 “Deal Pricing Strategist, APAC”
+     needs_review avail=available excluded=False score=44.89  conf=low    G1=u G2=u G3=p G4=u G5=u G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+fac24969… key=greenhouse:stripe:8081423                Stripe                 “Product Strategy & Operations APAC”
+     needs_review avail=available excluded=False score=67.67  conf=low    G1=u G2=u G3=p G4=u G5=u G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+d7a1bcd1… key=greenhouse:stripe:8130883                Stripe                 “Software Engineer, Intern”
+     needs_review avail=available excluded=False score=55.0   conf=low    G1=u G2=u G3=p G4=u G5=p G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: - | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+7a19b0e0… key=greenhouse:stripe:8160776                Stripe                 “Software Engineer, New Grad”
+     needs_review avail=available excluded=False score=50.11  conf=low    G1=u G2=u G3=p G4=u G5=p G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: - | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+5e17b52a… key=greenhouse:stripe:8186367                Stripe                 “Integration Reliability Engineer Intern, Technic”
+     needs_review avail=available excluded=False score=63.33  conf=low    G1=u G2=u G3=p G4=u G5=p G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: - | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+93f77d25… key=greenhouse:stripe:8186442                Stripe                 “Financial Data Analyst Intern, Technical Operati”
+     needs_review avail=available excluded=False score=63.33  conf=low    G1=u G2=u G3=p G4=u G5=p G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: - | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+57c944f2… key=greenhouse:stripe:8195058                Stripe                 “Fraud Strategist”
+     needs_review avail=available excluded=False score=52.78  conf=low    G1=u G2=u G3=p G4=u G5=u G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+b82e0bcb… key=greenhouse:stripe:8230296                Stripe                 “Data Analyst, Global Growth”
+     needs_review avail=available excluded=False score=62.0   conf=low    G1=u G2=u G3=p G4=u G5=u G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+3f86a585… key=lever:palantir:2458ba08-de79-4e8f-b553-0 Palantir               “Software Engineer, New Grad”
+     ineligible   avail=available excluded=False score=46.0   conf=low    G1=u G2=u G3=p G4=u G5=f G6=p G7=p G8=p G9=u
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5', 'G9'] | next: do not apply — actual eligibility failure: G5 Role type — classified as a non-internship role [posting_applica
+5f6f071b… key=lever:palantir:3531977a-9b2f-40a0-a486-4 Palantir               “Software Engineer, Internship”
+     needs_review avail=available excluded=False score=46.0   conf=low    G1=u G2=u G3=p G4=u G5=p G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: - | next: resolve the open gates before applying — Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E
+5923cfb7… key=lever:palantir:6ed76ce8-4156-4b60-b120-4 Palantir               “Administrative Business Partner”
+     ineligible   avail=available excluded=False score=32.47  conf=low    G1=u G2=u G3=p G4=u G5=f G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: do not apply — actual eligibility failure: G5 Role type — classified as a non-internship role [posting_applica
+863b1fca… key=lever:palantir:c80690ca-704b-46c2-9d95-e Palantir               “Production Engineer - Database Operations”
+     ineligible   avail=available excluded=False score=32.11  conf=low    G1=u G2=u G3=p G4=u G5=f G6=p G7=p G8=p G9=p
+     candidate-side gaps: ['G1', 'G2', 'G4'] | job-side gaps: ['G5'] | next: do not apply — actual eligibility failure: G5 Role type — classified as a non-internship role [posting_applica
+
+distribution: eligible=0 needs_review=11 ineligible=3 | availability: {'available': 14} | owner_excluded: 0
+most common unresolved gates: G1 Work authorisation = unknown ×14; G2 School internship eligibility = unknown ×14; G4 Availability window = unknown ×14; G5 Role type = unknown ×6; G5 Role type = fail ×3; G9 Posting-specific requirements = unknown ×1
+most common missing candidate evidence: G1: work authorisation not established: work_auth_status, E1, E2 not confirmed ×14; G2: school internship eligibility not established: school_eligibility_status, E3, E4 not confi ×14; G4: availability dates not set ×14; skills: no recorded fact mentions: abilities, about, accuracy, across, addresses, advancing, agenc ×1; skills: no recorded fact mentions: about, access, account, accounts, acquire, adidas, affiliation, ×1; skills: no recorded fact mentions: about, accelerate, accept, achieve, across, actively, activitie ×1
+most common missing job information: G5: role type not classified and not stated ×6; G5: classified as a non-internship role ×3; G9: the posting states requirement(s) in: citizenship_or_residency — not checked against your  ×1
+actions ranked by evaluations whose uncertainty they could resolve (collecting evidence does not by itself pass a gate; the check is re-run on the new evidence):
+    14  [candidate] Confirm E1 (residency basis) and E2 (pass validity) on Profile ▸ E1–E11 with a document or official source, then record 
+    14  [candidate] Confirm E3 and E4 with the university internship policy (official source) or the programme office letter (document), then recor
+    14  [candidate] Set availability start/end on Profile (hard statuses) and confirm E5
+     6  [job] Open the posting and confirm it is an internship; classify it on the Jobs page
+     1  [job] Confirm your E1 basis satisfies the stated citizenship/residency/pass requirement
+
+safeguards: read-only transaction (default_transaction_read_only=on); 0 rows written; 0 model calls; evaluations not persisted; 14 evaluation(s)
