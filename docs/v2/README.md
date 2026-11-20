@@ -16,6 +16,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [09_FINAL_PRE_MERGE_CHECKS.md](09_FINAL_PRE_MERGE_CHECKS.md) | Final checks: experience rule, EU boards, diff, flags, privacy, rollback |
 | [10_SANITIZED_INTEGRATION_REPORT.md](10_SANITIZED_INTEGRATION_REPORT.md) | Sanitized integration branch: method, live-read rule, privacy scan, equivalence, merge |
 | [11_P44_GATE_A_REPORT.md](11_P44_GATE_A_REPORT.md) | P4.4 Gate A: database target safety, upload verification, 007 validation tooling, offline rehearsal, G-B procedure |
+| [12_P44_GATE_B_REPORT.md](12_P44_GATE_B_REPORT.md) | P4.4 Gate B: disposable Singapore staging project, explicit identity + `verify-full` TLS, read-only connection check, G-C steps |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
