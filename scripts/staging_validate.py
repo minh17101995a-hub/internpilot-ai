@@ -519,7 +519,13 @@ def expected_baseline_changes(exp: dict[str, Any]) -> dict[str, dict[str, list[A
 
 def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *,
                    expected_fp: str, resume: bool = False) -> None:
-    say("## baseline (001-006)" + (" — resume" if resume else ""))
+    say("## baseline (001-006)" + (" — resume" if resume else "") + ("" if execute else " — dry run"))
+    if not execute:                                   # this session cannot write during a dry run: the server enforces it
+        conn.execute("set session characteristics as transaction read only")
+        ro = conn.execute("show transaction_read_only").fetchone()[0]
+        if not check("dry run: this session is read-only (the server refuses any write from it)", ro == "on",
+                     f"transaction_read_only={ro}"):
+            return
     pending_want = baseline_preconditions(conn, target, expected_fp, resume=resume)
     if pending_want is None:
         say("REFUSED: preconditions failed; nothing was pushed")
