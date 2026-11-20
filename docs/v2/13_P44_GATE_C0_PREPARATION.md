@@ -2,7 +2,8 @@
 
 20 Nov 2026 · local branch `p44/staging-validation`, code commit
 `73351ae4adc4202e47361542cd190a3f8786b5c7` (`73351ae`); this report is in the following docs commit. Nothing was
-pushed, merged or deployed. No hosted database was contacted during G-C0.
+pushed, merged or deployed. No hosted database was contacted during G-C0. Follow-up for the owner's G-C1 review:
+code commit `a9497e095e440d192a814852d3b25e4f4ea4553c` (`a9497e0`), section 10; the commands in section 7 use it.
 
 **Decision: READY FOR G-C1 APPROVAL.**
 
@@ -402,7 +403,7 @@ pre-connection check), and three refusals before connecting.
 Run in the owner's macOS Terminal only, each after its own approval. Prepare once:
 
 ```bash
-cd /private/tmp/internpilot-p44-73351ae        # export of 73351ae (delivered with this report)
+cd /private/tmp/internpilot-p44-a9497e0        # export of a9497e0 (section 10)
 REPO=~/code/internpilot-ai
 ENVF=$REPO/private/internpilot2/staging/staging.env
 REF=<the approved staging ref, fhes…>           # type it; it must equal the approval
@@ -485,3 +486,40 @@ $V --phase baseline --expect-server-fingerprint $FP --resume-baseline    # dry r
 3. **Afterwards (not requested now):** whether to apply proposal 009 to staging as its own step with its own
    approval, before any 007 work. Production would need a separate plan with a rollback generated from its own
    grants.
+
+## 10. Addendum: G-C1 review (code commit `a9497e0`)
+
+The owner accepted G-C0 and approved the G-C1 **dry run only**, asking for proof of the fingerprint's origin and of
+"no writes". `a9497e0` makes the dry run prove both on its own, within its one approved, read-only connection:
+
+- **Fingerprint provenance, checked before connecting.**
+  - `--expect-server-fingerprint` must equal the `server_fingerprint_sha256` of the passing read-only connect check
+    for the approved identity: every check passed, READ ONLY, no transaction id, over TLS.
+  - In G-B that value was read from the database itself, as SHA-256 of `pg_control_system().system_identifier`.
+    It came from `connect_20261120T082019Z.json`: 16/16 PASS, identity `25ffba58…`, the same identity as the
+    approval.
+  - With no such evidence, or a different value, the command is refused and no connection is opened.
+  - Inside the transaction, the server's live answer must equal the same value again.
+- **No-write proof** (bootstrap and rollback dry runs):
+  - the connection is read-only from its first statement;
+  - the evidence records `transaction_read_only=on`;
+  - the snapshot digest is identical before and after (the G-B connect snapshot: catalogue, roles, extensions,
+    policies, default privileges, event triggers, publications, bucket/object/user counts);
+  - `txid_current_if_assigned()` is null;
+  - a note says whether the snapshot still equals the one recorded in G-B (`812280e0e244…`), i.e. whether the
+    project is unchanged since then.
+- **Exact planned statements.** The dry run prints and records the statements the execute step would run, with this
+  project's ref and fingerprint. They are built from the same constants and helper as the execute path.
+- **New blocking checks** (dry run and execute), so the marker stays out of reach:
+  - anon, authenticated and service_role inherit nothing from `postgres`, `pg_read_all_data` or
+    `pg_write_all_data`;
+  - no schema-wide default privileges of `postgres` give PUBLIC or the API roles new tables or sequences.
+- **Evidence (`a9497e0`):**
+  - worker 608 passed, 1 skipped;
+  - DB on PostgreSQL 17: legacy 271 passed; 2026 + 009 270 passed and 1 expected failure; legacy + 009 the same;
+    2026 without 009 250 passed with the 20 documented compatibility failures;
+  - DB on PostgreSQL 16, legacy: 267 passed, 4 skipped;
+  - lint and types clean;
+  - rehearsal 32/32 (new steps: dry-run no-write proof; refusal without connect evidence; control with matching
+    evidence).
+
