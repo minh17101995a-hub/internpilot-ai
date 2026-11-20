@@ -18,6 +18,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [11_P44_GATE_A_REPORT.md](11_P44_GATE_A_REPORT.md) | P4.4 Gate A: database target safety, upload verification, 007 validation tooling, offline rehearsal, G-B procedure |
 | [12_P44_GATE_B_REPORT.md](12_P44_GATE_B_REPORT.md) | P4.4 Gate B: disposable Singapore staging project, explicit identity + `verify-full` TLS, read-only connection check, G-C steps |
 | [13_P44_GATE_C0_PREPARATION.md](13_P44_GATE_C0_PREPARATION.md) | P4.4 Gate C0: marker bootstrap and rollback, baseline 001-006 plan, CLI TLS verdict, least-privilege matrix and proposal 009, offline rehearsal, G-C1/G-C2 commands |
+| [14_P44_GATE_C1_BOOTSTRAP_REPORT.md](14_P44_GATE_C1_BOOTSTRAP_REPORT.md) | P4.4 Gate C1: staging marker bootstrap executed (bootstrap id, 44/44 checks, marker-only change), undo, G-C2 readiness |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
