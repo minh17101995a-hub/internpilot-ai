@@ -112,10 +112,15 @@ def pg_dsn(request):
     if target is not None:
         # Hosted mode: only the approved disposable staging project, recognised by its marker on the database itself.
         # Migrations were applied by the Supabase CLI; every test still runs in a rolled-back transaction.
-        from internpilot.targets import TargetRefused, verify_staging_connection
+        from internpilot.targets import (
+            TargetRefused,
+            assert_connected_as,
+            verify_staging_connection,
+        )
 
         with psycopg.connect(target.dsn, autocommit=True) as c:
             try:
+                assert_connected_as(c, target)
                 verify_staging_connection(c, target, expect="marked")
             except TargetRefused as e:
                 pytest.exit(f"REFUSED: {e}", returncode=4)

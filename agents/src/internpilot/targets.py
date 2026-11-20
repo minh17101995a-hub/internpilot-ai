@@ -8,7 +8,9 @@ Two kinds of write target exist:
 * ``StagingTarget``: the owner's disposable Supabase project. It is configured only in an explicit staging env file
   that uses ``STAGING_*`` names, approved by the owner (the approval records the project's identity), never one of the
   known production identifiers, and recognised on the database itself: empty before the baseline, carrying the staging
-  marker after it.
+  marker after it. Every command that connects to it also names the project ref (``--expect-ref``), connects with an
+  explicit host, port, user and database over TLS, and checks on the open connection that libpq did not fall back to
+  anything else (P4.4 G-B).
 
 The production env files (``agents/.env``, ``apps/web/.env.local``) are never used as a staging target or as staging
 credentials. They are read only to add their project identifiers to the production denylist.
@@ -23,15 +25,17 @@ import ipaddress
 import json
 import os
 import re
+import subprocess
 import urllib.parse
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
 
+UTC = timezone.utc  # noqa: UP017 - the owner runs these tools with whatever Python is at hand (3.10 to 3.14)
 REF_RE = re.compile(r"^[a-z0-9]{20}$")
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 SUPABASE_DIRECT_HOST = re.compile(r"^db\.([a-z0-9]{20})\.supabase\.co$")
@@ -52,6 +56,12 @@ STAGING_API_KEYS = ("STAGING_SUPABASE_URL", "STAGING_SECRET_KEY", "STAGING_PUBLI
 DENYLIST_FILE = Path("private/internpilot2/targets/production_targets.json")
 APPROVAL_FILE = Path("private/internpilot2/staging/APPROVED_TARGET.json")
 LIBPQ_ENV = ("PGHOST", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")
+# A staging connection string must be complete and encrypted: no libpq defaults, no plaintext fallback, session mode.
+STAGING_SSLMODES = frozenset({"require", "verify-ca", "verify-full"})
+STAGING_PORT = "5432"          # Session pooler or direct connection; the transaction pooler (6543) breaks session checks
+PASSWORD_PLACEHOLDERS = ("replace_with", "your-password", "your-database-password", "<password>")
+# Never handed to the Supabase CLI: anything that could carry production credentials or redirect a connection.
+CLI_ENV_DROP = re.compile(r"^(SUPABASE_|PG|NEXT_PUBLIC_SUPABASE_|INTERNPILOT_)|^DATABASE_URL$")
 # The Supabase CLI that applied migrations 003-006 to the live project (P2/P3 evidence). Pinned: an unpinned `npx supabase`
 # resolves to whatever is newest (3.x at the time of P4.4 G-A, a major version change). Change only with a recorded test run.
 SUPABASE_CLI_VERSION = "2.122.0"
@@ -59,10 +69,11 @@ SUPABASE_CLI = f"supabase@{SUPABASE_CLI_VERSION}"
 
 
 def supabase_cli_env(base: dict[str, str] | None = None) -> dict[str, str]:
-    """Environment for `npx supabase@<pin>`: npx may install exactly the pinned package without an interactive prompt."""
-    env = dict(os.environ if base is None else base)
+    """Environment for `npx supabase@<pin>`: npx may install exactly the pinned package without an interactive prompt.
+    The target is only ever --db-url: no Supabase, libpq or database variable from the caller's shell is passed on
+    (no platform token, no PGPASSWORD/PGHOST, no production URL)."""
+    env = {k: v for k, v in (os.environ if base is None else base).items() if not CLI_ENV_DROP.match(k)}
     env["npm_config_yes"] = "true"
-    env.pop("SUPABASE_ACCESS_TOKEN", None)   # db push with --db-url needs no platform token; never pass one along
     return env
 
 
@@ -166,6 +177,20 @@ def scrub(text: str, secrets: list[str]) -> str:
     for s in sorted(secrets, key=len, reverse=True):
         text = text.replace(s, "<redacted>")
     return text
+
+
+def password_state(dsn: str) -> Literal["set", "placeholder", "missing"]:
+    """Whether the connection string carries a real password, without ever returning it."""
+    try:
+        raw = conninfo_to_dict(dsn).get("password")
+    except ProgrammingError:
+        return "missing"
+    pw = "" if raw is None else str(raw)
+    if not pw:
+        return "missing"
+    if any(p in pw.lower() for p in PASSWORD_PLACEHOLDERS) or (pw.startswith("[") and pw.endswith("]")):
+        return "placeholder"
+    return "set"
 
 
 def encode_db_url(u: str) -> str:
@@ -376,6 +401,17 @@ def load_staging(env_file: Path | str | None, root: Path, *, need_api: bool = Fa
         raise TargetRefused(f"refusing the staging target: {why}")
     if api_url and (project_ref_of_url(api_url) or "") in deny.refs:
         raise TargetRefused("refusing the staging API URL: its project is on the production denylist")
+    # only after the production checks: a live identifier is always reported as such
+    parts = {k: ("" if v is None else str(v)) for k, v in conninfo_to_dict(dsn).items()}
+    implicit = [k for k in ("port", "user", "dbname") if not parts.get(k)]
+    if implicit:
+        raise TargetRefused("STAGING_DATABASE_URL must name " + ", ".join(implicit) + " explicitly (no libpq defaults)")
+    if parts["port"] != STAGING_PORT:
+        raise TargetRefused("STAGING_DATABASE_URL must use port 5432 (Session pooler or direct connection); "
+                            "the transaction pooler on 6543 is refused")
+    if parts.get("sslmode") not in STAGING_SSLMODES:
+        raise TargetRefused("STAGING_DATABASE_URL must end with ?sslmode=require (or verify-full): encrypted, "
+                            "with no plaintext fallback")
     owner = env.get("STAGING_OWNER_USER_ID")
     return StagingTarget(ref, ident, dsn, path, api_url, env.get("STAGING_SECRET_KEY"), env.get("STAGING_PUBLISHABLE_KEY"), owner)
 
@@ -398,10 +434,50 @@ def check_approval(target: StagingTarget, root: Path) -> None:
                             + "); re-approve it explicitly or restore the approved configuration")
 
 
-def resolve_staging(env_file: Path | str | None, root: Path, *, need_api: bool = False) -> StagingTarget:
+def resolve_staging(env_file: Path | str | None, root: Path, *, expect_ref: str | None,
+                    need_api: bool = False) -> StagingTarget:
+    """For every command that connects: the project is named twice (the env file and --expect-ref), both agree with
+    the owner's approval, and the database password has been filled in by the owner."""
     target = load_staging(env_file, root, need_api=need_api)
+    if not expect_ref or not expect_ref.strip():
+        raise TargetRefused("name the staging project explicitly: --expect-ref <project ref> "
+                            "(INTERNPILOT_STAGING_REF for pytest)")
+    if expect_ref.strip().lower() != target.project_ref:
+        raise TargetRefused("--expect-ref names a different project than the staging env file; nothing was done")
     check_approval(target, root)
+    state = password_state(target.dsn)
+    if state != "set":
+        raise TargetRefused(f"the staging database password is {state} in the staging env file; the owner fills it "
+                            "in there, never in chat")
     return target
+
+
+def assert_connected_as(conn: Any, target: StagingTarget) -> None:
+    """The client side of an open connection is exactly the approved endpoint, over TLS. libpq can fall back (another
+    host, environment defaults, plaintext under sslmode=prefer); this proves on the live connection that it did not."""
+    info = conn.info
+    got = {"host": str(info.host or "").lower(), "port": str(info.port or ""), "user": str(info.user or ""),
+           "dbname": str(info.dbname or "")}
+    want = {"host": target.identity.host or "", "port": target.identity.port or "", "user": target.identity.user or "",
+            "dbname": target.identity.dbname or ""}
+    differ = [k for k in want if got[k] != want[k]]
+    if differ:
+        raise TargetRefused("the open connection is not the approved staging endpoint (" + ", ".join(differ) + " differ)")
+    if not getattr(conn.pgconn, "ssl_in_use", False):
+        raise TargetRefused("the staging connection is not encrypted (TLS is not in use)")
+
+
+def checked_repo_root(path: str | Path) -> Path:
+    """A --repo-root given on the command line (tools run from an exported copy of the branch): an InternPilot checkout
+    whose private/ folder is git-ignored, so staging settings and evidence can never be committed."""
+    p = Path(path).expanduser().resolve()
+    if not (p / ".git").exists() or not (p / "agents").is_dir() or not (p / "supabase" / "migrations").is_dir():
+        raise TargetRefused("--repo-root is not an InternPilot repository checkout")
+    r = subprocess.run(["git", "-C", str(p), "check-ignore", "-q", "private/internpilot2/staging/staging.env"],
+                       capture_output=True, check=False, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+    if r.returncode != 0:
+        raise TargetRefused("--repo-root: private/ is not git-ignored in that checkout; refusing to keep staging files there")
+    return p
 
 
 def write_approval(target: StagingTarget, root: Path, *, confirm_ref: str, replace: bool = False) -> Path:
@@ -494,6 +570,7 @@ def verify_write_target(conn: Any, target: WriteTarget | None) -> None:
     if isinstance(target, LocalTarget):
         assert_local_connection(conn)
     elif isinstance(target, StagingTarget):
+        assert_connected_as(conn, target)
         verify_staging_connection(conn, target, expect="marked")
     else:
         raise TargetRefused("no verified write target")

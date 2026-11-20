@@ -2,7 +2,7 @@
 """Hosted validation against the owner's DISPOSABLE STAGING Supabase project only (docs/PHASE_ACCEPTANCE.md P1-03,
 T21, T22, P1-10; P4.4 G-E).
 
-    agents/.venv/bin/python scripts/hosted_check.py --staging-env private/internpilot2/staging/staging.env
+    agents/.venv/bin/python scripts/hosted_check.py --staging-env private/internpilot2/staging/staging.env --expect-ref <ref>
 
 P4.4 G-A: this script writes (test users, a temporary app owner, an uploaded object, audit cleanup), so it runs only
 against the owner-approved staging target (internpilot.targets): explicit staging env file with STAGING_* names, not on
@@ -37,7 +37,14 @@ import psycopg
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents" / "src"))
-from internpilot.targets import TargetRefused, resolve_staging, scrub, verify_staging_connection
+from internpilot.targets import (
+    TargetRefused,
+    assert_connected_as,
+    checked_repo_root,
+    resolve_staging,
+    scrub,
+    verify_staging_connection,
+)
 
 RESULTS: list[tuple[str, bool, str]] = []
 SECRETS: list[str] = []
@@ -79,10 +86,13 @@ class Api:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="hosted checks on the approved disposable staging project")
-    ap.add_argument("--staging-env", default=os.environ.get("INTERNPILOT_STAGING_ENV"), help="explicit staging env file")
+    ap.add_argument("--staging-env", help="explicit staging env file (no environment-variable default)")
+    ap.add_argument("--expect-ref", help="the approved staging project ref, typed for this command")
+    ap.add_argument("--repo-root", help="the checkout whose private/ folder holds the staging files")
     a = ap.parse_args(argv)
     try:
-        target = resolve_staging(a.staging_env, ROOT, need_api=True)
+        root = checked_repo_root(a.repo_root) if a.repo_root else ROOT
+        target = resolve_staging(a.staging_env, root, expect_ref=a.expect_ref, need_api=True)
     except TargetRefused as e:
         print(f"REFUSED: {e}")
         return 2
@@ -104,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     object_key: str | None = None
     conn = psycopg.connect(dsn, autocommit=True, connect_timeout=15)
     try:
+        assert_connected_as(conn, target)                           # the open connection is the approved endpoint
         verify_staging_connection(conn, target, expect="marked")   # before any write: the database proves it is staging
     except TargetRefused as e:
         conn.close()

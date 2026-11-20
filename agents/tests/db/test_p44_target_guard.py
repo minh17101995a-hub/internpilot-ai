@@ -109,3 +109,82 @@ def test_replay_still_refuses_remote_servers_by_default():
         sync_store(Remote(), Store())
     assert issubclass(NotLocalDatabase, TargetRefused)
     assert STAGING_MARKER == "disposable-staging"
+
+
+# ---- G-B: the connection check is read-only on the server's own terms ------------------------------------------------
+LOCAL_PW = "Local-Secret-Pw-55"
+
+
+def _load_validator():
+    import importlib.util
+    import sys
+
+    path = Path(__file__).resolve().parents[3] / "scripts" / "staging_validate.py"
+    spec = importlib.util.spec_from_file_location("staging_validate", path)
+    assert spec and spec.loader
+    m = importlib.util.module_from_spec(spec)
+    sys.modules["staging_validate"] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+class _FreshDb:
+    def __init__(self, pg_dsn: str):
+        if "127.0.0.1" not in pg_dsn:
+            pytest.skip("needs the local throwaway cluster")
+        self.name = "p44_gb_" + uuid.uuid4().hex[:8]
+        self.admin = pg_dsn.replace("dbname=internpilot_test", "dbname=postgres")
+        self.dsn = pg_dsn.replace("dbname=internpilot_test", f"dbname={self.name}")
+
+    def __enter__(self) -> str:
+        with psycopg.connect(self.admin, autocommit=True) as c:
+            c.execute(f"create database {self.name}")
+        return self.dsn
+
+    def __exit__(self, *_exc) -> None:
+        with psycopg.connect(self.admin, autocommit=True) as c:
+            c.execute(f"drop database {self.name}")
+
+
+def test_connect_phase_is_one_read_only_transaction_and_changes_nothing(pg_dsn, tmp_path, capsys):
+    import json
+
+    sv = _load_validator()
+    with _FreshDb(pg_dsn) as dsn:
+        rc = sv.main(["--phase", "connect", "--local-dsn", f"{dsn} password={LOCAL_PW}", "--evidence-dir", str(tmp_path)])
+        out = capsys.readouterr().out
+        assert rc == 0, out
+        assert "READ ONLY transaction" in out and "nothing was written" in out and "[FAIL]" not in out
+        files = list(tmp_path.glob("connect_*.json"))
+        assert len(files) == 1
+        text = files[0].read_text(encoding="utf-8")
+        ev = json.loads(text)
+        assert ev["read_only"] is True and ev["txid_assigned"] is None and ev["failed"] == 0
+        assert ev["snapshot_digest_before"] == ev["snapshot_digest_after"] and ev["state"] == "empty"
+        assert LOCAL_PW not in out and LOCAL_PW not in text
+        with psycopg.connect(dsn, autocommit=True) as c:      # and the database is still empty afterwards
+            assert staging_state(c)[0] == "empty"
+
+
+def test_connect_phase_cannot_write_even_if_its_code_tried(pg_dsn, tmp_path, capsys, monkeypatch):
+    sv = _load_validator()
+
+    def sneaky(conn):
+        conn.execute("create table public.p44_must_not_exist(x int)")
+        return {}
+
+    monkeypatch.setattr(sv, "connect_snapshot", sneaky)
+    with _FreshDb(pg_dsn) as dsn:
+        rc = sv.main(["--phase", "connect", "--local-dsn", dsn, "--evidence-dir", str(tmp_path)])
+        out = capsys.readouterr().out
+        assert rc == 1 and "[FAIL] database connection and statements" in out and "read-only transaction" in out
+        with psycopg.connect(dsn, autocommit=True) as c:
+            assert c.execute("select to_regclass('public.p44_must_not_exist')").fetchone()[0] is None
+
+
+def test_default_grants_for_new_public_tables_are_reported(db):
+    sv = _load_validator()
+    rows = [list(r) for r in db.execute(sv.CONNECT_SNAPSHOT_SQL["default_acl"]).fetchall()]
+    grants = sv.public_table_defaults(rows)
+    assert grants.get("postgres") == ["anon", "authenticated", "service_role"]   # the stub reproduces the legacy default
+    assert sv.public_table_defaults([["postgres", "public", "r", "{postgres=arwdDxt/postgres}"]]) == {"postgres": []}

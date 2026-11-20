@@ -3,10 +3,11 @@
 Both steps are blocked: name lookups (DNS is itself outbound traffic) and connections. Blocking the lookup also makes the
 result the same with or without a resolver, so the offline suite is reproducible (P4.1).
 
-Hosted mode (P4.4 G-A): only the owner's approved, disposable staging project can be reached, named by
-INTERNPILOT_STAGING_ENV (an explicit staging env file) and checked by `internpilot.targets` before the session starts.
-A bare INTERNPILOT_HOSTED_DSN, a production identifier, an unapproved or changed target ends the session with exit
-code 4 before any test runs. Even then only the staging hosts are reachable; every other host stays blocked.
+Hosted mode (P4.4 G-A, G-B): only the owner's approved, disposable staging project can be reached, named twice by
+INTERNPILOT_STAGING_ENV (an explicit staging env file) and INTERNPILOT_STAGING_REF (its project ref), and checked by
+`internpilot.targets` before the session starts. A bare INTERNPILOT_HOSTED_DSN, a missing or different ref, a production
+identifier, an unapproved or changed target ends the session with exit code 4 before any test runs. Even then only the
+staging hosts are reachable; every other host stays blocked.
 """
 
 import ipaddress
@@ -35,7 +36,7 @@ def resolve_hosted_target():
         pytest.exit("REFUSED: INTERNPILOT_HOSTED_DSN alone is not accepted; set INTERNPILOT_STAGING_ENV to the "
                     "owner-approved staging env file (docs/v2/11_P44_GATE_A_REPORT.md)", returncode=4)
     try:
-        target = resolve_staging(env_path, _REPO)
+        target = resolve_staging(env_path, _REPO, expect_ref=os.environ.get("INTERNPILOT_STAGING_REF"))
     except TargetRefused as e:
         pytest.exit(f"REFUSED: {e}", returncode=4)
     if legacy and encode_db_url(legacy) != target.dsn:

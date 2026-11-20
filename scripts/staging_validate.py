@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """P4.4 staging validator: migrations 001-006 and proposal 007 on the owner's DISPOSABLE Supabase project only.
 
-    python3 scripts/staging_validate.py --staging-env private/internpilot2/staging/staging.env --phase connect
+    python3 scripts/staging_validate.py --staging-env private/internpilot2/staging/staging.env --expect-ref <ref> --phase connect
     ... --phase baseline                         # dry run: pending list must be exactly 001-006
     ... --phase baseline --execute-baseline      # only on the owner's instruction "EXECUTE STAGING BASELINE"
     ... --phase preflight-007
@@ -12,6 +12,10 @@
 
 Offline rehearsal (P4.4 G-A): `--local-dsn "host=127.0.0.1 port=<p> user=postgres dbname=<db>"` instead of
 --staging-env runs the same phases against a throwaway PostgreSQL on this machine (Supabase stub schemas applied).
+
+`--phase connect` is strictly read-only (P4.4 G-B): one READ ONLY transaction, rolled back; it records the server's
+identity, compares a catalogue snapshot before and after, and confirms no transaction id was ever assigned. Run from an
+exported copy of the branch with `--repo-root <checkout>`, so the private files stay in the checkout's private/.
 
 Safety (internpilot.targets): the target comes only from --staging-env (STAGING_* names, owner-approved, not on the
 production denylist) or --local-dsn (this machine only, confirmed on the connection). The production env files are
@@ -24,13 +28,14 @@ contain passwords, keys or connection strings.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +51,9 @@ from internpilot.targets import (
     LocalTarget,
     StagingTarget,
     TargetRefused,
+    assert_connected_as,
     assert_local_connection,
+    checked_repo_root,
     dsn_secrets,
     resolve_local,
     resolve_staging,
@@ -57,6 +64,7 @@ from internpilot.targets import (
     write_staging_marker,
 )
 
+UTC = timezone.utc  # noqa: UP017 - owner tools also run on Python 3.10
 RESULTS: list[tuple[str, bool, str]] = []
 LINES: list[str] = []
 SECRETS: list[str] = []
@@ -161,13 +169,15 @@ def _as_lists(snap: Any) -> Any:
 
 
 # ---- target ----------------------------------------------------------------------------------------------------------
-def resolve_target(a: argparse.Namespace) -> LocalTarget | StagingTarget:
+def resolve_target(a: argparse.Namespace, root: Path = ROOT) -> LocalTarget | StagingTarget:
     if a.staging_env and a.local_dsn:
         raise TargetRefused("give either --staging-env or --local-dsn, not both (ambiguous target)")
     if a.staging_env:
-        t = resolve_staging(a.staging_env, ROOT)
+        t = resolve_staging(a.staging_env, root, expect_ref=a.expect_ref)
         SECRETS.extend(t.secrets())
         return t
+    if a.expect_ref:
+        raise TargetRefused("--expect-ref belongs to --staging-env (the hosted staging project), not to a local rehearsal")
     if a.local_dsn:
         SECRETS.extend(dsn_secrets(a.local_dsn))
         return resolve_local(a.local_dsn)
@@ -192,15 +202,112 @@ def marker_target(target: LocalTarget | StagingTarget) -> StagingTarget:
 
 
 # ---- phases ----------------------------------------------------------------------------------------------------------
-def phase_connect(conn: Any, target: LocalTarget | StagingTarget) -> None:
-    say(f"## connect — {target.label()}")
-    ver = conn.execute("select current_setting('server_version_num')::int, current_setting('server_version')").fetchone()
-    check("PostgreSQL 17 or later (the live project runs 17)" if isinstance(target, StagingTarget) else "PostgreSQL 16 or later",
-          ver[0] >= (170000 if isinstance(target, StagingTarget) else 160000), str(ver[1]))
+# Read-only snapshot for the connect phase: enough to show that nothing changed while the check ran.
+CONNECT_SNAPSHOT_SQL = {
+    "relations": "select n.nspname, c.relkind::text, count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+                 "where n.nspname !~ '^pg_' and n.nspname <> 'information_schema' group by 1, 2 order by 1, 2",
+    "functions": "select n.nspname, count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
+                 "where n.nspname !~ '^pg_' and n.nspname <> 'information_schema' group by 1 order by 1",
+    "roles": "select rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls "
+             "from pg_roles order by 1",
+    "extensions": "select extname, extversion from pg_extension order by 1",
+    "policies": "select schemaname, tablename, policyname from pg_policies order by 1, 2, 3",
+    "default_acl": "select pg_get_userbyid(defaclrole), defaclnamespace::regnamespace::text, defaclobjtype::text, "
+                   "defaclacl::text from pg_default_acl order by 1, 2, 3",
+    "event_triggers": "select evtname, evtevent, evtenabled::text from pg_event_trigger order by 1",
+    "publications": "select pubname from pg_publication order by 1",
+}
+CONNECT_OPTIONAL_SQL = {
+    "storage_buckets": "select id, public from storage.buckets order by 1",
+    "storage_objects": "select count(*) from storage.objects",
+    "auth_users": "select count(*) from auth.users",
+}
+API_ROLES = ("anon", "authenticated", "service_role")
+
+
+def optional_rows(conn: Any, sql: str) -> Any:
+    """Rows, or a note when the schema or privilege is missing. A savepoint keeps the read-only transaction usable."""
+    try:
+        with conn.transaction():
+            return [list(r) for r in conn.execute(sql).fetchall()]
+    except psycopg.Error as e:
+        return {"unavailable": type(e).__name__}
+
+
+def connect_snapshot(conn: Any) -> dict[str, Any]:
+    snap: dict[str, Any] = {k: [list(r) for r in conn.execute(q).fetchall()] for k, q in CONNECT_SNAPSHOT_SQL.items()}
+    snap.update({k: optional_rows(conn, q) for k, q in CONNECT_OPTIONAL_SQL.items()})
+    return _as_lists(snap)
+
+
+def public_table_defaults(default_acl: list[list[Any]]) -> dict[str, list[str]]:
+    """Which API roles new tables in public are granted automatically, per creating role (Supabase's 2026 change:
+    new projects no longer expose new tables to the Data API by default)."""
+    out: dict[str, list[str]] = {}
+    for role, nsp, objtype, acl in default_acl:
+        if nsp != "public" or objtype != "r":
+            continue
+        grantees = {item.split("=", 1)[0]: item.split("=", 1)[1].split("/", 1)[0]
+                    for item in str(acl).strip("{}").split(",") if "=" in item}
+        out[str(role)] = sorted(r for r in API_ROLES if "r" in grantees.get(r, ""))
+    return out
+
+
+def phase_connect(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence) -> None:
+    staging = isinstance(target, StagingTarget)
+    say(f"## connect (read-only) — {target.label()}")
+    ro = conn.execute("select current_setting('transaction_read_only')").fetchone()[0]
+    check("the whole check runs inside one READ ONLY transaction (rolled back at the end)", ro == "on",
+          f"transaction_read_only={ro}")
+    if staging:
+        assert_connected_as(conn, target)   # raises before anything else is read
+        check("connected to exactly the approved endpoint (host, port, user, database) over TLS: no fallback",
+              True, target.label())
+    else:
+        assert_local_connection(conn)
+        check("the server confirms it is on this machine", True, target.label())
+    before = connect_snapshot(conn)
+    row = conn.execute("select current_user, session_user, current_database(), current_setting('server_version_num')::int, "
+                       "current_setting('server_version'), pg_is_in_recovery()").fetchone()
+    cur_user, sess_user, dbname, vnum, vtext, in_recovery = row
+    check("PostgreSQL 17 or later (the live project runs 17)" if staging else "PostgreSQL 16 or later",
+          vnum >= (170000 if staging else 160000), str(vtext))
+    want_user = (target.identity.user or "").split(".", 1)[0] if staging else None
+    if staging:
+        check("the server's login role is the configured user (pooler suffix removed)",
+              cur_user == want_user and sess_user == want_user, f"current_user={cur_user}")
+    if target.identity.dbname:
+        check("the server's database is the configured database", dbname == target.identity.dbname, str(dbname))
+    check("a primary server, not a read replica", in_recovery is False, f"in_recovery={in_recovery}")
+    schemas = {r[0] for r in conn.execute("select nspname from pg_namespace").fetchall()}
+    if staging:
+        check("Supabase-managed schemas present (auth, storage, extensions): a Supabase project database",
+              {"auth", "storage", "extensions"} <= schemas, "")
     state, info = staging_state(conn)
     check("the database identifies itself as empty (fresh project) or marked (this staging project)",
           state in ("empty", "marked") and (state != "marked" or info.get("marker_ref") in (getattr(target, "project_ref", None), LOCAL_MARKER_REF)),
           f"state={state} {info}")
+    defaults = public_table_defaults(before["default_acl"])
+    graphql = any(r[0] == "pg_graphql" for r in before["extensions"])
+    sysid = optional_rows(conn, "select system_identifier::text from pg_control_system()")
+    sysid_hash = (hashlib.sha256(str(sysid[0][0]).encode()).hexdigest() if isinstance(sysid, list) and sysid else None)
+    say(f"  note: new public tables are granted automatically to: {defaults or 'no API role (no default grants)'}")
+    say(f"  note: pg_graphql installed: {'yes' if graphql else 'no'}; extensions: {len(before['extensions'])}; "
+        f"event triggers: {len(before['event_triggers'])}; server fingerprint: {sysid_hash[:16] if sysid_hash else 'not readable'}")
+    after = connect_snapshot(conn)
+    d_before, d_after = dbcheck.snapshot_digest(before), dbcheck.snapshot_digest(after)
+    check("catalogue, roles, storage and auth counts identical before and after the check", d_before == d_after,
+          d_before[:16])
+    xid = conn.execute("select txid_current_if_assigned()").fetchone()[0]
+    check("no transaction id was assigned: nothing was written", xid is None, f"txid_current_if_assigned={xid}")
+    ev.data.update({
+        "read_only": ro == "on", "state": state, "state_info": info, "server_version": vtext, "current_user": cur_user,
+        "database": dbname, "in_recovery": in_recovery, "supabase_schemas": sorted(schemas & {"auth", "storage", "extensions", "realtime", "vault", "graphql", "graphql_public"}),
+        "public_table_default_grants": defaults, "pg_graphql": graphql, "server_fingerprint_sha256": sysid_hash,
+        "snapshot_digest_before": d_before, "snapshot_digest_after": d_after, "snapshot": before,
+        "txid_assigned": xid, "tls": bool(getattr(conn.pgconn, "ssl_in_use", False)),
+        "approved_identity": target.identity.fingerprint() if staging else None,
+    })
 
 
 def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool) -> None:
@@ -371,28 +478,37 @@ class _Rollback(Exception):
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--staging-env", help="explicit staging env file (STAGING_* names), owner-approved")
+    ap.add_argument("--expect-ref", help="the approved staging project ref, typed for this command (required with --staging-env)")
+    ap.add_argument("--repo-root", help="the InternPilot checkout whose private/ folder holds the staging files and evidence")
     ap.add_argument("--local-dsn", help="offline rehearsal against a throwaway PostgreSQL on this machine")
     ap.add_argument("--phase", required=True, choices=["connect", "baseline", "preflight-007", "migrate-007", "validate-007", "rehearse-rollback-007"])
     ap.add_argument("--execute-baseline", action="store_true", help="push 001-006 (owner's 'EXECUTE STAGING BASELINE')")
     ap.add_argument("--execute-007", action="store_true", help="push 007 (owner's 'EXECUTE 007 ON STAGING')")
     ap.add_argument("--execute-rehearsal", action="store_true", help="commit the rollback rehearsal and re-apply 007")
-    ap.add_argument("--evidence-dir", default=str(ROOT / "private" / "internpilot2" / "staging_evidence"))
+    ap.add_argument("--evidence-dir", help="default: <repo root>/private/internpilot2/staging_evidence")
     a = ap.parse_args(argv)
     RESULTS.clear(); LINES.clear(); SECRETS.clear()
     say(f"# P4.4 staging validator — phase={a.phase} — {datetime.now().astimezone().isoformat(timespec='seconds')}")
     try:
-        target = resolve_target(a)
+        root = checked_repo_root(a.repo_root) if a.repo_root else ROOT
+        target = resolve_target(a, root)
     except TargetRefused as e:
         say(f"REFUSED: {e}")
         return 2
     say(f"target: {target.label()}")
-    ev = Evidence(Path(a.evidence_dir), a.phase)
+    ev = Evidence(Path(a.evidence_dir) if a.evidence_dir else root / "private" / "internpilot2" / "staging_evidence", a.phase)
+    read_only = a.phase == "connect"
     try:
-        with psycopg.connect(target.dsn, autocommit=True, application_name="internpilot-staging-validate", connect_timeout=15) as conn:
-            if a.phase == "connect":
-                if isinstance(target, LocalTarget):
-                    assert_local_connection(conn)
-                phase_connect(conn, target)
+        with psycopg.connect(target.dsn, autocommit=not read_only, application_name="internpilot-staging-validate",
+                             connect_timeout=15) as conn:
+            if isinstance(target, StagingTarget):
+                assert_connected_as(conn, target)          # every phase: the open connection is the approved endpoint
+            if read_only:
+                conn.read_only = True                      # BEGIN READ ONLY: the server itself refuses any write
+                try:
+                    phase_connect(conn, target, ev)
+                finally:
+                    conn.rollback()
             elif a.phase == "baseline":
                 phase_baseline(conn, target, ev, a.execute_baseline)
             elif a.phase == "preflight-007":

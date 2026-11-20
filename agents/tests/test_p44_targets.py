@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parents[2]
 PROD_REF, STAG_REF, OTHER_REF = "prodprodprodprodprod", "stagstagstagstagstag", "otherotherotherother"
 PROD_PW, STAG_PW = "Prod-Secret-Pw-91", "Stag-Secret-Pw-27"
 PROD_DSN = f"postgresql://postgres.{PROD_REF}:{PROD_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
-STAG_DSN = f"postgresql://postgres.{STAG_REF}:{STAG_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+STAG_DSN = f"postgresql://postgres.{STAG_REF}:{STAG_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
 STAG_SECRET, STAG_PUB = "sb_secret_STAGFAKEFAKEFAKEFAKE00", "sb_publishable_STAGFAKEFAKEFAKE00"
 SECRET_STRINGS = (PROD_PW, STAG_PW, STAG_SECRET, STAG_PUB, "sb_secret_PRODFAKEFAKEFAKEFAKE00")
 
@@ -194,7 +194,7 @@ def test_denylist_can_be_created_from_the_production_env_files_without_overwriti
 
 # ---- approval and unauthorized target changes ------------------------------------------------------------------------
 def test_unapproved_target_is_refused(repo):
-    assert "not approved" in refused(t.resolve_staging, repo / "private/internpilot2/staging/staging.env", repo)
+    assert "not approved" in refused(t.resolve_staging, repo / "private/internpilot2/staging/staging.env", repo, expect_ref=STAG_REF)
 
 
 def test_approval_binds_the_target_and_any_change_is_refused(repo):
@@ -202,21 +202,108 @@ def test_approval_binds_the_target_and_any_change_is_refused(repo):
     target = t.load_staging(env, repo)
     refused(t.write_approval, target, repo, confirm_ref=OTHER_REF)              # typing the wrong ref approves nothing
     t.write_approval(target, repo, confirm_ref=STAG_REF)
-    assert t.resolve_staging(env, repo).project_ref == STAG_REF
-    other_dsn = f"postgresql://postgres.{OTHER_REF}:x@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+    assert t.resolve_staging(env, repo, expect_ref=STAG_REF).project_ref == STAG_REF
+    other_dsn = f"postgresql://postgres.{OTHER_REF}:x-Other-Pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
     staging_env(repo, STAGING_PROJECT_REF=OTHER_REF, STAGING_DATABASE_URL=other_dsn, STAGING_SUPABASE_URL=f"https://{OTHER_REF}.supabase.co")
-    assert "changed since the owner approved" in refused(t.resolve_staging, env, repo)
+    assert "changed since the owner approved" in refused(t.resolve_staging, env, repo, expect_ref=OTHER_REF)
     other = t.load_staging(env, repo)
     refused(t.write_approval, other, repo, confirm_ref=OTHER_REF)              # another approval exists: needs --replace
     t.write_approval(other, repo, confirm_ref=OTHER_REF, replace=True)
-    assert t.resolve_staging(env, repo).project_ref == OTHER_REF
+    assert t.resolve_staging(env, repo, expect_ref=OTHER_REF).project_ref == OTHER_REF
 
 
-def test_port_or_user_change_is_an_unauthorized_target_change(repo):
+def test_host_or_user_change_is_an_unauthorized_target_change(repo):
     env = repo / "private/internpilot2/staging/staging.env"
     t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
-    staging_env(repo, STAGING_DATABASE_URL=STAG_DSN.replace(":5432/", ":6543/"))
-    assert "changed since the owner approved" in refused(t.resolve_staging, env, repo)
+    for changed in (STAG_DSN.replace("aws-0-", "aws-1-"), STAG_DSN.replace(f"postgres.{STAG_REF}", f"readonly.{STAG_REF}")):
+        staging_env(repo, STAGING_DATABASE_URL=changed)
+        assert "changed since the owner approved" in refused(t.resolve_staging, env, repo, expect_ref=STAG_REF)
+
+
+# ---- G-B: explicit, encrypted, named every time ------------------------------------------------------------------------
+@pytest.mark.parametrize(("dsn", "why"), [
+    (STAG_DSN.replace("?sslmode=require", ""), "sslmode=require"),                       # libpq default prefer: plaintext fallback
+    (STAG_DSN.replace("sslmode=require", "sslmode=prefer"), "sslmode=require"),
+    (STAG_DSN.replace("sslmode=require", "sslmode=disable"), "sslmode=require"),
+    (STAG_DSN.replace(":5432/", ":6543/"), "port 5432"),                                 # transaction pooler
+    (STAG_DSN.replace(":5432/", "/"), "port"),                                           # no port: libpq/PGPORT default
+    (STAG_DSN.replace("/postgres?", "?"), "dbname"),                                     # no database: PGDATABASE default
+])
+def test_staging_connection_string_must_be_explicit_and_encrypted(repo, dsn, why, monkeypatch):
+    monkeypatch.setenv("PGPORT", "6543")
+    monkeypatch.setenv("PGDATABASE", "other")
+    staging_env(repo, STAGING_DATABASE_URL=dsn)
+    assert why in refused(t.load_staging, repo / "private/internpilot2/staging/staging.env", repo)
+
+
+def test_every_connecting_command_must_name_the_project(repo):
+    env = repo / "private/internpilot2/staging/staging.env"
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    for missing in (None, "", "   "):
+        assert "--expect-ref" in refused(t.resolve_staging, env, repo, expect_ref=missing)
+    assert "different project" in refused(t.resolve_staging, env, repo, expect_ref=OTHER_REF)
+    assert t.resolve_staging(env, repo, expect_ref=STAG_REF.upper()).project_ref == STAG_REF
+    with pytest.raises(TypeError):
+        t.resolve_staging(env, repo)   # type: ignore[call-arg]   # the keyword is mandatory: no call site can forget it
+
+
+@pytest.mark.parametrize("placeholder", ["REPLACE_WITH_STAGING_DB_PASSWORD", "[YOUR-PASSWORD]", "[YOUR-DATABASE-PASSWORD]"])
+def test_placeholder_password_allows_check_and_approval_but_blocks_connections(repo, placeholder):
+    dsn = STAG_DSN.replace(STAG_PW, placeholder)
+    env = staging_env(repo, STAGING_DATABASE_URL=dsn)
+    target = t.load_staging(env, repo)                                # the template is a valid configuration
+    assert t.password_state(target.dsn) == "placeholder"
+    t.write_approval(target, repo, confirm_ref=STAG_REF)              # identity only: the password is not part of it
+    assert "placeholder" in refused(t.resolve_staging, env, repo, expect_ref=STAG_REF)
+    staging_env(repo, STAGING_DATABASE_URL=STAG_DSN.replace(f":{STAG_PW}@", "@"))
+    assert "missing" in refused(t.resolve_staging, env, repo, expect_ref=STAG_REF)
+    staging_env(repo)
+    assert t.password_state(t.resolve_staging(env, repo, expect_ref=STAG_REF).dsn) == "set"
+
+
+def test_cli_environment_carries_no_credentials_or_redirects(monkeypatch):
+    for k, v in {"SUPABASE_ACCESS_TOKEN": "sbp_fake", "SUPABASE_DB_PASSWORD": PROD_PW, "PGPASSWORD": PROD_PW,
+                 "PGHOST": "db.example.com", "PGSERVICE": "prod", "DATABASE_URL": PROD_DSN,
+                 "NEXT_PUBLIC_SUPABASE_URL": f"https://{PROD_REF}.supabase.co", "INTERNPILOT_HOSTED_DSN": PROD_DSN}.items():
+        monkeypatch.setenv(k, v)
+    env = t.supabase_cli_env()
+    assert env["npm_config_yes"] == "true" and env.get("PATH")
+    assert not [k for k in env if k.startswith(("SUPABASE_", "PG", "NEXT_PUBLIC_SUPABASE_", "INTERNPILOT_")) or k == "DATABASE_URL"]
+    assert PROD_PW not in repr(env)
+
+
+class _Info:
+    def __init__(self, host, port, user, dbname):
+        self.host, self.port, self.user, self.dbname = host, port, user, dbname
+
+
+class _Conn:
+    def __init__(self, info, tls=True):
+        self.info, self.pgconn = info, type("PG", (), {"ssl_in_use": tls})()
+
+
+def test_open_connection_must_be_the_approved_endpoint_over_tls(repo):
+    target = t.load_staging(repo / "private/internpilot2/staging/staging.env", repo)
+    ok = _Info("aws-0-ap-southeast-1.pooler.supabase.com", 5432, f"postgres.{STAG_REF}", "postgres")
+    t.assert_connected_as(_Conn(ok), target)
+    for info, why in ((_Info("aws-0-ap-southeast-2.pooler.supabase.com", 5432, f"postgres.{STAG_REF}", "postgres"), "host"),
+                      (_Info("aws-0-ap-southeast-1.pooler.supabase.com", 6543, f"postgres.{STAG_REF}", "postgres"), "port"),
+                      (_Info("aws-0-ap-southeast-1.pooler.supabase.com", 5432, f"postgres.{PROD_REF}", "postgres"), "user"),
+                      (_Info("127.0.0.1", 5432, "postgres", "postgres"), "host")):
+        assert why in refused(t.assert_connected_as, _Conn(info), target)
+    assert "not encrypted" in refused(t.assert_connected_as, _Conn(ok, tls=False), target)
+
+
+def test_repo_root_must_be_a_checkout_that_ignores_private(tmp_path):
+    import subprocess
+
+    assert "not an InternPilot repository" in refused(t.checked_repo_root, tmp_path)
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "supabase" / "migrations").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    assert "not git-ignored" in refused(t.checked_repo_root, tmp_path)
+    write(tmp_path / ".gitignore", "private/\n")
+    assert t.checked_repo_root(str(tmp_path)) == tmp_path.resolve()
 
 
 # ---- secrets ---------------------------------------------------------------------------------------------------------
@@ -260,13 +347,27 @@ def test_staging_push_command_is_pinned_scoped_and_never_destructive(monkeypatch
 
 
 # ---- entry points refuse before connecting ----------------------------------------------------------------------------
-def test_staging_validator_refuses_missing_ambiguous_and_non_local_targets(capsys):
+def test_staging_validator_refuses_missing_ambiguous_and_non_local_targets(capsys, tmp_path):
     sv = _load_script("staging_validate")
     assert sv.main(["--phase", "connect"]) == 2
     assert sv.main(["--phase", "connect", "--local-dsn", "host=127.0.0.1 dbname=x", "--staging-env", "x.env"]) == 2
     assert sv.main(["--phase", "baseline", "--local-dsn", PROD_DSN, "--execute-baseline"]) == 2
+    assert sv.main(["--phase", "connect", "--local-dsn", "host=127.0.0.1 dbname=x", "--expect-ref", STAG_REF]) == 2
+    assert sv.main(["--phase", "connect", "--local-dsn", "host=127.0.0.1 dbname=x", "--repo-root", str(tmp_path)]) == 2
     out = capsys.readouterr().out
-    assert out.count("REFUSED") == 3 and PROD_PW not in out
+    assert out.count("REFUSED") == 5 and PROD_PW not in out
+
+
+def test_staging_validator_needs_the_typed_ref_before_connecting(repo, capsys, monkeypatch):
+    sv = _load_script("staging_validate")
+    env = repo / "private/internpilot2/staging/staging.env"
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    monkeypatch.setattr(sv, "ROOT", repo)
+    monkeypatch.setattr(sv.psycopg, "connect", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not connect")))
+    assert sv.main(["--phase", "connect", "--staging-env", str(env)]) == 2
+    assert sv.main(["--phase", "connect", "--staging-env", str(env), "--expect-ref", OTHER_REF]) == 2
+    out = capsys.readouterr().out
+    assert out.count("REFUSED") == 2 and "--expect-ref" in out and STAG_PW not in out
 
 
 def test_staging_validator_refuses_the_production_env_file(capsys):
@@ -275,13 +376,13 @@ def test_staging_validator_refuses_the_production_env_file(capsys):
     assert "REFUSED" in capsys.readouterr().out
 
 
-def test_hosted_check_refuses_without_an_approved_staging_target(capsys, monkeypatch):
-    monkeypatch.delenv("INTERNPILOT_STAGING_ENV", raising=False)
+def test_hosted_check_refuses_without_an_approved_staging_target(capsys, monkeypatch, repo):
+    monkeypatch.setenv("INTERNPILOT_STAGING_ENV", str(repo / "private/internpilot2/staging/staging.env"))
     hc = _load_script("hosted_check")
-    assert hc.main([]) == 2
+    assert hc.main([]) == 2                       # an environment variable alone never selects the target (G-B)
     assert hc.main(["--staging-env", str(REPO / "apps" / "web" / ".env.local")]) == 2
     out = capsys.readouterr().out
-    assert out.count("REFUSED") == 2
+    assert out.count("REFUSED") == 2 and "no staging env file" in out
 
 
 def test_replay_refuses_unsafe_targets_and_real_data_for_staging(repo, capsys, tmp_path):
@@ -293,9 +394,10 @@ def test_replay_refuses_unsafe_targets_and_real_data_for_staging(repo, capsys, t
     assert rp.main(["--state-dir", str(state), "--local-dsn", PROD_DSN], root=repo) == 2
     env = repo / "private/internpilot2/staging/staging.env"
     assert rp.main(["--state-dir", str(real), "--staging-env", str(env)], root=repo) == 2                       # real data
-    assert rp.main(["--state-dir", str(state), "--staging-env", str(env)], root=repo) == 2                      # not approved
+    assert rp.main(["--state-dir", str(state), "--staging-env", str(env)], root=repo) == 2                      # no --expect-ref
+    assert rp.main(["--state-dir", str(state), "--staging-env", str(env), "--expect-ref", STAG_REF], root=repo) == 2  # not approved
     out = capsys.readouterr().out
-    assert out.count("REFUSED") == 5 and "real data" in out and STAG_PW not in out and PROD_PW not in out
+    assert out.count("REFUSED") == 6 and "real data" in out and "not approved" in out and STAG_PW not in out and PROD_PW not in out
 
 
 def test_owner_commands(repo, capsys):
@@ -305,8 +407,33 @@ def test_owner_commands(repo, capsys):
     assert st.main(["approve", "--staging-env", env, "--confirm-ref", OTHER_REF], root=repo) == 2
     assert st.main(["approve", "--staging-env", env, "--confirm-ref", STAG_REF], root=repo) == 0
     assert st.main(["check", "--staging-env", env, "--need-api"], root=repo) == 0
+    staging_env(repo, STAGING_DATABASE_URL=STAG_DSN.replace(STAG_PW, "REPLACE_WITH_STAGING_DB_PASSWORD"))
+    assert st.main(["check", "--staging-env", env], root=repo) == 3                  # approved, password not filled in
     out = capsys.readouterr().out
-    assert STAG_PW not in out and STAG_SECRET not in out and STAG_REF not in out
+    assert STAG_PW not in out and STAG_SECRET not in out and STAG_REF not in out and STAG_PUB not in out
+    assert "database password:  set" in out and "database password:  placeholder" in out and "sslmode=require" in out
+
+
+def test_pytest_hosted_mode_requires_the_typed_ref(repo, monkeypatch):
+    spec = importlib.util.spec_from_file_location("internpilot_root_conftest", REPO / "agents" / "tests" / "conftest.py")
+    assert spec and spec.loader
+    conf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conf)
+    env = repo / "private/internpilot2/staging/staging.env"
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    monkeypatch.setattr(conf, "_REPO", repo)
+    monkeypatch.setenv("INTERNPILOT_STAGING_ENV", str(env))
+    monkeypatch.delenv("INTERNPILOT_HOSTED_DSN", raising=False)
+    for ref in (None, OTHER_REF):
+        if ref is None:
+            monkeypatch.delenv("INTERNPILOT_STAGING_REF", raising=False)
+        else:
+            monkeypatch.setenv("INTERNPILOT_STAGING_REF", ref)
+        with pytest.raises(pytest.exit.Exception) as e:
+            conf.resolve_hosted_target()
+        assert e.value.returncode == 4 and "REFUSED" in str(e.value.msg)
+    monkeypatch.setenv("INTERNPILOT_STAGING_REF", STAG_REF)
+    assert conf.resolve_hosted_target().project_ref == STAG_REF
 
 
 def test_pytest_hosted_mode_refuses_before_any_test_runs(tmp_path):

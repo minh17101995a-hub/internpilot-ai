@@ -134,26 +134,35 @@ started by hand or by a scheduler the owner sets up after review.
 
 ## 11. Staging validation (P4.4)
 
-Full record and G-B procedure: `11_P44_GATE_A_REPORT.md`. Nothing here touches the live project.
+Records: `11_P44_GATE_A_REPORT.md` (offline hardening) and `12_P44_GATE_B_REPORT.md` (staging project setup). Nothing
+here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
   - configured only in `private/internpilot2/staging/staging.env` with `STAGING_*` names;
   - approved by the owner, with `scripts/staging_target.py approve`;
   - not on the production denylist (`private/internpilot2/targets/production_targets.json`);
-  - empty before the baseline, and carrying the `internpilot_env.marker` row after it.
+  - empty before the baseline, and carrying the `internpilot_env.marker` row after it;
+  - named on every command that connects (`--expect-ref <ref>`, or `INTERNPILOT_STAGING_REF` for pytest);
+  - reached with an explicit host, port 5432, user and database, `sslmode=require` or stronger, and a filled-in
+    password; the open connection must match the approved endpoint over TLS.
 
-  `agents/.env` and `apps/web/.env.local` are never staging credentials.
-- **Commands.** `scripts/staging_validate.py --staging-env <file> --phase connect | baseline | preflight-007 |
-  migrate-007 | validate-007 | rehearse-rollback-007`. Pushes run only with `--execute-baseline` or `--execute-007`, on
-  the owner's EXECUTE instruction. The Supabase CLI is pinned (`supabase@2.122.0`).
+  `agents/.env` and `apps/web/.env.local` are never staging credentials. The Supabase CLI receives no `SUPABASE_*`,
+  `PG*` or `DATABASE_URL` variable from the shell.
+- **Commands.** `scripts/staging_validate.py --staging-env <file> --expect-ref <ref> --phase connect | baseline |
+  preflight-007 | migrate-007 | validate-007 | rehearse-rollback-007`. Pushes run only with `--execute-baseline` or
+  `--execute-007`, on the owner's EXECUTE instruction. The Supabase CLI is pinned (`supabase@2.122.0`). `--phase
+  connect` writes nothing: one READ ONLY transaction, rolled back, with a before/after catalogue comparison.
+- **Running from an exported copy.** When the branch is not checked out, export it (`git archive <branch>`) and pass
+  `--repo-root <checkout>` to `staging_target.py` and `staging_validate.py`: code comes from the export, the private
+  files from the checkout's git-ignored `private/`. The owner tools run on Python 3.10 to 3.14.
 - **Offline rehearsal.** Use `--local-dsn "postgresql://postgres@127.0.0.1:<port>/<db>?sslmode=disable"` against a
   throwaway PostgreSQL with `agents/tests/db/stubs/supabase_stub.sql` applied.
-- **Other staging tools.** `scripts/hosted_check.py --staging-env <file>` runs the RLS and storage checks.
-  `scripts/v2_db_replay.py --state-dir <synthetic state folder> --staging-env <file>` replays a pipeline run. Real data
-  is never replayed to staging.
-- **Database tests against staging.** Set `INTERNPILOT_STAGING_ENV=<file>`. A bare `INTERNPILOT_HOSTED_DSN` is refused
-  (exit code 4).
+- **Other staging tools.** `scripts/hosted_check.py --staging-env <file> --expect-ref <ref>` runs the RLS and storage
+  checks (no environment-variable default). `scripts/v2_db_replay.py --state-dir <synthetic state folder> --staging-env
+  <file> --expect-ref <ref>` replays a pipeline run. Real data is never replayed to staging.
+- **Database tests against staging.** Set `INTERNPILOT_STAGING_ENV=<file>` and `INTERNPILOT_STAGING_REF=<ref>`. A bare
+  `INTERNPILOT_HOSTED_DSN`, or a missing or different ref, is refused (exit code 4).
 - **Uploads.** Before a document counts as uploaded, the server reads the stored file back and checks it: size, type,
   structure and hash. Proposal 008 (not applied) lets the app mark a rejected upload failed and remove it, and adds
   bucket limits.
