@@ -63,7 +63,8 @@ def run_bootstrap(dsn: str, *, execute: bool, fp: str | None = None) -> tuple[di
     log = Log()
     with psycopg.connect(dsn, autocommit=False) as c:
         ev = boot.bootstrap(c, resolve_local(dsn), LOCAL_REF, expected_fingerprint=fp or server_fingerprint(c),
-                            execute=execute, check=log.check, say=log.say)
+                            execute=execute, check=log.check, say=log.say,
+                            snapshot=lambda conn: json.loads(json.dumps(dbcheck.catalogue_snapshot(conn), default=str)))
     return ev, log
 
 
@@ -90,7 +91,19 @@ def test_the_dry_run_checks_everything_and_cannot_write(pg_dsn):
     with pristine(pg_dsn) as dsn:
         ev, log = run_bootstrap(dsn, execute=False)
         assert log.failed() == [] and ev["committed"] is False and "refused" not in ev
-        assert len(ev["prechecks"]) >= 10 and no_marker(dsn) and state(dsn)[0] == "empty"
+        assert len(ev["prechecks"]) >= 14 and no_marker(dsn) and state(dsn)[0] == "empty"
+        # the server's own proof that the dry run wrote nothing
+        assert [c[1] for c in ev["dry_run_no_write"]] == [True, True, True] and ev["txid_assigned"] is None
+        assert ev["snapshot_digest_before"] == ev["snapshot_digest_after"]
+        # the exact statements the execute step would run: the same DDL, revokes and one row with this server's values
+        with psycopg.connect(dsn, autocommit=True) as c:
+            fp = server_fingerprint(c)
+        planned = ev["planned_sql"]
+        assert planned.startswith(boot.MARKER_DDL.strip()) and f"'{LOCAL_REF}'" in planned and f"'{fp}'" in planned
+        for who in ("public", "anon", "authenticated", "service_role"):
+            assert f"revoke all on schema internpilot_env from {who};" in planned
+            assert f"revoke all on table internpilot_env.marker from {who};" in planned
+        assert planned.count("insert into") == 1 and "drop" not in planned.lower() and "grant " not in planned.lower()
         with psycopg.connect(dsn, autocommit=False) as c:      # the dry run's transaction is READ ONLY: proven here
             c.read_only = True
             with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
@@ -294,13 +307,44 @@ def test_the_command_refuses_without_the_expected_fingerprint_or_with_a_misplace
         assert no_marker(dsn)
 
 
+def test_the_command_refuses_a_fingerprint_that_no_connect_check_recorded(pg_dsn, tmp_path, capsys):
+    """The typed fingerprint must equal what the server itself reported in a passing read-only connect check."""
+    sv = _validator()
+    with pristine(pg_dsn) as dsn:
+        with psycopg.connect(dsn, autocommit=True) as c:
+            fp = server_fingerprint(c)
+        base = ["--local-dsn", dsn, "--evidence-dir", str(tmp_path)]
+        assert sv.main(["--phase", "bootstrap-marker", *base, "--expect-server-fingerprint", fp]) == 2   # no connect yet
+        assert "no connection was opened" in capsys.readouterr().out
+        assert sv.main(["--phase", "connect", *base]) == 0
+        assert sv.main(["--phase", "bootstrap-marker", *base, "--expect-server-fingerprint", "e" * 64]) == 2
+        assert sv.main(["--phase", "bootstrap-marker", *base, "--expect-server-fingerprint", fp]) == 0
+        assert no_marker(dsn)
+
+
+def test_api_roles_that_inherit_broad_access_refuse_the_bootstrap(pg_dsn):
+    with pristine(pg_dsn) as dsn:
+        with psycopg.connect(dsn, autocommit=True) as c:
+            c.execute("grant pg_read_all_data to anon")          # cluster-wide: undone in finally
+        try:
+            ev, log = run_bootstrap(dsn, execute=True)
+            assert ev["committed"] is False and any(n.startswith("anon inherits nothing") for n in log.failed())
+            assert no_marker(dsn)
+        finally:
+            with psycopg.connect(dsn, autocommit=True) as c:
+                c.execute("revoke pg_read_all_data from anon")
+
+
 def test_the_command_bootstraps_and_rolls_back_a_local_rehearsal(pg_dsn, tmp_path, capsys):
     sv = _validator()
     with pristine(pg_dsn) as dsn:
         with psycopg.connect(dsn, autocommit=True) as c:
             fp = server_fingerprint(c)
         base = ["--local-dsn", dsn, "--evidence-dir", str(tmp_path), "--expect-server-fingerprint", fp]
+        assert sv.main(["--phase", "connect", "--local-dsn", dsn, "--evidence-dir", str(tmp_path)]) == 0
         assert sv.main(["--phase", "bootstrap-marker", *base]) == 0 and no_marker(dsn)
+        dry = json.loads(sorted(tmp_path.glob("bootstrap-marker_*.json"))[-1].read_text())
+        assert dry["txid_assigned"] is None and dry["unchanged_since_connect_check"] is True
         assert sv.main(["--phase", "bootstrap-marker", *base, "--execute-bootstrap"]) == 0
         out = capsys.readouterr().out
         assert "committed: marker created" in out and state(dsn)[0] == "marked"

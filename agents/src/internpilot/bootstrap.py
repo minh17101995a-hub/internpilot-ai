@@ -29,14 +29,17 @@ from typing import Any
 
 from psycopg import pq
 
+from internpilot import dbcheck
 from internpilot.targets import (
     MARKER_DDL,
+    MARKER_INSERT_SQL,
     STAGING_MARKER,
     LocalTarget,
     StagingTarget,
     TargetRefused,
     assert_connected_as,
     assert_local_connection,
+    marker_revoke_statements,
     server_fingerprint,
     staging_state,
     write_staging_marker,
@@ -166,6 +169,52 @@ def marker_privilege_checks(conn: Any) -> list[Check]:
     return out
 
 
+def api_role_isolation_checks(conn: Any) -> list[Check]:
+    """The marker stays out of reach of the Data API roles only if they cannot inherit access: no membership in the
+    owner role or in the predefined roles that read or write every table, and no schema-wide default privileges that
+    would hand them a new table in a new schema."""
+    out: list[Check] = []
+    present = [r for r in API_ROLES if _one(conn, "select 1 from pg_roles where rolname = %s", (r,))]
+    broad = [g for g in ("postgres", "pg_read_all_data", "pg_write_all_data")
+             if _one(conn, "select 1 from pg_roles where rolname = %s", (g,))]
+    for role in present:
+        inherited = [g for g in broad if _one(conn, "select pg_has_role(%s, %s, 'USAGE')", (role, g))]
+        out.append((f"{role} inherits nothing from {', '.join(broad)}", not inherited, ", ".join(inherited) or "none"))
+    glob = int(_one(conn, """
+        select count(*) from pg_default_acl d cross join lateral aclexplode(d.defaclacl) x
+         where d.defaclrole = 'postgres'::regrole and d.defaclnamespace = 0 and d.defaclobjtype in ('r', 'S')
+           and (x.grantee = 0 or x.grantee in (select oid from pg_roles where rolname = any(%s)))""", (list(API_ROLES),)) or 0)
+    out.append(("no schema-wide default privileges give PUBLIC or the API roles new tables or sequences of postgres",
+                glob == 0, f"{glob} entries"))
+    return out
+
+
+def planned_marker_sql(conn: Any, marker_ref: str, fingerprint: str | None) -> str:
+    """The statements the execute step runs, in order, with this project's values (the bootstrap id is generated at
+    execution). Built from the same constants and helper the execute step uses."""
+    values = (f"'{STAGING_MARKER}'", f"'{marker_ref}'", "'<new uuid, generated at execution>'", f"'{fingerprint}'")
+    insert = MARKER_INSERT_SQL.replace("%s", "{}").format(*values)
+    lines = [MARKER_DDL.strip(), *[s + ";" for s in marker_revoke_statements(conn)], insert + ";"]
+    return "\n".join(lines) + "\n"
+
+
+def _no_write_proof(conn: Any, read_only: str | None, snapshot: Callable[[Any], Any] | None, ev: dict[str, Any]) -> list[Check]:
+    """For a dry run: the server's own confirmation that nothing was written by this transaction."""
+    out: list[Check] = [("the dry run ran in one READ ONLY transaction (the server refuses any write)", read_only == "on",
+                         f"transaction_read_only={read_only}")]
+    if snapshot is not None:
+        after = dbcheck.snapshot_digest(snapshot(conn))
+        ev["snapshot_digest_after"] = after
+        name = ("catalogue, roles, extensions, policies, default privileges, event triggers, publications, buckets, "
+                "objects and users identical before and after")
+        out.append((name, after == ev.get("snapshot_digest_before"), after[:16]))
+    xid = _one(conn, "select txid_current_if_assigned()")
+    ev["txid_assigned"] = xid
+    out.append(("no transaction id was assigned: nothing was written", xid is None, f"txid_current_if_assigned={xid}"))
+    ev["dry_run_no_write"] = [list(c) for c in out]
+    return out
+
+
 def _report_all(check: Report, checks: list[Check]) -> bool:
     """Report every check (no short-circuit: the owner sees all of them), then decide."""
     results = [check(*c) for c in checks]
@@ -204,28 +253,42 @@ def identity_checks(conn: Any, target: LocalTarget | StagingTarget, expected_fin
 
 
 def bootstrap(conn: Any, target: LocalTarget | StagingTarget, marker_ref: str, *, expected_fingerprint: str,
-              execute: bool, check: Report, say: Callable[[str], None]) -> dict[str, Any]:
-    """Dry run (execute=False): READ ONLY transaction, identity and emptiness checks, nothing written. Execute: the
-    same checks, then the marker, then the post-checks, all in one transaction that commits only if every check
-    passed. Returns evidence (no secrets)."""
+              execute: bool, check: Report, say: Callable[[str], None],
+              snapshot: Callable[[Any], Any] | None = None) -> dict[str, Any]:
+    """Dry run (execute=False): READ ONLY transaction, identity and emptiness checks, the exact statements the execute
+    step would run, and the server's proof that nothing was written. Execute: the same checks, then the marker, then
+    the post-checks, all in one transaction that commits only if every check passed. Returns evidence (no secrets)."""
     ev: dict[str, Any] = {"marker_ddl_sha256": MARKER_DDL_SHA256, "execute": execute, "committed": False}
     _begin(conn, write=execute)
     try:
-        pre = identity_checks(conn, target, expected_fingerprint) + emptiness_checks(conn, marker="absent")
+        read_only = _one(conn, "select current_setting('transaction_read_only')")
+        if snapshot is not None:
+            before = snapshot(conn)
+            ev.update(snapshot_before=before, snapshot_digest_before=dbcheck.snapshot_digest(before))
+        pre = (identity_checks(conn, target, expected_fingerprint) + api_role_isolation_checks(conn)
+               + emptiness_checks(conn, marker="absent"))
         ok = _report_all(check, pre)
         ev["prechecks"] = [list(c) for c in pre]
-        if not ok:
+        if ok:
+            caps = baseline_capability_checks(conn)
+            ev["baseline_capabilities"] = [list(c) for c in caps]
+            for name, good, _ in caps:                   # notes only here: they decide G-C2, not this bootstrap
+                say(f"  note (for the baseline): [{'yes' if good else 'NO'}] {name}")
+        else:
             say("REFUSED: the database is not the approved, untouched project; nothing was written")
             ev["refused"] = "precheck failed"
-            return ev
-        caps = baseline_capability_checks(conn)
-        ev["baseline_capabilities"] = [list(c) for c in caps]
-        for name, good, _ in caps:                       # notes only here: they decide G-C2, not this bootstrap
-            say(f"  note (for the baseline): [{'yes' if good else 'NO'}] {name}")
         if not execute:
-            say("  dry run: would create schema internpilot_env, table internpilot_env.marker (RLS on, no grants) and one "
-                f"row (kind={STAGING_MARKER}, project {marker_ref[:4]}…, a new bootstrap id, this server's fingerprint)")
-            say("  (the owner's instruction 'EXECUTE STAGING BOOTSTRAP' is needed for --execute-bootstrap)")
+            if ok:
+                planned = planned_marker_sql(conn, marker_ref, server_fingerprint(conn))
+                ev["planned_sql"] = planned
+                say("  dry run: the execute step would run exactly these statements in one transaction, then the "
+                    "post-checks (commit only if all pass):")
+                for line in planned.strip().splitlines():
+                    say("    " + line)
+                say("  (the owner's instruction 'EXECUTE STAGING BOOTSTRAP' is needed for --execute-bootstrap)")
+            _report_all(check, _no_write_proof(conn, read_only, snapshot, ev))
+            return ev
+        if not ok:
             return ev
         fp = server_fingerprint(conn)
         bid = write_staging_marker(conn, marker_ref, bootstrap_id=uuid.uuid4(), fingerprint=fp)
@@ -233,7 +296,7 @@ def bootstrap(conn: Any, target: LocalTarget | StagingTarget, marker_ref: str, *
         post = [("the database now identifies itself as this staging project",
                  state == "marked" and info.get("marker_ref") == marker_ref and info.get("bootstrap_id") == str(bid)
                  and info.get("marker_fingerprint") == fp, f"state={state} rows={info.get('marker_rows')}")]
-        post += marker_privilege_checks(conn) + emptiness_checks(conn, marker="only")
+        post += marker_privilege_checks(conn) + api_role_isolation_checks(conn) + emptiness_checks(conn, marker="only")
         ev["postchecks"] = [list(c) for c in post]
         if not _report_all(check, post):
             say("REFUSED: a post-check failed; the transaction is rolled back and nothing was written")
@@ -249,7 +312,8 @@ def bootstrap(conn: Any, target: LocalTarget | StagingTarget, marker_ref: str, *
 
 
 def rollback(conn: Any, target: LocalTarget | StagingTarget, marker_ref: str, *, bootstrap_id: str,
-             expected_fingerprint: str, execute: bool, check: Report, say: Callable[[str], None]) -> dict[str, Any]:
+             expected_fingerprint: str, execute: bool, check: Report, say: Callable[[str], None],
+             snapshot: Callable[[Any], Any] | None = None) -> dict[str, Any]:
     """Remove exactly the marker this bootstrap created, while nothing else has been written."""
     ev: dict[str, Any] = {"execute": execute, "committed": False, "bootstrap_id": bootstrap_id}
     try:
@@ -258,6 +322,10 @@ def rollback(conn: Any, target: LocalTarget | StagingTarget, marker_ref: str, *,
         raise TargetRefused("--bootstrap-id is not a UUID") from e
     _begin(conn, write=execute)
     try:
+        read_only = _one(conn, "select current_setting('transaction_read_only')")
+        if snapshot is not None:
+            before = snapshot(conn)
+            ev.update(snapshot_digest_before=dbcheck.snapshot_digest(before))
         state, info = staging_state(conn)
         pre = identity_checks(conn, target, expected_fingerprint)
         pre.append(("the database carries exactly one staging marker", state == "marked", f"state={state}"))
@@ -266,12 +334,18 @@ def rollback(conn: Any, target: LocalTarget | StagingTarget, marker_ref: str, *,
         pre.append(("the marker records this server's fingerprint", info.get("marker_fingerprint") == server_fingerprint(conn), ""))
         pre += emptiness_checks(conn, marker="only")
         ev["prechecks"] = [list(c) for c in pre]
-        if not _report_all(check, pre):
+        ok = _report_all(check, pre)
+        if not ok:
             say("REFUSED: this is not the marker of that bootstrap on an otherwise untouched project; nothing was removed")
             ev["refused"] = "precheck failed"
-            return ev
         if not execute:
-            say("  dry run: would drop table internpilot_env.marker and schema internpilot_env (RESTRICT), nothing else")
+            if ok:
+                ev["planned_sql"] = "drop table internpilot_env.marker;\ndrop schema internpilot_env;\n"
+                say("  dry run: would run, in one transaction: drop table internpilot_env.marker; drop schema "
+                    "internpilot_env; (RESTRICT, no CASCADE: nothing else can be dropped)")
+            _report_all(check, _no_write_proof(conn, read_only, snapshot, ev))
+            return ev
+        if not ok:
             return ev
         conn.execute("drop table internpilot_env.marker")
         conn.execute("drop schema internpilot_env")              # RESTRICT: fails if anything else is in it

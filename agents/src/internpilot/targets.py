@@ -671,13 +671,24 @@ def write_staging_marker(conn: Any, target: StagingTarget | str, *, bootstrap_id
     if not fp:
         raise TargetRefused("the server fingerprint is not readable; the marker records it")
     conn.execute(MARKER_DDL)
-    present = [r for r in MARKER_ROLES if conn.execute("select 1 from pg_roles where rolname = %s", (r,)).fetchone()]
-    for who in ["public", *present]:
-        conn.execute(f"revoke all on schema internpilot_env from {who}")
-        conn.execute(f"revoke all on table internpilot_env.marker from {who}")
-    conn.execute("insert into internpilot_env.marker(kind, project_ref, bootstrap_id, server_fingerprint) "
-                 "values (%s, %s, %s, %s)", (STAGING_MARKER, ref, bid, fp))
+    for stmt in marker_revoke_statements(conn):
+        conn.execute(stmt)
+    conn.execute(MARKER_INSERT_SQL, (STAGING_MARKER, ref, bid, fp))
     return bid
+
+
+MARKER_INSERT_SQL = ("insert into internpilot_env.marker(kind, project_ref, bootstrap_id, server_fingerprint) "
+                     "values (%s, %s, %s, %s)")
+
+
+def marker_revoke_statements(conn: Any) -> list[str]:
+    """No privilege on the marker for PUBLIC or any Data API role that exists on this server."""
+    present = [r for r in MARKER_ROLES if conn.execute("select 1 from pg_roles where rolname = %s", (r,)).fetchone()]
+    out: list[str] = []
+    for who in ["public", *present]:
+        out.append(f"revoke all on schema internpilot_env from {who}")
+        out.append(f"revoke all on table internpilot_env.marker from {who}")
+    return out
 
 
 WriteTarget = LocalTarget | StagingTarget

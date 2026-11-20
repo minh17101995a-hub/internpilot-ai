@@ -188,17 +188,31 @@ def refusals_before_connecting(fp: str) -> None:
         t.write_approval(t.load_staging(e, root), root, confirm_ref=ref)
         control_orig = sv.psycopg.connect
         sv.psycopg.connect = no_connect
+        common = ["--staging-env", str(e), "--expect-ref", ref, "--repo-root", str(root), "--evidence-dir", str(root / "ev")]
         try:
             try:
-                run_validator(["--staging-env", str(e), "--expect-ref", ref, "--repo-root", str(root), "--phase",
-                               "bootstrap-marker", "--expect-server-fingerprint", fp, "--evidence-dir", str(root / "ev")])
+                run_validator([*common, "--phase", "connect"])
             except AssertionError:
                 pass
+            step("control: the unchanged approved configuration passes every pre-connection check (connection blocked here)",
+                 attempted == ["connect"])
+            attempted.clear()
+            rc, out, _ = run_validator([*common, "--phase", "bootstrap-marker", "--expect-server-fingerprint", fp])
+            step("refused before connecting: bootstrap with no passing read-only connect check recorded for this target",
+                 rc == 2 and "no connection was opened" in out and not attempted, f"exit {rc}")
+            (root / "ev").mkdir(exist_ok=True)
+            (root / "ev" / "connect_20260101T000000Z.json").write_text(json.dumps({
+                "phase": "connect", "passed": 16, "failed": 0, "read_only": True, "txid_assigned": None, "tls": True,
+                "approved_identity": t.load_staging(e, root).identity.fingerprint(), "server_fingerprint_sha256": fp}))
+            try:
+                run_validator([*common, "--phase", "bootstrap-marker", "--expect-server-fingerprint", fp])
+            except AssertionError:
+                pass
+            step("control: with a matching passing connect check recorded, the bootstrap passes every pre-connection check",
+                 attempted == ["connect"])
+            attempted.clear()
         finally:
             sv.psycopg.connect = control_orig
-        step("control: the unchanged approved configuration passes every pre-connection check (connection blocked here)",
-             attempted == ["connect"])
-        attempted.clear()
         cases = [("production project ref in the staging connection string", prod, ref),
                  ("--expect-ref names a different project", ref, other)]
         orig = sv.psycopg.connect
@@ -255,8 +269,15 @@ def rehearse(pg_bin: Path, out_file: Path | None) -> int:
              rc == 0 and len(fp) == 64 and (ev or {}).get("txid_assigned") is None, f"fingerprint {fp[:16]}…")
         g = ["--expect-server-fingerprint", fp]
         rc, out, ev = run_validator(["--phase", "bootstrap-marker", *local, *g])
-        step("bootstrap dry run: identity and emptiness checks pass, READ ONLY, nothing written",
-             rc == 0 and not (ev or {}).get("committed") and "dry run" in out, f"{len((ev or {}).get('prechecks', []))} checks")
+        e = ev or {}
+        nowrite = e.get("dry_run_no_write") or []
+        step("bootstrap dry run: identity, isolation and emptiness checks pass; exact planned SQL shown",
+             rc == 0 and not e.get("committed") and "dry run" in out and "create schema internpilot_env;" in out
+             and fp in (e.get("planned_sql") or ""), f"{len(e.get('prechecks', []))} checks")
+        step("bootstrap dry run wrote nothing (server: READ ONLY, same catalogue digest before/after, no transaction id)",
+             len(nowrite) == 3 and all(c[1] for c in nowrite) and e.get("txid_assigned") is None
+             and e.get("snapshot_digest_before") == e.get("snapshot_digest_after"),
+             f"digest {str(e.get('snapshot_digest_after'))[:16]}…; unchanged since connect: {e.get('unchanged_since_connect_check')}")
         rc, out, ev = run_validator(["--phase", "bootstrap-marker", *local, *g, "--execute-bootstrap"])
         bid1 = (ev or {}).get("bootstrap_id")
         step("bootstrap execute: marker created in one transaction, post-checks pass", rc == 0 and bool(bid1), f"bootstrap id {bid1}")
@@ -269,7 +290,8 @@ def rehearse(pg_bin: Path, out_file: Path | None) -> int:
         step("rollback removes exactly this bootstrap's marker; the database is empty again", rc == 0 and (ev or {}).get("committed"))
         rc, out, ev = run_validator(["--phase", "bootstrap-marker", *local, "--expect-server-fingerprint", "0" * 64,
                                      "--execute-bootstrap"])
-        step("bootstrap with a different server fingerprint is refused", rc == 1 and not (ev or {}).get("committed"))
+        step("bootstrap with a fingerprint not backed by the connect evidence is refused before connecting",
+             rc == 2 and "no connection was opened" in out and not (ev or {}).get("committed"))
         rc, out, ev = run_validator(["--phase", "bootstrap-marker", *local, *g, "--execute-bootstrap"])
         bid = (ev or {}).get("bootstrap_id")
         step("bootstrap again after the rollback (new bootstrap id)", rc == 0 and bool(bid) and bid != bid1, f"{bid}")

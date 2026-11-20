@@ -466,10 +466,40 @@ def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
     baseline_postchecks(conn, target, ev, bootstrap_id)
 
 
-def phase_bootstrap(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str) -> None:
+def recorded_connect_evidence(ev_dir: Path, target: LocalTarget | StagingTarget) -> tuple[dict[str, Any] | None, str]:
+    """The latest passing read-only connect check (G-B) for exactly this target: every check passed, one READ ONLY
+    transaction, no transaction id, over TLS, for the approved identity (staging). Its server fingerprint was read from
+    the database itself (pg_control_system), never typed or derived from a host name."""
+    want = target.identity.fingerprint() if isinstance(target, StagingTarget) else None
+    found: tuple[dict[str, Any] | None, str] = (None, "no passing read-only connect check in the evidence folder")
+    for f in sorted(ev_dir.glob("connect_*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        good = (d.get("phase") == "connect" and d.get("failed") == 0 and bool(d.get("passed")) and not d.get("refused")
+                and d.get("read_only") is True and d.get("txid_assigned") is None
+                and re.fullmatch(r"[0-9a-f]{64}", str(d.get("server_fingerprint_sha256") or "")) is not None)
+        if good and isinstance(target, StagingTarget):
+            good = d.get("approved_identity") == want and d.get("tls") is True
+        if good:
+            found = (d, f.name)
+    return found
+
+
+def phase_bootstrap(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str,
+                    recorded: dict[str, Any] | None = None) -> None:
     say("## bootstrap-marker" + ("" if execute else " (dry run: READ ONLY transaction)"))
     ev.data.update(boot.bootstrap(conn, target, marker_ref_of(target), expected_fingerprint=expected_fp, execute=execute,
-                                  check=check, say=say))
+                                  check=check, say=say, snapshot=connect_snapshot))
+    if recorded and ev.data.get("snapshot_digest_before"):
+        same = ev.data["snapshot_digest_before"] == recorded.get("snapshot_digest_before")
+        changed = sorted(k for k in (recorded.get("snapshot") or {})
+                         if (ev.data.get("snapshot_before") or {}).get(k) != recorded["snapshot"].get(k))
+        ev.data["unchanged_since_connect_check"] = same
+        say("  note: catalogue, roles, extensions, policies, default privileges, event triggers, publications and "
+            "storage/auth counts are " + ("identical to the passing read-only check (G-B): nothing changed since"
+                                          if same else f"different from the passing read-only check in: {changed}"))
     if ev.data.get("committed"):
         conn.autocommit = True
         verify(conn, target, "marked")                       # a new transaction: the committed marker, as others see it
@@ -481,7 +511,8 @@ def phase_rollback_marker(conn: Any, target: LocalTarget | StagingTarget, ev: Ev
                           expected_fp: str, bootstrap_id: str) -> None:
     say("## rollback-marker" + ("" if execute else " (dry run: READ ONLY transaction)"))
     ev.data.update(boot.rollback(conn, target, marker_ref_of(target), bootstrap_id=bootstrap_id,
-                                 expected_fingerprint=expected_fp, execute=execute, check=check, say=say))
+                                 expected_fingerprint=expected_fp, execute=execute, check=check, say=say,
+                                 snapshot=connect_snapshot))
 
 
 def _preflight_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence) -> bool:
@@ -657,11 +688,27 @@ def main(argv: list[str] | None = None) -> int:
             ev.finish()
             return 2
         ev.data["preconnect"] = [{"check": n, "ok": ok, "detail": d} for n, ok, d in RESULTS]
+    recorded = None
+    if a.phase in ("bootstrap-marker", "rollback-marker"):
+        recorded, source = recorded_connect_evidence(ev.dir, target)
+        ok = check("the expected fingerprint is the one the server itself reported in the passing read-only connect "
+                   "check (G-B evidence, bound to the approved identity)",
+                   recorded is not None and recorded.get("server_fingerprint_sha256") == fp, source)
+        ev.data["fingerprint_source"] = source
+        if not ok:
+            say("REFUSED: --expect-server-fingerprint is not backed by a passing read-only connect check of this target; "
+                "no connection was opened")
+            ev.data["refused"] = "fingerprint not backed by connect evidence"
+            ev.finish()
+            return 2
     read_only = a.phase == "connect"
+    dry = (a.phase == "bootstrap-marker" and not a.execute_bootstrap) or (a.phase == "rollback-marker" and not a.execute_rollback)
     one_transaction = a.phase in ("connect", "bootstrap-marker", "rollback-marker")
     try:
         with psycopg.connect(target.dsn, autocommit=not one_transaction, application_name="internpilot-staging-validate",
                              connect_timeout=15) as conn:
+            if dry:
+                conn.read_only = True                      # a dry run cannot write from its very first statement
             if isinstance(target, StagingTarget):
                 assert_connected_as(conn, target)          # every phase: the open connection is the approved endpoint
             if read_only:
@@ -671,7 +718,7 @@ def main(argv: list[str] | None = None) -> int:
                 finally:
                     conn.rollback()
             elif a.phase == "bootstrap-marker":
-                phase_bootstrap(conn, target, ev, a.execute_bootstrap, expected_fp=fp)
+                phase_bootstrap(conn, target, ev, a.execute_bootstrap, expected_fp=fp, recorded=recorded)
             elif a.phase == "rollback-marker":
                 phase_rollback_marker(conn, target, ev, a.execute_rollback, expected_fp=fp, bootstrap_id=a.bootstrap_id)
             elif a.phase == "baseline":
