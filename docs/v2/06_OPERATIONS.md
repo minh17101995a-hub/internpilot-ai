@@ -119,7 +119,7 @@ started by hand or by a scheduler the owner sets up after review.
 
 | Step | Needs |
 |---|---|
-| Hosted storage | Proposal 007 reviewed, validator phases written, applied on the owner's instruction (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`) |
+| Hosted storage | Proposal 007 reviewed; staging validation (section 11) passed on a disposable project; then applied to the live project on the owner's instruction, after a backup (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`) |
 | Real discovery | `ENABLE_REAL_JOB_FETCH=true` on the owner's instruction; sources reviewed; a postings adapter from `jobs` rows to the daily run |
 | A schedule at 09:00 SGT | A reviewed scheduler entry on a machine that is on at that time; one supervised run first |
 | Real email | Provider, secret in a secret manager, allowlist entry, a live sender with tests, one supervised message |
@@ -131,3 +131,29 @@ started by hand or by a scheduler the owner sets up after review.
 - Private outputs: delete `private/internpilot2/run/` to start a clean dry run. Earlier packages are not touched by 2.0.
 - Database: nothing was applied. After 007, `db/proposals/007_rollback.proposed.sql` removes exactly its objects and
   refuses while an owner-confirmed submission is recorded.
+
+## 11. Staging validation (P4.4)
+
+Full record and G-B procedure: `11_P44_GATE_A_REPORT.md`. Nothing here touches the live project.
+
+- **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
+  Local means this machine, as the server reports it. Staging means the owner's disposable project:
+  - configured only in `private/internpilot2/staging/staging.env` with `STAGING_*` names;
+  - approved by the owner, with `scripts/staging_target.py approve`;
+  - not on the production denylist (`private/internpilot2/targets/production_targets.json`);
+  - empty before the baseline, and carrying the `internpilot_env.marker` row after it.
+
+  `agents/.env` and `apps/web/.env.local` are never staging credentials.
+- **Commands.** `scripts/staging_validate.py --staging-env <file> --phase connect | baseline | preflight-007 |
+  migrate-007 | validate-007 | rehearse-rollback-007`. Pushes run only with `--execute-baseline` or `--execute-007`, on
+  the owner's EXECUTE instruction. The Supabase CLI is pinned (`supabase@2.122.0`).
+- **Offline rehearsal.** Use `--local-dsn "postgresql://postgres@127.0.0.1:<port>/<db>?sslmode=disable"` against a
+  throwaway PostgreSQL with `agents/tests/db/stubs/supabase_stub.sql` applied.
+- **Other staging tools.** `scripts/hosted_check.py --staging-env <file>` runs the RLS and storage checks.
+  `scripts/v2_db_replay.py --state-dir <synthetic state folder> --staging-env <file>` replays a pipeline run. Real data
+  is never replayed to staging.
+- **Database tests against staging.** Set `INTERNPILOT_STAGING_ENV=<file>`. A bare `INTERNPILOT_HOSTED_DSN` is refused
+  (exit code 4).
+- **Uploads.** Before a document counts as uploaded, the server reads the stored file back and checks it: size, type,
+  structure and hash. Proposal 008 (not applied) lets the app mark a rejected upload failed and remove it, and adds
+  bucket limits.

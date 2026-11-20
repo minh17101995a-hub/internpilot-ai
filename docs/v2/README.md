@@ -15,9 +15,11 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [08_PRE_MERGE_REPORT.md](08_PRE_MERGE_REPORT.md) | P4.1 real-world validation and pre-merge QA: gates, results, decision |
 | [09_FINAL_PRE_MERGE_CHECKS.md](09_FINAL_PRE_MERGE_CHECKS.md) | Final checks: experience rule, EU boards, diff, flags, privacy, rollback |
 | [10_SANITIZED_INTEGRATION_REPORT.md](10_SANITIZED_INTEGRATION_REPORT.md) | Sanitized integration branch: method, live-read rule, privacy scan, equivalence, merge |
+| [11_P44_GATE_A_REPORT.md](11_P44_GATE_A_REPORT.md) | P4.4 Gate A: database target safety, upload verification, 007 validation tooling, offline rehearsal, G-B procedure |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
 `notify`, `history`, `cli`, `privacy.py`; `packages/cv-builder`; `db/proposals/007_*`;
 `apps/web/src/app/(app)/review`, `pipeline`, `apps/web/src/lib/pipeline`; `scripts/v2_daily_run.py`,
-`scripts/v2_history_import.py`.
+`scripts/v2_history_import.py`; P4.4: `agents/src/internpilot/targets.py`, `dbcheck.py`, `scripts/staging_validate.py`,
+`scripts/staging_target.py`, `scripts/v2_db_replay.py`, `apps/web/src/lib/upload-check`, `db/proposals/008_*`.
