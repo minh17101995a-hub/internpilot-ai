@@ -3,7 +3,8 @@
 20 Nov 2026 · local branch `p44/staging-validation`, code commit
 `73351ae4adc4202e47361542cd190a3f8786b5c7` (`73351ae`); this report is in the following docs commit. Nothing was
 pushed, merged or deployed. No hosted database was contacted during G-C0. Follow-up for the owner's G-C1 review:
-code commit `a9497e095e440d192a814852d3b25e4f4ea4553c` (`a9497e0`), section 10; the commands in section 7 use it.
+code commits `a9497e095e440d192a814852d3b25e4f4ea4553c` (`a9497e0`) and `b86da67e86a9d7eb2291561684559d340c05cf49`
+(`b86da67`), section 10; the commands in section 7 use `b86da67`.
 
 **Decision: READY FOR G-C1 APPROVAL.**
 
@@ -403,7 +404,7 @@ pre-connection check), and three refusals before connecting.
 Run in the owner's macOS Terminal only, each after its own approval. Prepare once:
 
 ```bash
-cd /private/tmp/internpilot-p44-a9497e0        # export of a9497e0 (section 10)
+cd /private/tmp/internpilot-p44-b86da67        # export of b86da67 (section 10)
 REPO=~/code/internpilot-ai
 ENVF=$REPO/private/internpilot2/staging/staging.env
 REF=<the approved staging ref, fhes…>           # type it; it must equal the approval
@@ -487,7 +488,7 @@ $V --phase baseline --expect-server-fingerprint $FP --resume-baseline    # dry r
    approval, before any 007 work. Production would need a separate plan with a rollback generated from its own
    grants.
 
-## 10. Addendum: G-C1 review (code commit `a9497e0`)
+## 10. Addendum: G-C1 review (code commits `a9497e0`, `b86da67`)
 
 The owner accepted G-C0 and approved the G-C1 **dry run only**, asking for proof of the fingerprint's origin and of
 "no writes". `a9497e0` makes the dry run prove both on its own, within its one approved, read-only connection:
@@ -522,4 +523,26 @@ The owner accepted G-C0 and approved the G-C1 **dry run only**, asking for proof
   - lint and types clean;
   - rehearsal 32/32 (new steps: dry-run no-write proof; refusal without connect evidence; control with matching
     evidence).
+
+**The owner's first dry run** (from the `73351ae` export, 20 Nov 09:59:16Z; evidence
+`bootstrap-marker_20261120T095918Z.json`):
+
+- 18 of 18 checks passed: pre-connection 6/6, endpoint over TLS, PostgreSQL 17.12, server fingerprint
+  `7884723f5017…` equal to the expected value, primary, and every emptiness check.
+- It ran with `execute: false` and `committed: false`. It could not write, because every statement ran inside a
+  READ ONLY transaction that the server enforces. It predates the no-write proof fields, the planned-statement output
+  and the provenance check above.
+- One note for G-C2 (it does not decide G-C1): `postgres` is neither the owner of `storage.objects` nor a member of
+  its owner role.
+  - 002 and 004 create and drop policies on that table. On Supabase, that can still be allowed by the supautils
+    extension's policy grants.
+  - `b86da67` makes the capability check read this role's own entry in `supautils.policy_grants` (table names only)
+    and list which supautils settings exist (names only).
+  - G-C2 stays blocked unless one of the three routes (owner, member, policy grant) is confirmed.
+  - Tests cover owner, member, grant listed and grant not listed.
+- A re-run of the same read-only dry run from the `b86da67` export would add the no-write proof, the exact planned
+  statements, the provenance check and the policy-grant reading. Its snapshot comparison with G-B (`812280e0e244…`)
+  would also confirm that nothing changed since G-B, including during the first dry run. The re-run is a second
+  read-only connection, so it needs the owner's approval.
+- Evidence for `b86da67` is the same as listed above (bootstrap tests 29 passed).
 
