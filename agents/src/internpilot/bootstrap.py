@@ -23,6 +23,7 @@ there is no rollback of the marker; the recovery is a new disposable project.
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -128,6 +129,42 @@ def emptiness_checks(conn: Any, *, marker: str = "absent") -> list[Check]:
     return out
 
 
+STORAGE_POLICY_CHECK = ("the connecting role may create policies on storage.objects (owner, member of the owning role, "
+                        "or Supabase's supautils policy grants)")
+
+
+def storage_policy_capability(conn: Any) -> tuple[bool, str]:
+    """CREATE/DROP POLICY on storage.objects (002, 004) needs ownership: the owner, a member of the owning role, or, on
+    Supabase, a grant in the supautils extension's `supautils.policy_grants` setting (role -> tables whose policies it
+    may manage without owning them). Read-only; only this role's own entry is read and reported, as table names."""
+    def one(sql: str) -> Any:
+        try:
+            with conn.transaction():
+                return _one(conn, sql)
+        except Exception:  # noqa: BLE001 - a missing table or setting means "not available"
+            return None
+
+    owner = one("select pg_get_userbyid(relowner) from pg_class where oid = 'storage.objects'::regclass")
+    member = bool(one("select pg_has_role(current_user, relowner, 'USAGE') from pg_class where oid = 'storage.objects'::regclass"))
+    me = one("select current_user")
+    raw = one("select current_setting('supautils.policy_grants', true)")
+    listed, state = False, "not set"
+    if raw:
+        try:
+            tables = (json.loads(raw) or {}).get(me) or []
+            listed = "storage.objects" in tables
+            state = f"storage.objects {'listed' if listed else 'not listed'} for {me} ({len(tables)} table(s))"
+        except (ValueError, AttributeError):
+            state = "present but not readable as JSON"
+    try:
+        with conn.transaction():
+            names = [r[0] for r in conn.execute("select name from pg_settings where name like 'supautils.%' order by 1").fetchall()]
+    except Exception:  # noqa: BLE001 - diagnosis only
+        names = []
+    return member or listed, (f"owner {owner}; member of the owner role: {member}; supautils policy grants: {state}; "
+                              f"supautils settings present: {', '.join(n.split('.', 1)[1] for n in names) or 'none'}")
+
+
 def baseline_capability_checks(conn: Any) -> list[Check]:
     """What 001-006 need from the connecting role on a Supabase project, read-only: create policies on storage.objects
     (002, 004: only the table's owner or a member of the owning role may), insert the three buckets (002), reference
@@ -141,9 +178,9 @@ def baseline_capability_checks(conn: Any) -> list[Check]:
         except Exception:  # noqa: BLE001 - a missing object or a refused catalogue read both mean "no"
             return False
 
+    may_create, how = storage_policy_capability(conn)
     return [
-        ("the connecting role may create policies on storage.objects (owner or member of the owning role)",
-         ok("select pg_has_role(current_user, c.relowner, 'USAGE') from pg_class c where c.oid = 'storage.objects'::regclass"), ""),
+        (STORAGE_POLICY_CHECK, may_create, how),
         ("the connecting role may insert storage buckets", ok("select has_table_privilege('storage.buckets', 'INSERT')"), ""),
         ("the connecting role may reference auth.users (foreign keys)", ok("select has_table_privilege('auth.users', 'REFERENCES')"), ""),
         ("auth.uid() and storage.foldername(text) exist",

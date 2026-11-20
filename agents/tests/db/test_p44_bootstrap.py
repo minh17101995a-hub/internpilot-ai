@@ -370,8 +370,14 @@ def test_the_baseline_needs_the_supabase_capabilities_of_the_connecting_role(pg_
             c.execute("grant references on auth.users to p44_migrator")
             c.execute("set local role p44_migrator")
             caps = {n: ok for n, ok, _ in boot.baseline_capability_checks(c)}
-            assert not caps["the connecting role may create policies on storage.objects (owner or member of the owning role)"]
-            assert sum(caps.values()) == 4
+            assert not caps[boot.STORAGE_POLICY_CHECK] and sum(caps.values()) == 4
+            # Supabase's supautils lets a role manage policies on tables it does not own (policy grants)
+            c.execute("""set local supautils.policy_grants = '{"p44_migrator": ["storage.objects"]}'""")
+            ok, how = boot.storage_policy_capability(c)
+            assert ok and "storage.objects listed for p44_migrator" in how and "member of the owner role: False" in how
+            c.execute("""set local supautils.policy_grants = '{"p44_migrator": ["auth.users"]}'""")
+            assert boot.storage_policy_capability(c)[0] is False
+            c.execute("reset supautils.policy_grants")
             c.execute("reset role")
             c.execute("grant postgres to p44_migrator")             # member of the owning role: now it may
             c.execute("set local role p44_migrator")
