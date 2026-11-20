@@ -96,7 +96,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):  # noqa: ARG0
     """Always show which PostgreSQL server ran the DB tests, even under -q (the fixture's print is captured otherwise)."""
     if HARNESS_INFO.get("line"):
         terminalreporter.write_line(HARNESS_INFO["line"])
-    elif not os.environ.get("INTERNPILOT_HOSTED_DSN"):
+    elif not (os.environ.get("INTERNPILOT_STAGING_ENV") or os.environ.get("INTERNPILOT_HOSTED_DSN")):
         terminalreporter.write_line("[internpilot pg harness] no local PostgreSQL cluster was started (DB tests skipped or not selected)")
 
 
@@ -107,11 +107,20 @@ def _free_port() -> int:
 
 
 @pytest.fixture(scope="session")
-def pg_dsn():
-    hosted = os.environ.get("INTERNPILOT_HOSTED_DSN")
-    if hosted:
-        # Hosted mode: migrations were applied by the Supabase CLI; every test still runs in a rolled-back transaction.
-        yield hosted
+def pg_dsn(request):
+    target = getattr(request.config, "_internpilot_staging_target", None)  # resolved (or refused) at session start
+    if target is not None:
+        # Hosted mode: only the approved disposable staging project, recognised by its marker on the database itself.
+        # Migrations were applied by the Supabase CLI; every test still runs in a rolled-back transaction.
+        from internpilot.targets import TargetRefused, verify_staging_connection
+
+        with psycopg.connect(target.dsn, autocommit=True) as c:
+            try:
+                verify_staging_connection(c, target, expect="marked")
+            except TargetRefused as e:
+                pytest.exit(f"REFUSED: {e}", returncode=4)
+        HARNESS_INFO["line"] = f"[internpilot pg harness] hosted staging mode: {target.label()}"
+        yield target.dsn
         return
     pg_bin = _find_pg_bin()
     if pg_bin is None:

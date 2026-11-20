@@ -1,0 +1,499 @@
+"""Database target safety (P4.4 G-A). Every operation that can write to a database names its target, and the target
+is proven before the first write. Anything missing, ambiguous or unprovable is refused (fail closed).
+
+Two kinds of write target exist:
+
+* ``LocalTarget``: a throwaway PostgreSQL on this machine. The connection string must name only this machine, and the
+  open connection must confirm it (``inet_server_addr()`` is a loopback address, or the connection is a Unix socket).
+* ``StagingTarget``: the owner's disposable Supabase project. It is configured only in an explicit staging env file
+  that uses ``STAGING_*`` names, approved by the owner (the approval records the project's identity), never one of the
+  known production identifiers, and recognised on the database itself: empty before the baseline, carrying the staging
+  marker after it.
+
+The production env files (``agents/.env``, ``apps/web/.env.local``) are never used as a staging target or as staging
+credentials. They are read only to add their project identifiers to the production denylist.
+
+Messages never contain passwords, keys or full connection strings.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import urllib.parse
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from psycopg import ProgrammingError
+from psycopg.conninfo import conninfo_to_dict
+
+REF_RE = re.compile(r"^[a-z0-9]{20}$")
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+SUPABASE_DIRECT_HOST = re.compile(r"^db\.([a-z0-9]{20})\.supabase\.co$")
+SUPABASE_API_HOST = re.compile(r"^([a-z0-9]{20})\.supabase\.co$")
+SUPABASE_POOLER_HOST = re.compile(r"^[a-z0-9-]+\.pooler\.supabase\.com$")
+POOLER_USER = re.compile(r"^[a-z_]+\.([a-z0-9]{20})$")  # postgres.<ref>
+
+STAGING_MARKER = "disposable-staging"
+PRODUCTION_ENV_FILES = ("agents/.env", "apps/web/.env.local")
+PRODUCTION_URL_KEYS = ("SUPABASE_DATABASE_URL", "SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL")
+# Names that belong to the production configuration: a staging env file that contains any of them is ambiguous.
+PRODUCTION_KEYS = frozenset(
+    {"SUPABASE_DATABASE_URL", "SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY",
+     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "OWNER_USER_ID", "INTERNPILOT_HOSTED_DSN"}
+)
+STAGING_DB_KEYS = ("STAGING_PROJECT_REF", "STAGING_DATABASE_URL")
+STAGING_API_KEYS = ("STAGING_SUPABASE_URL", "STAGING_SECRET_KEY", "STAGING_PUBLISHABLE_KEY")
+DENYLIST_FILE = Path("private/internpilot2/targets/production_targets.json")
+APPROVAL_FILE = Path("private/internpilot2/staging/APPROVED_TARGET.json")
+LIBPQ_ENV = ("PGHOST", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")
+# The Supabase CLI that applied migrations 003-006 to the live project (P2/P3 evidence). Pinned: an unpinned `npx supabase`
+# resolves to whatever is newest (3.x at the time of P4.4 G-A, a major version change). Change only with a recorded test run.
+SUPABASE_CLI_VERSION = "2.122.0"
+SUPABASE_CLI = f"supabase@{SUPABASE_CLI_VERSION}"
+
+
+def supabase_cli_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for `npx supabase@<pin>`: npx may install exactly the pinned package without an interactive prompt."""
+    env = dict(os.environ if base is None else base)
+    env["npm_config_yes"] = "true"
+    env.pop("SUPABASE_ACCESS_TOKEN", None)   # db push with --db-url needs no platform token; never pass one along
+    return env
+
+
+class TargetRefused(RuntimeError):
+    """Raised before any write when the target cannot be proven safe. The message never carries a secret."""
+
+
+# ---- identity of a connection string ---------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class DbIdentity:
+    kind: Literal["local", "supabase", "other"]
+    host: str | None          # None: Unix socket (libpq default)
+    port: str | None
+    user: str | None
+    dbname: str | None
+    project_ref: str | None
+    pooler: bool = False
+
+    def label(self) -> str:
+        """Redacted description for messages: no password, project ref shortened."""
+        host, user, ref = self.host or "unix-socket", self.user or "?", ""
+        if self.project_ref:
+            short = self.project_ref[:4] + "…"
+            host, user, ref = host.replace(self.project_ref, short), user.replace(self.project_ref, short), f" project {short}"
+        return f"{self.kind} {user}@{host}:{self.port or 'default'}/{self.dbname or '?'}{ref}"
+
+    def fingerprint(self) -> str:
+        canon = "|".join([self.kind, self.host or "", self.port or "", self.user or "", self.dbname or "", self.project_ref or ""])
+        return hashlib.sha256(canon.encode()).hexdigest()
+
+
+def identify(dsn: str) -> DbIdentity:
+    """Classify a connection string without connecting. Refuses forms whose real destination is ambiguous."""
+    if not dsn or not dsn.strip():
+        raise TargetRefused("no database target was given")
+    try:
+        d: dict[str, str | None] = {k: (None if v is None else str(v)) for k, v in conninfo_to_dict(dsn).items()}
+    except Exception as e:
+        raise TargetRefused("the connection string cannot be parsed") from e
+    if "service" in d:
+        raise TargetRefused("a libpq service name hides the real host; give host, port, user and dbname explicitly")
+    host = d.get("host") or os.environ.get("PGHOST") or None
+    hostaddr = d.get("hostaddr") or os.environ.get("PGHOSTADDR") or None
+    if os.environ.get("PGSERVICE") or os.environ.get("PGSERVICEFILE"):
+        raise TargetRefused("PGSERVICE/PGSERVICEFILE is set in the environment; unset it so the target is explicit")
+    if (host and "," in host) or (hostaddr and "," in hostaddr):
+        raise TargetRefused("several hosts in one connection string are refused (ambiguous target)")
+    port, user, dbname = d.get("port") or None, d.get("user") or None, d.get("dbname") or None
+    if port and "," in port:
+        raise TargetRefused("several ports in one connection string are refused (ambiguous target)")
+    if hostaddr:
+        # libpq connects to hostaddr and uses host only for authentication and TLS: both must name this machine
+        try:
+            loop = ipaddress.ip_address(hostaddr).is_loopback
+        except ValueError as e:
+            raise TargetRefused("hostaddr is not an IP address") from e
+        if loop and (host is None or host in LOCAL_HOSTS or host.startswith("/")):
+            return DbIdentity("local", host, port, user, dbname, None)
+        return DbIdentity("other", host, port, user, dbname, None)
+    if host is None or host.startswith("/") or host in LOCAL_HOSTS:
+        return DbIdentity("local", host, port, user, dbname, None)
+    h = host.lower()
+    m = SUPABASE_DIRECT_HOST.match(h)
+    if m:
+        ref = m.group(1)
+        mu = POOLER_USER.match(user or "")
+        if mu and mu.group(1) != ref:
+            raise TargetRefused("the user names a different project than the host (ambiguous target)")
+        return DbIdentity("supabase", h, port, user, dbname, ref)
+    if SUPABASE_POOLER_HOST.match(h):
+        mu = POOLER_USER.match(user or "")
+        if not mu:
+            raise TargetRefused("a Supabase pooler connection must name its project in the user (postgres.<ref>)")
+        return DbIdentity("supabase", h, port, user, dbname, mu.group(1), pooler=True)
+    return DbIdentity("other", h, port, user, dbname, None)
+
+
+def project_ref_of_url(url: str) -> str | None:
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    m = SUPABASE_API_HOST.match(host)
+    return m.group(1) if m else None
+
+
+def dsn_secrets(dsn: str) -> list[str]:
+    """Strings to scrub from any output: the whole string and its password (raw and percent-decoded)."""
+    out = {dsn}
+    pw: str | None
+    try:
+        raw = conninfo_to_dict(dsn).get("password")
+        pw = None if raw is None else str(raw)
+    except ProgrammingError:
+        pw = None
+    if not pw and "://" in dsn:
+        pw = urllib.parse.urlsplit(dsn).password
+    if pw:
+        out.update({pw, urllib.parse.unquote(pw), urllib.parse.quote(pw, safe="")})
+    return [s for s in out if s and len(s) >= 4]
+
+
+def scrub(text: str, secrets: list[str]) -> str:
+    for s in sorted(secrets, key=len, reverse=True):
+        text = text.replace(s, "<redacted>")
+    return text
+
+
+def encode_db_url(u: str) -> str:
+    """Percent-encode a raw password so libpq parses the URL (dashboard strings may contain '@' or '#')."""
+    m = re.match(r"^(?P<s>[a-z]+)://(?P<u>[^:/]+):(?P<p>.*)@(?P<r>[^@]+)$", u)
+    if not m or "%" in m["p"]:
+        return u
+    return f"{m['s']}://{m['u']}:{urllib.parse.quote(m['p'], safe='')}@{m['r']}"
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """KEY=VALUE lines; '#' comments and ' #' trailing comments ignored. Never consults os.environ."""
+    env: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        v = v.split(" #", 1)[0].strip().strip('"').strip("'")
+        if v:
+            env[k.strip()] = v
+    return env
+
+
+# ---- local target ----------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class LocalTarget:
+    identity: DbIdentity
+    dsn: str = field(repr=False)
+
+    def label(self) -> str:
+        return self.identity.label()
+
+
+def resolve_local(dsn: str) -> LocalTarget:
+    ident = identify(dsn)
+    if ident.kind != "local":
+        raise TargetRefused(f"not a database on this machine: {ident.label()}")
+    return LocalTarget(ident, dsn)
+
+
+def assert_local_connection(conn: Any) -> None:
+    """The server's own answer decides: a loopback address, or a Unix socket (NULL)."""
+    row = conn.execute("select inet_server_addr()::text").fetchone()
+    addr = row[0] if row else None
+    if addr is None:
+        return
+    if not ipaddress.ip_address(str(addr).split("/")[0]).is_loopback:
+        raise TargetRefused("the connected server is not on this machine")
+
+
+# ---- production denylist ---------------------------------------------------------------------------------------------
+@dataclass
+class Denylist:
+    refs: set[str] = field(default_factory=set)
+    hosts: set[str] = field(default_factory=set)
+    identities: set[str] = field(default_factory=set)   # DbIdentity fingerprints of production connection strings
+    explicit_refs: int = 0
+    sources: list[str] = field(default_factory=list)
+
+    def denies(self, ident: DbIdentity) -> str | None:
+        if ident.project_ref and ident.project_ref in self.refs:
+            return "its project is on the production denylist"
+        if ident.host and not ident.pooler and ident.host in self.hosts:
+            return "its host is on the production denylist"
+        if ident.fingerprint() in self.identities:
+            return "it is the production connection (inherited production credentials)"
+        return None
+
+
+def production_denylist(root: Path, *, require_explicit: bool = True) -> Denylist:
+    """Explicit denylist file (owner-maintained) plus the identifiers of the production env files."""
+    dl = Denylist()
+    f = root / DENYLIST_FILE
+    if f.exists():
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise TargetRefused(f"{DENYLIST_FILE} is not valid JSON") from e
+        refs = {str(r).strip().lower() for r in data.get("project_refs", []) if str(r).strip()}
+        bad = [r for r in refs if not REF_RE.match(r)]
+        if bad:
+            raise TargetRefused(f"{DENYLIST_FILE} holds {len(bad)} value(s) that are not Supabase project refs")
+        dl.refs |= refs
+        dl.hosts |= {str(h).strip().lower() for h in data.get("hosts", []) if str(h).strip()}
+        dl.explicit_refs = len(refs)
+        dl.sources.append(str(DENYLIST_FILE))
+    if require_explicit and dl.explicit_refs == 0:
+        raise TargetRefused(f"the production denylist is missing or empty: create {DENYLIST_FILE} "
+                            "(scripts/staging_target.py init-denylist)")
+    for rel in PRODUCTION_ENV_FILES:
+        p = root / rel
+        if not p.exists():
+            continue
+        env = read_env_file(p)
+        for k in PRODUCTION_URL_KEYS:
+            v = env.get(k)
+            if not v:
+                continue
+            if k == "SUPABASE_DATABASE_URL":
+                try:
+                    ident = identify(encode_db_url(v))
+                except TargetRefused:
+                    continue
+                dl.identities.add(ident.fingerprint())
+                if ident.project_ref:
+                    dl.refs.add(ident.project_ref)
+                if ident.host and not ident.pooler:
+                    dl.hosts.add(ident.host)
+            else:
+                ref = project_ref_of_url(v)
+                if ref:
+                    dl.refs.add(ref)
+                    dl.hosts |= {f"{ref}.supabase.co", f"db.{ref}.supabase.co"}
+        dl.sources.append(rel)
+    return dl
+
+
+def write_denylist_from_env(root: Path) -> tuple[Path, int]:
+    """Create the explicit denylist from the production env files. Never overwrites an existing file."""
+    f = root / DENYLIST_FILE
+    if f.exists():
+        raise TargetRefused(f"{DENYLIST_FILE} already exists; edit it by hand instead")
+    dl = production_denylist(root, require_explicit=False)
+    if not dl.refs:
+        raise TargetRefused("no production project ref found in agents/.env or apps/web/.env.local")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"comment": "Known production (live) Supabase identifiers. Staging operations refuse them.",
+                             "project_refs": sorted(dl.refs), "hosts": sorted(dl.hosts),
+                             "created_at": datetime.now(UTC).isoformat(timespec="seconds")}, indent=1) + "\n",
+                 encoding="utf-8")
+    return f, len(dl.refs)
+
+
+# ---- staging target --------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class StagingTarget:
+    project_ref: str
+    identity: DbIdentity
+    dsn: str = field(repr=False)
+    env_file: Path
+    api_url: str | None = None
+    secret_key: str | None = field(default=None, repr=False)
+    publishable_key: str | None = field(default=None, repr=False)
+    owner_user_id: str | None = None
+
+    def label(self) -> str:
+        return f"staging {self.identity.label()}"
+
+    def secrets(self) -> list[str]:
+        out = dsn_secrets(self.dsn)
+        out += [s for s in (self.secret_key, self.publishable_key) if s]
+        return out
+
+    def approval_record(self) -> dict[str, Any]:
+        api_host = (urllib.parse.urlsplit(self.api_url).hostname or "") if self.api_url else ""
+        return {"project_ref": self.project_ref, "db_identity": self.identity.fingerprint(),
+                "db_host": self.identity.host, "db_port": self.identity.port, "db_user": self.identity.user,
+                "db_name": self.identity.dbname, "api_host": api_host}
+
+
+def _inside(path: Path, parent: Path) -> bool:
+    try:
+        path.relative_to(parent)
+        return True
+    except ValueError:
+        return False
+
+
+def load_staging(env_file: Path | str | None, root: Path, *, need_api: bool = False) -> StagingTarget:
+    """Read and check the staging configuration (no approval check, no connection)."""
+    if env_file is None or str(env_file).strip() == "":
+        raise TargetRefused("no staging env file was given (--staging-env or INTERNPILOT_STAGING_ENV)")
+    path = Path(env_file).expanduser().resolve()
+    root = root.resolve()
+    if not path.is_file():
+        raise TargetRefused("the staging env file does not exist")
+    if any(path == (root / rel).resolve() for rel in PRODUCTION_ENV_FILES):
+        raise TargetRefused("a production env file cannot be used as the staging configuration")
+    if _inside(path, root) and not _inside(path, root / "private"):
+        raise TargetRefused("keep the staging env file under private/ (git-ignored) or outside the repository")
+    env = read_env_file(path)
+    clash = sorted(PRODUCTION_KEYS & env.keys())
+    if clash:
+        raise TargetRefused("the staging env file contains production setting names (" + ", ".join(clash)
+                            + "); use STAGING_* names only")
+    need = list(STAGING_DB_KEYS) + (list(STAGING_API_KEYS) if need_api else [])
+    missing = [k for k in need if not env.get(k)]
+    if missing:
+        raise TargetRefused("missing in the staging env file: " + ", ".join(missing))
+    ref = env["STAGING_PROJECT_REF"].strip().lower()
+    if not REF_RE.match(ref):
+        raise TargetRefused("STAGING_PROJECT_REF is not a Supabase project ref (20 lowercase letters/digits)")
+    dsn = encode_db_url(env["STAGING_DATABASE_URL"].strip())
+    ident = identify(dsn)
+    if ident.kind != "supabase":
+        raise TargetRefused(f"the staging database must be a Supabase project, not {ident.kind} ({ident.label()})")
+    if ident.project_ref != ref:
+        raise TargetRefused("STAGING_DATABASE_URL names a different project than STAGING_PROJECT_REF")
+    api_url = env.get("STAGING_SUPABASE_URL")
+    if api_url:
+        aref = project_ref_of_url(api_url)
+        if aref != ref:
+            raise TargetRefused("STAGING_SUPABASE_URL names a different project than STAGING_PROJECT_REF")
+    deny = production_denylist(root)
+    why = deny.denies(ident)
+    if why:
+        raise TargetRefused(f"refusing the staging target: {why}")
+    if api_url and (project_ref_of_url(api_url) or "") in deny.refs:
+        raise TargetRefused("refusing the staging API URL: its project is on the production denylist")
+    owner = env.get("STAGING_OWNER_USER_ID")
+    return StagingTarget(ref, ident, dsn, path, api_url, env.get("STAGING_SECRET_KEY"), env.get("STAGING_PUBLISHABLE_KEY"), owner)
+
+
+def check_approval(target: StagingTarget, root: Path) -> None:
+    f = root / APPROVAL_FILE
+    if not f.exists():
+        raise TargetRefused(f"the staging target is not approved: no {APPROVAL_FILE} "
+                            "(the owner runs: scripts/staging_target.py approve --staging-env <file> --confirm-ref <ref>)")
+    try:
+        approved = json.loads(f.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise TargetRefused(f"{APPROVAL_FILE} is not valid JSON") from e
+    now = target.approval_record()
+    changed = [k for k in ("project_ref", "db_identity", "db_host", "db_port", "db_user", "db_name") if approved.get(k) != now.get(k)]
+    if now.get("api_host") and approved.get("api_host") != now.get("api_host"):
+        changed.append("api_host")
+    if changed:
+        raise TargetRefused("the staging target changed since the owner approved it (" + ", ".join(changed)
+                            + "); re-approve it explicitly or restore the approved configuration")
+
+
+def resolve_staging(env_file: Path | str | None, root: Path, *, need_api: bool = False) -> StagingTarget:
+    target = load_staging(env_file, root, need_api=need_api)
+    check_approval(target, root)
+    return target
+
+
+def write_approval(target: StagingTarget, root: Path, *, confirm_ref: str, replace: bool = False) -> Path:
+    if confirm_ref.strip().lower() != target.project_ref:
+        raise TargetRefused("--confirm-ref does not match STAGING_PROJECT_REF; nothing was approved")
+    f = root / APPROVAL_FILE
+    if f.exists() and not replace:
+        old = json.loads(f.read_text(encoding="utf-8"))
+        if old.get("project_ref") != target.project_ref or old.get("db_identity") != target.identity.fingerprint():
+            raise TargetRefused("another staging target is already approved; pass --replace to approve this one instead")
+    rec = target.approval_record() | {"approved_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                                      "approved_via": "scripts/staging_target.py approve"}
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+    return f
+
+
+# ---- what the database says about itself -----------------------------------------------------------------------------
+StagingState = Literal["empty", "marked", "unmarked"]
+
+
+def staging_state(conn: Any) -> tuple[StagingState, dict[str, Any]]:
+    """'empty': no migration history, no app tables, no marker. 'marked': exactly one staging marker row.
+    'unmarked': anything else (for example a database that already holds the application without the marker)."""
+    def one(sql: str) -> Any:
+        row = conn.execute(sql).fetchone()
+        return row[0] if row else None
+
+    history = 0
+    if one("select to_regclass('supabase_migrations.schema_migrations') is not null"):
+        history = int(one("select count(*) from supabase_migrations.schema_migrations") or 0)
+    app = bool(one("select to_regclass('public.app_owner') is not null"))
+    marker_rows: list[Any] = []
+    if one("select to_regclass('internpilot_env.marker') is not null"):
+        marker_rows = conn.execute("select kind, project_ref from internpilot_env.marker").fetchall()
+    info = {"migration_history_rows": history, "app_tables": app, "marker_rows": len(marker_rows)}
+    if marker_rows:
+        if len(marker_rows) == 1 and marker_rows[0][0] == STAGING_MARKER:
+            info["marker_ref"] = marker_rows[0][1]
+            return "marked", info
+        return "unmarked", info
+    if history == 0 and not app:
+        return "empty", info
+    return "unmarked", info
+
+
+def verify_staging_connection(conn: Any, target: StagingTarget, *, expect: Literal["empty", "marked"]) -> dict[str, Any]:
+    state, info = staging_state(conn)
+    if expect == "empty":
+        if state != "empty":
+            raise TargetRefused("the staging database is not an empty, new project (it already holds migrations, "
+                                "application tables or a marker); the baseline runs only on a fresh project")
+        return info
+    if state != "marked":
+        raise TargetRefused("the connected database does not carry the staging marker; it is not the approved "
+                            "disposable project, or its baseline has not run")
+    if info.get("marker_ref") != target.project_ref:
+        raise TargetRefused("the staging marker names a different project than the approved target")
+    return info
+
+
+MARKER_SQL = """
+create schema if not exists internpilot_env;
+create table if not exists internpilot_env.marker (
+  kind text primary key check (kind = 'disposable-staging'),
+  project_ref text not null,
+  created_at timestamptz not null default now()
+);
+revoke all on schema internpilot_env from public;
+revoke all on all tables in schema internpilot_env from public;
+"""
+
+
+def write_staging_marker(conn: Any, target: StagingTarget) -> None:
+    """Called once, right after the baseline was applied to a project that was verified empty in the same run."""
+    conn.execute(MARKER_SQL)
+    for role in ("anon", "authenticated"):
+        if conn.execute("select 1 from pg_roles where rolname = %s", (role,)).fetchone():
+            conn.execute(f"revoke all on schema internpilot_env from {role}")
+            conn.execute(f"revoke all on all tables in schema internpilot_env from {role}")
+    conn.execute("insert into internpilot_env.marker(kind, project_ref) values (%s, %s) on conflict (kind) do nothing",
+                 (STAGING_MARKER, target.project_ref))
+
+
+WriteTarget = LocalTarget | StagingTarget
+
+
+def verify_write_target(conn: Any, target: WriteTarget | None) -> None:
+    """The single check every writer calls on its open connection before the first write."""
+    if isinstance(target, LocalTarget):
+        assert_local_connection(conn)
+    elif isinstance(target, StagingTarget):
+        verify_staging_connection(conn, target, expect="marked")
+    else:
+        raise TargetRefused("no verified write target")

@@ -4,6 +4,7 @@ import type { OwnerContext } from "@/lib/auth/require-owner";
 import type { CareerBrief, EligibilityInput, FactInput, UploadRequest } from "@/lib/validation/profile";
 import type { AgentRunRow, AuditEventRow, CandidateDocumentRow, CandidateProfileRow, EvidenceFactReviewRow, EvidenceFactRow } from "./types";
 import { assertNoReservedKeys, mergeBriefPatch, mergeCareerBrief } from "@/lib/profile/brief";
+import { inspectUpload, MAX_UPLOAD_BYTES, REJECTION_MESSAGE, type InspectResult } from "@/lib/upload-check/inspect";
 
 /** Typed server methods. Every call runs under the owner's JWT (RLS) and the DB re-checks ownership in functions. */
 
@@ -94,6 +95,44 @@ export async function markUploaded(ctx: OwnerContext, documentId: string, sha256
   const { error } = await ctx.supabase.rpc("mark_candidate_document_uploaded", { p_document_id: documentId, p_sha256: sha256 });
   if (error) throw fromDbError(error);
 }
+
+export type VerifiedUpload = InspectResult & { cleanup?: "marked_failed_and_removed" | "marked_failed" | "kept_pending" };
+
+/**
+ * P4.4 G-A: the stored object is read back and inspected before the document is recorded as uploaded: actual byte
+ * count, the registered size, the 10 MB limit, the file structure for the registered type, and the hash computed here
+ * (the browser's hash must match it). A rejected upload is never recorded as uploaded, so the app never offers it for
+ * download, evidence linking or text extraction. Where proposal 008 is applied the row is also marked failed and the
+ * object removed; before 008 the row stays pending and the object stays in the owner's private folder, unreachable
+ * through the app.
+ */
+export async function verifyAndMarkUploaded(ctx: OwnerContext, documentId: string, clientSha256: string | null): Promise<VerifiedUpload> {
+  const { data, error } = await ctx.supabase
+    .from("candidate_documents")
+    .select("id, bucket_id, storage_key, kind, content_type, size_bytes, status")
+    .eq("id", documentId)
+    .maybeSingle();
+  if (error) throw fromDbError(error);
+  const row = data as Pick<CandidateDocumentRow, "id" | "bucket_id" | "storage_key" | "kind" | "content_type" | "size_bytes" | "status"> | null;
+  if (!row) throw new AppError("NOT_FOUND");
+  if (row.status !== "pending") throw new AppError("STATE_CONFLICT", "This upload was already checked");
+  const dl = await ctx.supabase.storage.from(row.bucket_id).download(row.storage_key);
+  let result: InspectResult;
+  if (dl.error || !dl.data) result = { ok: false, reason: "not_found", message: REJECTION_MESSAGE.not_found };
+  else if (dl.data.size > MAX_UPLOAD_BYTES) result = { ok: false, reason: "too_large", message: REJECTION_MESSAGE.too_large };
+  else result = inspectUpload(new Uint8Array(await dl.data.arrayBuffer()), { content_type: row.content_type, size_bytes: row.size_bytes, kind: row.kind }, clientSha256);
+  if (result.ok) {
+    const { error: markError } = await ctx.supabase.rpc("mark_candidate_document_uploaded", { p_document_id: documentId, p_sha256: result.sha256 });
+    if (markError) throw fromDbError(markError);
+    return result;
+  }
+  if (result.reason === "not_found") return { ...result, cleanup: "kept_pending" }; // nothing stored: nothing to remove
+  const rej = await ctx.supabase.rpc("reject_candidate_document", { p_document_id: documentId, p_reason: result.reason });
+  if (rej.error) return { ...result, cleanup: "kept_pending" }; // proposal 008 not applied yet (PGRST202) or refused
+  const removed = await ctx.supabase.storage.from(row.bucket_id).remove([row.storage_key]);
+  return { ...result, cleanup: removed.error ? "marked_failed" : "marked_failed_and_removed" };
+}
+
 
 export const DOWNLOAD_TTL_SECONDS = 60;
 

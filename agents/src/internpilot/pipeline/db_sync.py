@@ -1,23 +1,31 @@
-"""Replay a dry-run store into a LOCAL database that has proposal 007, for validation of the owner review path.
+"""Replay a dry-run store into a database that has proposal 007, for validation of the owner review path.
 
 Every state change goes through `pipeline_transition()`, so the database checks each one again with its own rules
-(allowed transitions, evidence, owner-only targets). Re-running the replay writes nothing new. The function refuses to
-run against anything but a database on this machine: it is not a way to write to the hosted database.
+(allowed transitions, evidence, owner-only targets). Re-running the replay writes nothing new.
+
+Targets (P4.4 G-A, `internpilot.targets`): by default only a database on this machine, confirmed on the connection
+itself. A disposable staging project is accepted only as a verified `StagingTarget` (explicit staging env file, owner
+approval, not on the production denylist, staging marker present). It is never a way to write to the live database.
 """
 
 from __future__ import annotations
 
-import ipaddress
 import json
 from dataclasses import dataclass
 from typing import Any
 
 from internpilot.pipeline.run import Store
+from internpilot.targets import (
+    TargetRefused,
+    WriteTarget,
+    assert_local_connection,
+    verify_write_target,
+)
 
 SOURCE_TOKEN = "internpilot2-dry-run"
 
 
-class NotLocalDatabase(Exception):
+class NotLocalDatabase(TargetRefused):
     pass
 
 
@@ -34,13 +42,11 @@ class SyncReport:
 
 
 def assert_local(conn: Any) -> None:
-    """Refuse a database that is not on this machine (TCP loopback or a Unix socket)."""
-    row = conn.execute("select inet_server_addr()::text").fetchone()
-    addr = row[0] if row else None
-    if addr is None:
-        return  # Unix-domain socket: same machine
-    if not ipaddress.ip_address(addr.split("/")[0]).is_loopback:
-        raise NotLocalDatabase("the replay writes only to a database on this machine")
+    """Refuse a database that is not on this machine (TCP loopback or a Unix socket), as the server reports it."""
+    try:
+        assert_local_connection(conn)
+    except TargetRefused as e:
+        raise NotLocalDatabase("the replay writes only to a database on this machine") from e
 
 
 def _job_id(conn: Any, owner: Any, source_id: Any, opp: Any) -> Any:
@@ -57,9 +63,13 @@ def _job_id(conn: Any, owner: Any, source_id: Any, opp: Any) -> Any:
     return row[0]
 
 
-def sync_store(conn: Any, store: Store) -> SyncReport:
-    """Idempotent replay of jobs, snapshots, state changes, events and notifications. Commit is left to the caller."""
-    assert_local(conn)
+def sync_store(conn: Any, store: Store, *, target: WriteTarget | None = None) -> SyncReport:
+    """Idempotent replay of jobs, snapshots, state changes, events and notifications. Commit is left to the caller.
+    Without a target only a local database is accepted; with one, the target is verified on this connection first."""
+    if target is None:
+        assert_local(conn)
+    else:
+        verify_write_target(conn, target)
     rep = SyncReport()
     owner = conn.execute("select owner_id from public.app_owner limit 1").fetchone()
     if owner is None:

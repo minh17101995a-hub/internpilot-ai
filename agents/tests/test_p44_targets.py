@@ -1,0 +1,322 @@
+"""P4.4 G-A database target safety: negative tests first (no database, no network).
+
+Fictional identifiers only: production ref `prodprodprodprodprod`, staging ref `stagstagstagstagstag`, fake keys.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from internpilot import targets as t
+from internpilot.targets import TargetRefused
+
+REPO = Path(__file__).resolve().parents[2]
+PROD_REF, STAG_REF, OTHER_REF = "prodprodprodprodprod", "stagstagstagstagstag", "otherotherotherother"
+PROD_PW, STAG_PW = "Prod-Secret-Pw-91", "Stag-Secret-Pw-27"
+PROD_DSN = f"postgresql://postgres.{PROD_REF}:{PROD_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+STAG_DSN = f"postgresql://postgres.{STAG_REF}:{STAG_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+STAG_SECRET, STAG_PUB = "sb_secret_STAGFAKEFAKEFAKEFAKE00", "sb_publishable_STAGFAKEFAKEFAKE00"
+SECRET_STRINGS = (PROD_PW, STAG_PW, STAG_SECRET, STAG_PUB, "sb_secret_PRODFAKEFAKEFAKEFAKE00")
+
+
+def write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.fixture()
+def repo(tmp_path: Path) -> Path:
+    """A fictional repository with production env files, an explicit denylist and a valid staging env file."""
+    write(tmp_path / "agents/.env", f"SUPABASE_DATABASE_URL={PROD_DSN}\nSUPABASE_URL=https://{PROD_REF}.supabase.co\n"
+                                    "SUPABASE_SECRET_KEY=sb_secret_PRODFAKEFAKEFAKEFAKE00\nSUBMISSION_MODE=disabled\n")
+    write(tmp_path / "apps/web/.env.local", f"NEXT_PUBLIC_SUPABASE_URL=https://{PROD_REF}.supabase.co\n")
+    write(tmp_path / t.DENYLIST_FILE, json.dumps({"project_refs": [PROD_REF], "hosts": []}))
+    staging_env(tmp_path)
+    return tmp_path
+
+
+def staging_env(root: Path, **over: str) -> Path:
+    vals = {"STAGING_PROJECT_REF": STAG_REF, "STAGING_DATABASE_URL": STAG_DSN,
+            "STAGING_SUPABASE_URL": f"https://{STAG_REF}.supabase.co", "STAGING_SECRET_KEY": STAG_SECRET,
+            "STAGING_PUBLISHABLE_KEY": STAG_PUB}
+    vals.update(over)
+    body = "".join(f"{k}={v}\n" for k, v in vals.items() if v is not None and v != "")
+    return write(root / "private/internpilot2/staging/staging.env", body)
+
+
+def refused(fn, *args, **kw) -> str:
+    with pytest.raises(TargetRefused) as e:
+        fn(*args, **kw)
+    msg = str(e.value)
+    for s in SECRET_STRINGS:
+        assert s not in msg, "a refusal message must never carry a secret"
+    assert "postgresql://" not in msg
+    return msg
+
+
+# ---- identity of connection strings --------------------------------------------------------------------------------
+@pytest.mark.parametrize("dsn", ["host=127.0.0.1 port=5432 dbname=x", "postgresql://u:p@localhost/x", "host=/tmp dbname=x",
+                                 "dbname=x", "host=::1 dbname=x", "host=127.0.0.1 hostaddr=127.0.0.1 dbname=x"])
+def test_local_forms_are_local(dsn, monkeypatch):
+    for k in t.LIBPQ_ENV:
+        monkeypatch.delenv(k, raising=False)
+    assert t.identify(dsn).kind == "local"
+    assert t.resolve_local(dsn).identity.kind == "local"
+
+
+def test_hostaddr_cannot_disguise_a_remote_server_as_localhost(monkeypatch):
+    monkeypatch.delenv("PGHOSTADDR", raising=False)
+    # libpq connects to hostaddr and only uses host for authentication: the old string check called this "local"
+    for dsn in ("postgresql://u:p@localhost/db?hostaddr=203.0.113.9", "host=localhost hostaddr=203.0.113.9 dbname=x"):
+        assert t.identify(dsn).kind == "other"
+        refused(t.resolve_local, dsn)
+    from internpilot.cli import history_import
+
+    assert not history_import.is_local_dsn("host=localhost hostaddr=203.0.113.9 dbname=x")
+    assert not history_import.is_local_dsn("postgresql://u:p@localhost:5432/db?host=evil.example.com")
+
+
+def test_ambiguous_targets_are_refused(monkeypatch):
+    refused(t.identify, "")
+    refused(t.identify, "host=127.0.0.1,db.prodprodprodprodprod.supabase.co dbname=x")    # libpq would try both
+    refused(t.identify, "service=prod")
+    refused(t.identify, "postgresql://postgres:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres")  # no ref
+    refused(t.identify, f"postgresql://postgres.{OTHER_REF}:pw@db.{PROD_REF}.supabase.co:5432/postgres")      # two refs
+    monkeypatch.setenv("PGSERVICE", "prod")
+    refused(t.identify, "host=127.0.0.1 dbname=x")
+
+
+def test_pghost_in_the_environment_is_taken_into_account(monkeypatch):
+    monkeypatch.setenv("PGHOST", f"db.{PROD_REF}.supabase.co")
+    ident = t.identify("dbname=postgres")          # no host in the string: libpq would use PGHOST
+    assert ident.kind == "supabase" and ident.project_ref == PROD_REF
+    refused(t.resolve_local, "dbname=postgres")
+
+
+def test_supabase_identities_carry_the_project_ref():
+    assert t.identify(PROD_DSN).project_ref == PROD_REF
+    direct = t.identify(f"postgresql://postgres:x@db.{STAG_REF}.supabase.co:5432/postgres")
+    assert direct.kind == "supabase" and direct.project_ref == STAG_REF
+    assert PROD_PW not in t.identify(PROD_DSN).label() and PROD_REF not in t.identify(PROD_DSN).label()
+
+
+# ---- staging configuration ------------------------------------------------------------------------------------------
+def test_valid_staging_configuration_uses_only_the_staging_file(repo, monkeypatch):
+    monkeypatch.setenv("SUPABASE_DATABASE_URL", PROD_DSN)             # inherited from a shell: must be ignored
+    target = t.load_staging(repo / "private/internpilot2/staging/staging.env", repo, need_api=True)
+    assert target.project_ref == STAG_REF and target.dsn == STAG_DSN and target.secret_key == STAG_SECRET
+    assert STAG_PW not in repr(target) and STAG_SECRET not in repr(target)
+
+
+def test_missing_configuration_is_refused(repo):
+    assert "no staging env file" in refused(t.load_staging, None, repo)
+    assert "does not exist" in refused(t.load_staging, repo / "private/none.env", repo)
+    env = staging_env(repo, STAGING_DATABASE_URL="")
+    assert "STAGING_DATABASE_URL" in refused(t.load_staging, env, repo)
+    env = staging_env(repo, STAGING_SECRET_KEY="")
+    assert "STAGING_SECRET_KEY" in refused(t.load_staging, env, repo, need_api=True)
+    env = staging_env(repo, STAGING_PROJECT_REF="Not-A-Ref")
+    assert "not a Supabase project ref" in refused(t.load_staging, env, repo)
+
+
+def test_no_fallback_to_inherited_production_credentials(repo, monkeypatch):
+    monkeypatch.setenv("SUPABASE_DATABASE_URL", STAG_DSN)
+    monkeypatch.setenv("INTERNPILOT_HOSTED_DSN", STAG_DSN)
+    env = staging_env(repo, STAGING_DATABASE_URL="")
+    refused(t.load_staging, env, repo)          # nothing is taken from the process environment
+
+
+def test_mismatched_project_ids_are_refused(repo):
+    env = staging_env(repo, STAGING_PROJECT_REF=OTHER_REF)
+    assert "different project" in refused(t.load_staging, env, repo)
+    env = staging_env(repo, STAGING_SUPABASE_URL=f"https://{OTHER_REF}.supabase.co")
+    assert "different project" in refused(t.load_staging, env, repo)
+
+
+def test_production_identifiers_are_refused(repo):
+    env = staging_env(repo, STAGING_PROJECT_REF=PROD_REF, STAGING_DATABASE_URL=PROD_DSN,
+                      STAGING_SUPABASE_URL=f"https://{PROD_REF}.supabase.co")
+    assert "production" in refused(t.load_staging, env, repo)
+    direct = f"postgresql://postgres:{PROD_PW}@db.{PROD_REF}.supabase.co:5432/postgres"
+    env = staging_env(repo, STAGING_PROJECT_REF=PROD_REF, STAGING_DATABASE_URL=direct, STAGING_SUPABASE_URL="")
+    assert "production" in refused(t.load_staging, env, repo)
+
+
+def test_production_ref_from_the_env_files_is_denied_even_if_the_list_forgot_it(repo):
+    write(repo / t.DENYLIST_FILE, json.dumps({"project_refs": [OTHER_REF]}))    # owner's list lacks the live ref
+    env = staging_env(repo, STAGING_PROJECT_REF=PROD_REF, STAGING_DATABASE_URL=PROD_DSN, STAGING_SUPABASE_URL="")
+    assert "production" in refused(t.load_staging, env, repo)
+
+
+def test_staging_file_with_production_names_is_ambiguous(repo):
+    env = write(repo / "private/internpilot2/staging/staging.env",
+                f"STAGING_PROJECT_REF={STAG_REF}\nSTAGING_DATABASE_URL={STAG_DSN}\nSUPABASE_DATABASE_URL={PROD_DSN}\n")
+    assert "production setting names" in refused(t.load_staging, env, repo)
+
+
+def test_production_env_file_cannot_be_the_staging_file(repo):
+    refused(t.load_staging, repo / "agents/.env", repo)
+    refused(t.load_staging, repo / "apps/web/.env.local", repo)
+    outside = write(repo / "scripts/staging.env", f"STAGING_PROJECT_REF={STAG_REF}\nSTAGING_DATABASE_URL={STAG_DSN}\n")
+    assert "under private/" in refused(t.load_staging, outside, repo)
+
+
+def test_local_or_unknown_hosts_are_not_staging(repo):
+    env = staging_env(repo, STAGING_DATABASE_URL="host=127.0.0.1 port=5432 dbname=x user=postgres")
+    assert "must be a Supabase project" in refused(t.load_staging, env, repo)
+    env = staging_env(repo, STAGING_DATABASE_URL="postgresql://u:p@db.example.com:5432/postgres")
+    assert "must be a Supabase project" in refused(t.load_staging, env, repo)
+
+
+def test_missing_or_invalid_denylist_is_refused(repo):
+    (repo / t.DENYLIST_FILE).unlink()
+    assert "denylist is missing" in refused(t.load_staging, repo / "private/internpilot2/staging/staging.env", repo)
+    write(repo / t.DENYLIST_FILE, json.dumps({"project_refs": ["not a ref"]}))
+    refused(t.load_staging, repo / "private/internpilot2/staging/staging.env", repo)
+    write(repo / t.DENYLIST_FILE, "{not json")
+    refused(t.load_staging, repo / "private/internpilot2/staging/staging.env", repo)
+
+
+def test_denylist_can_be_created_from_the_production_env_files_without_overwriting(repo):
+    (repo / t.DENYLIST_FILE).unlink()
+    path, n = t.write_denylist_from_env(repo)
+    data = json.loads(path.read_text())
+    assert n >= 1 and PROD_REF in data["project_refs"]
+    assert PROD_PW not in path.read_text() and "sb_secret" not in path.read_text()
+    refused(t.write_denylist_from_env, repo)        # never overwrites
+
+
+# ---- approval and unauthorized target changes ------------------------------------------------------------------------
+def test_unapproved_target_is_refused(repo):
+    assert "not approved" in refused(t.resolve_staging, repo / "private/internpilot2/staging/staging.env", repo)
+
+
+def test_approval_binds_the_target_and_any_change_is_refused(repo):
+    env = repo / "private/internpilot2/staging/staging.env"
+    target = t.load_staging(env, repo)
+    refused(t.write_approval, target, repo, confirm_ref=OTHER_REF)              # typing the wrong ref approves nothing
+    t.write_approval(target, repo, confirm_ref=STAG_REF)
+    assert t.resolve_staging(env, repo).project_ref == STAG_REF
+    other_dsn = f"postgresql://postgres.{OTHER_REF}:x@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+    staging_env(repo, STAGING_PROJECT_REF=OTHER_REF, STAGING_DATABASE_URL=other_dsn, STAGING_SUPABASE_URL=f"https://{OTHER_REF}.supabase.co")
+    assert "changed since the owner approved" in refused(t.resolve_staging, env, repo)
+    other = t.load_staging(env, repo)
+    refused(t.write_approval, other, repo, confirm_ref=OTHER_REF)              # another approval exists: needs --replace
+    t.write_approval(other, repo, confirm_ref=OTHER_REF, replace=True)
+    assert t.resolve_staging(env, repo).project_ref == OTHER_REF
+
+
+def test_port_or_user_change_is_an_unauthorized_target_change(repo):
+    env = repo / "private/internpilot2/staging/staging.env"
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    staging_env(repo, STAGING_DATABASE_URL=STAG_DSN.replace(":5432/", ":6543/"))
+    assert "changed since the owner approved" in refused(t.resolve_staging, env, repo)
+
+
+# ---- secrets ---------------------------------------------------------------------------------------------------------
+def test_scrub_removes_every_form_of_the_password():
+    raw = "p@ss#w/rd"
+    dsn = f"postgresql://postgres.{STAG_REF}:{raw}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
+    enc = t.encode_db_url(dsn)
+    text = f"error {enc} raw={raw} encoded={enc.split(':')[2].split('@')[0]}"
+    out = t.scrub(text, t.dsn_secrets(enc))
+    assert raw not in out and "p%40ss" not in out and "<redacted>" in out
+
+
+# ---- pinned CLI ------------------------------------------------------------------------------------------------------
+def test_supabase_cli_is_pinned_and_never_latest(monkeypatch):
+    assert t.SUPABASE_CLI == "supabase@2.122.0"
+    monkeypatch.setenv("SUPABASE_ACCESS_TOKEN", "sbp_fake")
+    env = t.supabase_cli_env()
+    assert env["npm_config_yes"] == "true" and "SUPABASE_ACCESS_TOKEN" not in env
+
+
+def _load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
+    assert spec and spec.loader
+    m = importlib.util.module_from_spec(spec)
+    sys.modules[name] = m
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_staging_push_command_is_pinned_scoped_and_never_destructive(monkeypatch, tmp_path):
+    sv = _load_script("staging_validate")
+    seen: list[list[str]] = []
+    monkeypatch.setattr(sv, "run_cli", lambda args: (seen.append(args), (0, ""))[1])
+    sv.push(STAG_DSN, tmp_path, dry_run=True)
+    sv.push(STAG_DSN, tmp_path, dry_run=False)
+    assert seen[0][:2] == ["db", "push"] and "--dry-run" in seen[0] and "--yes" not in seen[0]
+    assert "--yes" in seen[1] and seen[1][seen[1].index("--workdir") + 1] == str(tmp_path)
+    assert not {"reset", "repair", "--include-all", "--force", "-f"} & set(seen[0] + seen[1])
+    monkeypatch.delenv("INTERNPILOT_SUPABASE_CLI", raising=False)
+    assert sv.cli_base() == ["npx", "supabase@2.122.0"]
+
+
+# ---- entry points refuse before connecting ----------------------------------------------------------------------------
+def test_staging_validator_refuses_missing_ambiguous_and_non_local_targets(capsys):
+    sv = _load_script("staging_validate")
+    assert sv.main(["--phase", "connect"]) == 2
+    assert sv.main(["--phase", "connect", "--local-dsn", "host=127.0.0.1 dbname=x", "--staging-env", "x.env"]) == 2
+    assert sv.main(["--phase", "baseline", "--local-dsn", PROD_DSN, "--execute-baseline"]) == 2
+    out = capsys.readouterr().out
+    assert out.count("REFUSED") == 3 and PROD_PW not in out
+
+
+def test_staging_validator_refuses_the_production_env_file(capsys):
+    sv = _load_script("staging_validate")
+    assert sv.main(["--phase", "migrate-007", "--execute-007", "--staging-env", str(REPO / "agents" / ".env")]) == 2
+    assert "REFUSED" in capsys.readouterr().out
+
+
+def test_hosted_check_refuses_without_an_approved_staging_target(capsys, monkeypatch):
+    monkeypatch.delenv("INTERNPILOT_STAGING_ENV", raising=False)
+    hc = _load_script("hosted_check")
+    assert hc.main([]) == 2
+    assert hc.main(["--staging-env", str(REPO / "apps" / "web" / ".env.local")]) == 2
+    out = capsys.readouterr().out
+    assert out.count("REFUSED") == 2
+
+
+def test_replay_refuses_unsafe_targets_and_real_data_for_staging(repo, capsys, tmp_path):
+    rp = _load_script("v2_db_replay")
+    state = write(tmp_path / "synthetic" / "state.json", json.dumps({"store_version": "1.0"})).parent
+    real = write(repo / "private/internpilot2/run/state.json", json.dumps({"store_version": "1.0"})).parent
+    assert rp.main(["--state-dir", str(state)], root=repo) == 2                                                    # no target
+    assert rp.main(["--state-dir", str(state), "--local-dsn", "host=localhost hostaddr=203.0.113.9 dbname=x"], root=repo) == 2
+    assert rp.main(["--state-dir", str(state), "--local-dsn", PROD_DSN], root=repo) == 2
+    env = repo / "private/internpilot2/staging/staging.env"
+    assert rp.main(["--state-dir", str(real), "--staging-env", str(env)], root=repo) == 2                       # real data
+    assert rp.main(["--state-dir", str(state), "--staging-env", str(env)], root=repo) == 2                      # not approved
+    out = capsys.readouterr().out
+    assert out.count("REFUSED") == 5 and "real data" in out and STAG_PW not in out and PROD_PW not in out
+
+
+def test_owner_commands(repo, capsys):
+    st = _load_script("staging_target")
+    env = str(repo / "private/internpilot2/staging/staging.env")
+    assert st.main(["check", "--staging-env", env], root=repo) == 3                  # configured but not approved
+    assert st.main(["approve", "--staging-env", env, "--confirm-ref", OTHER_REF], root=repo) == 2
+    assert st.main(["approve", "--staging-env", env, "--confirm-ref", STAG_REF], root=repo) == 0
+    assert st.main(["check", "--staging-env", env, "--need-api"], root=repo) == 0
+    out = capsys.readouterr().out
+    assert STAG_PW not in out and STAG_SECRET not in out and STAG_REF not in out
+
+
+def test_pytest_hosted_mode_refuses_before_any_test_runs(tmp_path):
+    import subprocess
+
+    base = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(REPO / "agents" / "src"), "HOME": str(tmp_path)}
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", "--co", "tests/test_p44_targets.py"]
+    for extra in ({"INTERNPILOT_HOSTED_DSN": PROD_DSN},                                   # bare DSN: always refused
+                  {"INTERNPILOT_STAGING_ENV": str(REPO / "agents" / ".env")},             # production file as staging
+                  {"INTERNPILOT_STAGING_ENV": str(tmp_path / "missing.env")}):
+        r = subprocess.run(cmd, cwd=REPO / "agents", env=base | extra, capture_output=True, text=True, timeout=120, check=False)
+        assert r.returncode == 4, r.stdout[-400:] + r.stderr[-400:]
+        assert "REFUSED" in r.stdout + r.stderr and PROD_PW not in r.stdout + r.stderr
