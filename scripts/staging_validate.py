@@ -86,6 +86,12 @@ def say(msg: str) -> None:
     print(msg)
 
 
+def report_all(checks: list[tuple[str, bool, str]]) -> bool:
+    """Print every check (no short-circuit), then decide."""
+    results = [check(*c) for c in checks]
+    return all(results)
+
+
 def check(name: str, ok: bool, detail: str = "") -> bool:
     detail = scrub(detail, SECRETS)
     RESULTS.append((name, bool(ok), detail))
@@ -409,6 +415,18 @@ def baseline_postchecks(conn: Any, target: LocalTarget | StagingTarget, ev: Evid
     check("the staging marker is unchanged (same bootstrap id)", state == "marked" and (bootstrap_id is None or info.get("bootstrap_id") == bootstrap_id),
           f"state={state}")
     check(*dbcheck.no_007_objects(conn))
+    buckets = [list(r) for r in conn.execute(
+        "select id, public, file_size_limit, allowed_mime_types from storage.buckets order by id").fetchall()]
+    check("exactly the three private buckets (public = false; no size or type limits: 008 is not applied)",
+          buckets == BASELINE_BUCKETS, str([b[0] for b in buckets]))
+    rows = {t: conn.execute(f"select count(*) from public.{t}").fetchone()[0]          # names from the catalogue
+            for t in sorted(r[0] for r in conn.execute(
+                "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'").fetchall())}
+    users = conn.execute("select count(*) from auth.users").fetchone()[0]
+    objects = conn.execute("select count(*) from storage.objects").fetchone()[0]
+    check("no data imported: every application table is empty; no auth users; no storage objects",
+          not any(rows.values()) and users == 0 and objects == 0,
+          f"{len(rows)} tables, {sum(rows.values())} rows; users={users}; objects={objects}")
     ext = conn.execute("""select count(*) from pg_proc p join pg_depend d on d.classid = 'pg_proc'::regclass and d.objid = p.oid
                           and d.deptype = 'e' where p.pronamespace = 'public'::regnamespace""").fetchone()[0]
     check("no extension objects in public (pgcrypto stays in extensions)", ext == 0, f"{ext}")
@@ -425,6 +443,80 @@ def baseline_postchecks(conn: Any, target: LocalTarget | StagingTarget, ev: Evid
     ev.data["S0_digest"] = dbcheck.snapshot_digest(_as_lists(s0))
 
 
+BASELINE_BUCKETS = [["application-receipts", False, None, None], ["candidate-originals", False, None, None],
+                    ["tailored-resumes", False, None, None]]
+
+
+def staged_set_checks(work: Path) -> tuple[list[tuple[str, bool, str]], list[list[str]]]:
+    """The folder the CLI pushes from holds exactly the six applied migrations, each with its pinned SHA-256, and nothing
+    else (no 007, 008 or 009, no seed file, no config)."""
+    files = sorted(str(f.relative_to(work)) for f in work.rglob("*") if f.is_file())
+    want = sorted(f"supabase/migrations/{n}" for n in dbcheck.APPLIED_MIGRATIONS)
+    listing = [[f, dbcheck.sha256_file(work / f)] for f in files]
+    pinned = all(dbcheck.APPLIED_MIGRATION_SHA256.get(Path(f).name) == h for f, h in listing)
+    only = ("the push folder holds exactly the six applied migrations 001-006 and nothing else (no 007, 008, 009, "
+            "seed or config)")
+    hashes = "each of the six files has its pinned SHA-256 (identical to main 9f35ce5, as the live project applied them)"
+    shown = [Path(f).name.split("_")[1] if re.match(r"^\d{14}_\d{3}_", Path(f).name) else f for f in files]
+    return [(only, files == want, ", ".join(shown)),
+            (hashes, pinned and len(listing) == 6, "")], listing
+
+
+def cli_url_checks(target: LocalTarget | StagingTarget) -> list[tuple[str, bool, str]]:
+    url, password = cli_db_url(target.dsn)
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+    out = [("the CLI's connection string carries no password (it goes through PGPASSWORD only)",
+            urllib.parse.urlsplit(url).password is None and (not password or password not in url), "")]
+    if isinstance(target, StagingTarget):
+        name = ("the CLI's connection string keeps sslmode=verify-full with the approved CA file and the approved "
+                "host, port, user and database")
+        parts = urllib.parse.urlsplit(url)
+        out.append((name, q.get("sslmode") == "verify-full"
+                    and Path(q.get("sslrootcert", "")).resolve() == Path(str(target.ca_file)).resolve()
+                    and parts.hostname == target.identity.host and str(parts.port) == str(target.identity.port)
+                    and urllib.parse.unquote(parts.username or "") == target.identity.user
+                    and urllib.parse.unquote(parts.path.lstrip("/")) == target.identity.dbname,
+                    f"sslmode={q.get('sslmode')}"))
+    return out
+
+
+def recorded_bootstrap_evidence(ev_dir: Path, expected_fp: str) -> tuple[dict[str, Any] | None, str]:
+    """The committed G-C1 bootstrap for this server: execute, committed, no failed check, the same fingerprint."""
+    found: tuple[dict[str, Any] | None, str] = (None, "no committed bootstrap evidence in the evidence folder")
+    for f in sorted(ev_dir.glob("bootstrap-marker_*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (d.get("execute") is True and d.get("committed") is True and d.get("failed") == 0
+                and d.get("server_fingerprint") == expected_fp and d.get("bootstrap_id")):
+            found = (d, f.name)
+    return found
+
+
+def expected_baseline_changes(exp: dict[str, Any]) -> dict[str, dict[str, list[Any]]]:
+    """What 001-006 plus the CLI history may change, in the terms of the connect snapshot, derived from the rehearsed
+    expectation: public relations, functions and policies (plus the three storage policies), the CLI's history table
+    and its index, and the three buckets. Roles, extensions, default privileges, event triggers, publications, other
+    schemas, storage objects and auth users must not change."""
+    cat = exp["catalogue"]
+    kinds: dict[str, int] = {}
+    for t in cat["tables"]:
+        kinds[t[1]] = kinds.get(t[1], 0) + 1
+    rel = [["public", k, n] for k, n in kinds.items()]
+    rel += [["public", "i", len(cat["indexes"])], ["public", "S", len(exp["privileges"]["sequences"])],
+            ["supabase_migrations", "i", 1], ["supabase_migrations", "r", 1]]
+    def norm(rows: list[Any]) -> list[Any]:
+        return sorted(rows, key=json.dumps)
+
+    return {
+        "functions": {"added": norm([["public", len(cat["functions"])]]), "removed": []},
+        "policies": {"added": norm([[p[0], p[1], p[2]] for p in cat["policies"]]), "removed": []},
+        "relations": {"added": norm(rel), "removed": []},
+        "storage_buckets": {"added": norm([[b[0], b[1]] for b in BASELINE_BUCKETS]), "removed": []},
+    }
+
+
 def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *,
                    expected_fp: str, resume: bool = False) -> None:
     say("## baseline (001-006)" + (" — resume" if resume else ""))
@@ -432,25 +524,50 @@ def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
     if pending_want is None:
         say("REFUSED: preconditions failed; nothing was pushed")
         return
-    bootstrap_id = staging_state(conn)[1].get("bootstrap_id")
+    info = staging_state(conn)[1]
+    bootstrap_id = info.get("bootstrap_id")
+    rec, source = recorded_bootstrap_evidence(ev.dir, expected_fp)
+    if not check("the marker is the one G-C1 committed (same bootstrap id and fingerprint as the bootstrap evidence)",
+                 rec is not None and rec.get("bootstrap_id") == bootstrap_id, f"{bootstrap_id} ({source})"):
+        say("REFUSED: the marker is not backed by the committed bootstrap evidence; nothing was pushed")
+        return
+    ev.data.update(bootstrap_id=bootstrap_id, bootstrap_source=source)
+    urlc = cli_url_checks(target)
+    if not report_all(urlc):
+        say("REFUSED: the CLI would not connect with the verified target and TLS settings; nothing was pushed")
+        return
     if not cli_version_ok():
         return
+    before = connect_snapshot(conn)
+    ev.data["snapshot_digest_before"] = dbcheck.snapshot_digest(before)
     work = staged_project(with_007=False)
     try:
+        sets, listing = staged_set_checks(work)
+        ev.data["push_folder"] = listing
+        if not report_all(sets):
+            say("REFUSED: the push folder is not exactly the six pinned files; nothing was pushed")
+            return
         code, out = push(target.dsn, work, dry_run=True)
+        ev.data["cli_dry_run_output"] = out.strip()[-4000:]
         pending = parse_pending(out)
-        ok = check(f"dry run lists exactly the expected pending migrations ({len(pending_want)})",
+        ev.data["pending"] = pending
+        ok = check(f"dry run lists exactly the expected pending migrations, in order ({len(pending_want)})",
                    code == 0 and pending == pending_want, f"exit {code} pending={pending}")
         if not ok:
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
             return
         if not execute:
+            after = connect_snapshot(conn)
+            check("the dry run changed nothing: the same snapshot before and after (catalogue, roles, extensions, "
+                  "policies, default privileges, event triggers, publications, buckets, objects, users)",
+                  dbcheck.snapshot_digest(after) == ev.data["snapshot_digest_before"], ev.data["snapshot_digest_before"][:16])
             say("  (dry run only; the owner's instruction 'EXECUTE STAGING BASELINE' is needed for --execute-baseline)")
             return
         if baseline_preconditions(conn, target, expected_fp, resume=resume) is None:    # immediately before the push
             say("REFUSED: preconditions changed since the dry run; nothing was pushed")
             return
         code, out = push(target.dsn, work, dry_run=False)
+        ev.data["cli_push_output"] = out.strip()[-6000:]
         check("supabase db push --yes exit 0", code == 0, f"exit {code}")
         if code != 0:
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
@@ -464,6 +581,16 @@ def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
     finally:
         shutil.rmtree(work, ignore_errors=True)
     baseline_postchecks(conn, target, ev, bootstrap_id)
+    after = connect_snapshot(conn)
+    changes = snapshot_changes(before, after)
+    ev.data.update(snapshot_digest_after=dbcheck.snapshot_digest(after), changes=changes)
+    if resume:
+        say("  note: resume run: the before/after comparison covers only the files pushed in this run")
+    else:
+        check("whole-database comparison: only the rehearsed baseline objects, the CLI history table and the three "
+              "buckets were added; roles, extensions, default privileges, event triggers, publications, other "
+              "schemas, storage objects and auth users unchanged", changes == expected_baseline_changes(expected_baseline()),
+              json.dumps({k: len(v["added"]) for k, v in changes.items()}))
 
 
 # What the bootstrap may change, in the terms of the connect snapshot: exactly one table and its two indexes in the

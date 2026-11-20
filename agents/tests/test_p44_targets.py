@@ -546,3 +546,57 @@ def test_a_failed_certificate_check_fails_closed_without_retry_or_downgrade(repo
     assert "pre-connection target verification" in out and out.count("[PASS]") == 6
     assert "[FAIL] database connection and statements" in out and "certificate verify failed" in out
     assert STAG_PW not in out and STAG_REF not in out
+
+
+# ---- G-C2: what the baseline pushes and how the CLI connects ------------------------------------------------------------
+def test_the_push_folder_is_exactly_the_six_pinned_migrations(tmp_path):
+    sv = _load_script("staging_validate")
+    from internpilot import dbcheck
+
+    work = sv.staged_project(with_007=False)
+    try:
+        checks, listing = sv.staged_set_checks(work)
+        assert [ok for _, ok, _ in checks] == [True, True] and len(listing) == 6
+        assert all(dbcheck.APPLIED_MIGRATION_SHA256[Path(f).name] == h for f, h in listing)
+        assert not any(n in " ".join(f for f, _ in listing) for n in ("_007_", "_008_", "_009_"))
+        (work / "supabase" / "seed.sql").write_text("select 1;\n")                         # a stray file
+        assert sv.staged_set_checks(work)[0][0][1] is False
+        (work / "supabase" / "seed.sql").unlink()
+        f = work / "supabase" / "migrations" / dbcheck.APPLIED_MIGRATIONS[2]
+        f.write_text(f.read_text() + "\n-- changed\n")                                       # changed content
+        assert sv.staged_set_checks(work)[0][1][1] is False
+    finally:
+        import shutil
+
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def test_the_pinned_hashes_are_the_files_in_the_repository():
+    from internpilot import dbcheck
+
+    assert list(dbcheck.APPLIED_MIGRATION_SHA256) == list(dbcheck.APPLIED_MIGRATIONS)
+    for name, h in dbcheck.APPLIED_MIGRATION_SHA256.items():
+        assert dbcheck.sha256_file(dbcheck.MIGRATIONS_DIR / name) == h, name
+
+
+def test_the_cli_url_keeps_verify_full_the_ca_and_the_approved_endpoint_without_the_password(repo):
+    sv = _load_script("staging_validate")
+    target = t.load_staging(repo / "private/internpilot2/staging/staging.env", repo)
+    checks = sv.cli_url_checks(target)
+    assert [ok for _, ok, _ in checks] == [True, True]
+    url, password = sv.cli_db_url(target.dsn)
+    assert password == STAG_PW and STAG_PW not in url and "sslmode=verify-full" in url and "sslrootcert=" in url
+
+
+def test_the_baseline_needs_the_committed_bootstrap_evidence(tmp_path):
+    sv = _load_script("staging_validate")
+    fp = "7" * 64
+    assert sv.recorded_bootstrap_evidence(tmp_path, fp)[0] is None
+    (tmp_path / "bootstrap-marker_20261120T000000Z.json").write_text(json.dumps(
+        {"execute": False, "committed": False, "failed": 0, "server_fingerprint": fp}))                  # a dry run
+    assert sv.recorded_bootstrap_evidence(tmp_path, fp)[0] is None
+    (tmp_path / "bootstrap-marker_20261120T000001Z.json").write_text(json.dumps(
+        {"execute": True, "committed": True, "failed": 0, "server_fingerprint": fp, "bootstrap_id": "b-1"}))
+    rec, name = sv.recorded_bootstrap_evidence(tmp_path, fp)
+    assert rec["bootstrap_id"] == "b-1" and name.endswith("000001Z.json")
+    assert sv.recorded_bootstrap_evidence(tmp_path, "8" * 64)[0] is None                             # other server

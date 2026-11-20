@@ -25,6 +25,16 @@ APPLIED_MIGRATIONS = (
     "20261028000000_005_fact_review_audit.sql",
     "20261029000000_006_origin_trust.sql",
 )
+# SHA-256 of each applied migration file, pinned (P4.4 G-C2): identical to `main` 9f35ce5, i.e. the files the live
+# project applied in October 2026. The staging baseline refuses to push anything else.
+APPLIED_MIGRATION_SHA256 = {
+    "20261025000000_001_initial.sql": "aff772c12d0c76406bcf440a9ac67040cdbbbea067fa392faa5b3f202700381e",
+    "20261025000100_002_p0_review.sql": "d2fd33912ca4d9d874926c49b9497ddf21bc2105748cb9179ccf330828511c1a",
+    "20261025000200_003_p2_scout.sql": "b2f36738ce0f1a4a86a4d6aef7d4f48502ccbda3ef771834129b6c020df5d73e",
+    "20261027000000_004_p3_candidate_history.sql": "46359acd9ea70a28a91591dd8ac83ee5adecd2d9bf63fc6d2437594f522611c6",
+    "20261028000000_005_fact_review_audit.sql": "d10039040336ce91ca0e6cb613fc629fd4fd41f2ee32acd3f05775c99c1fcd41",
+    "20261029000000_006_origin_trust.sql": "0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15",
+}
 # The name 007 gets when it is staged for `supabase db push` (staging only; supabase/migrations is not changed in G-A).
 STAGED_007_NAME = "20261120000000_007_internpilot2_pipeline.sql"
 

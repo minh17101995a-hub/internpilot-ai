@@ -416,3 +416,19 @@ def test_the_post_commit_comparison_catches_any_other_change(pg_dsn, tmp_path, m
         done = json.loads(sorted(tmp_path.glob("bootstrap-marker_*.json"))[-1].read_text())
         assert rc == 1 and "roles" in done["changes_after_commit"] and state(dsn)[0] == "marked"
 
+
+def test_the_whole_database_changes_of_the_baseline_match_the_derived_expectation(pg_dsn, tmp_path):
+    """The connect snapshot before and after 001-006 (applied as the CLI does) differs exactly as
+    expected_baseline_changes() derives from the recorded expectation: nothing outside public, the CLI history and the
+    three buckets."""
+    sv = _validator()
+    with pristine(pg_dsn) as dsn:
+        run_bootstrap(dsn, execute=True)
+        with psycopg.connect(dsn, autocommit=True) as c:
+            if R.server_version_num(c) < 170000:
+                pytest.skip("the recorded expectation is for PostgreSQL 17")
+            before = sv.connect_snapshot(c)
+            _apply_like_the_cli(c, R.migration_files())
+            after = sv.connect_snapshot(c)
+        assert sv.snapshot_changes(before, after) == sv.expected_baseline_changes(sv.expected_baseline())
+
