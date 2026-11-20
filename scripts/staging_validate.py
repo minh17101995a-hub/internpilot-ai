@@ -466,6 +466,27 @@ def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
     baseline_postchecks(conn, target, ev, bootstrap_id)
 
 
+# What the bootstrap may change, in the terms of the connect snapshot: exactly one table and its two indexes in the
+# new schema (TOAST objects live in pg_toast, which the snapshot leaves out).
+MARKER_ONLY_CHANGE = {"relations": {"added": [["internpilot_env", "i", 2], ["internpilot_env", "r", 1]], "removed": []}}
+
+
+def snapshot_changes(before: dict[str, Any], after: dict[str, Any]) -> dict[str, dict[str, list[Any]]]:
+    """Rows added and removed per snapshot component (only components that changed)."""
+    out: dict[str, dict[str, list[Any]]] = {}
+    for key in sorted(set(before) | set(after)):
+        b, a = before.get(key), after.get(key)
+        if not isinstance(b, list) or not isinstance(a, list):
+            if b != a:
+                out[key] = {"added": [a], "removed": [b]}
+            continue
+        bs, as_ = {json.dumps(r, sort_keys=True) for r in b}, {json.dumps(r, sort_keys=True) for r in a}
+        if bs != as_:
+            out[key] = {"added": sorted((json.loads(r) for r in as_ - bs), key=json.dumps),
+                        "removed": sorted((json.loads(r) for r in bs - as_), key=json.dumps)}
+    return out
+
+
 def recorded_connect_evidence(ev_dir: Path, target: LocalTarget | StagingTarget) -> tuple[dict[str, Any] | None, str]:
     """The latest passing read-only connect check (G-B) for exactly this target: every check passed, one READ ONLY
     transaction, no transaction id, over TLS, for the approved identity (staging). Its server fingerprint was read from
@@ -505,6 +526,13 @@ def phase_bootstrap(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence
         verify(conn, target, "marked")                       # a new transaction: the committed marker, as others see it
         check("after commit: every staging command now recognises this project and server", True,
               marker_ref_of(target)[:4] + "…")
+        after = connect_snapshot(conn)
+        changes = snapshot_changes(ev.data.get("snapshot_before") or {}, after)
+        ev.data.update(snapshot_after_commit=after, snapshot_digest_after_commit=dbcheck.snapshot_digest(after),
+                       changes_after_commit=changes)
+        check("after commit: the only change anywhere is the marker (schema internpilot_env: 1 table, 2 indexes); "
+              "roles, extensions, policies, default privileges, event triggers, publications, other schemas, "
+              "buckets, objects and users unchanged", changes == MARKER_ONLY_CHANGE, json.dumps(changes)[:200])
 
 
 def phase_rollback_marker(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *,

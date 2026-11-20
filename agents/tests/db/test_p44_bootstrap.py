@@ -348,6 +348,9 @@ def test_the_command_bootstraps_and_rolls_back_a_local_rehearsal(pg_dsn, tmp_pat
         assert sv.main(["--phase", "bootstrap-marker", *base, "--execute-bootstrap"]) == 0
         out = capsys.readouterr().out
         assert "committed: marker created" in out and state(dsn)[0] == "marked"
+        done = json.loads(sorted(tmp_path.glob("bootstrap-marker_*.json"))[-1].read_text())
+        assert done["changes_after_commit"] == sv.MARKER_ONLY_CHANGE and done["committed"] is True
+        assert [c for c in done["results"] if not c["ok"]] == []
         bid = state(dsn)[1]["bootstrap_id"]
         assert sv.main(["--phase", "rollback-marker", *base, "--bootstrap-id", bid, "--execute-rollback"]) == 0
         assert state(dsn)[0] == "empty"
@@ -387,3 +390,29 @@ def test_the_baseline_needs_the_supabase_capabilities_of_the_connecting_role(pg_
         monkeypatch.setattr(boot, "baseline_capability_checks", lambda conn: [("simulated: no storage policies", False, "")])
         with psycopg.connect(dsn, autocommit=True) as c:
             assert sv.baseline_preconditions(c, resolve_local(dsn), server_fingerprint(c), resume=False) is None
+
+
+def test_the_post_commit_comparison_catches_any_other_change(pg_dsn, tmp_path, monkeypatch):
+    """If anything besides the marker changed while the bootstrap ran, the post-commit comparison fails (the marker
+    stays, nothing is undone, and the evidence lists the change)."""
+    sv = _validator()
+    with pristine(pg_dsn) as dsn:
+        with psycopg.connect(dsn, autocommit=True) as c:
+            fp = server_fingerprint(c)
+        assert sv.main(["--phase", "connect", "--local-dsn", dsn, "--evidence-dir", str(tmp_path)]) == 0
+        real = sv.connect_snapshot
+        calls = {"n": 0}
+
+        def snapshot_with_a_surprise(conn):
+            calls["n"] += 1
+            snap = real(conn)
+            if calls["n"] == 2:                                # the post-commit snapshot
+                snap["roles"] = snap["roles"] + [["surprise_role", False, True, False, False, False, False, False]]
+            return snap
+
+        monkeypatch.setattr(sv, "connect_snapshot", snapshot_with_a_surprise)
+        rc = sv.main(["--phase", "bootstrap-marker", "--local-dsn", dsn, "--evidence-dir", str(tmp_path),
+                      "--expect-server-fingerprint", fp, "--execute-bootstrap"])
+        done = json.loads(sorted(tmp_path.glob("bootstrap-marker_*.json"))[-1].read_text())
+        assert rc == 1 and "roles" in done["changes_after_commit"] and state(dsn)[0] == "marked"
+
