@@ -17,10 +17,13 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [10_SANITIZED_INTEGRATION_REPORT.md](10_SANITIZED_INTEGRATION_REPORT.md) | Sanitized integration branch: method, live-read rule, privacy scan, equivalence, merge |
 | [11_P44_GATE_A_REPORT.md](11_P44_GATE_A_REPORT.md) | P4.4 Gate A: database target safety, upload verification, 007 validation tooling, offline rehearsal, G-B procedure |
 | [12_P44_GATE_B_REPORT.md](12_P44_GATE_B_REPORT.md) | P4.4 Gate B: disposable Singapore staging project, explicit identity + `verify-full` TLS, read-only connection check, G-C steps |
+| [13_P44_GATE_C0_PREPARATION.md](13_P44_GATE_C0_PREPARATION.md) | P4.4 Gate C0: marker bootstrap and rollback, baseline 001-006 plan, CLI TLS verdict, least-privilege matrix and proposal 009, offline rehearsal, G-C1/G-C2 commands |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
 `notify`, `history`, `cli`, `privacy.py`; `packages/cv-builder`; `db/proposals/007_*`;
 `apps/web/src/app/(app)/review`, `pipeline`, `apps/web/src/lib/pipeline`; `scripts/v2_daily_run.py`,
 `scripts/v2_history_import.py`; P4.4: `agents/src/internpilot/targets.py`, `dbcheck.py`, `scripts/staging_validate.py`,
-`scripts/staging_target.py`, `scripts/v2_db_replay.py`, `apps/web/src/lib/upload-check`, `db/proposals/008_*`.
+`scripts/staging_target.py`, `scripts/v2_db_replay.py`, `apps/web/src/lib/upload-check`, `db/proposals/008_*`;
+G-C0: `agents/src/internpilot/bootstrap.py`, `privileges.py`, `rehearsal.py`, `scripts/gc0_rehearsal.py`,
+`db/proposals/009_*`.
