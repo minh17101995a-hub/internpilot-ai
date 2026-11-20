@@ -144,8 +144,10 @@ here touches the live project.
   - not on the production denylist (`private/internpilot2/targets/production_targets.json`);
   - empty before the baseline, and carrying the `internpilot_env.marker` row after it;
   - named on every command that connects (`--expect-ref <ref>`, or `INTERNPILOT_STAGING_REF` for pytest);
-  - reached with an explicit host, port 5432, user and database, `sslmode=require` or stronger, and a filled-in
-    password; the open connection must match the approved endpoint over TLS.
+  - reached with an explicit host, port 5432, user and database and a filled-in password, over TLS with
+    `sslmode=verify-full` against `STAGING_SSLROOTCERT` (the staging project's CA certificate from Database Settings →
+    SSL Configuration, kept under `private/`); the approval binds the certificate's SHA-256, and the open connection
+    must match the approved endpoint. A failed certificate check fails closed: no retry, no weaker mode.
 
   `agents/.env` and `apps/web/.env.local` are never staging credentials. The Supabase CLI receives no `SUPABASE_*`,
   `PG*` or `DATABASE_URL` variable from the shell.

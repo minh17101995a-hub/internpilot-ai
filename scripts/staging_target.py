@@ -49,11 +49,15 @@ def summary(target, root: Path) -> list[str]:
     sslmode = str(conninfo_to_dict(target.dsn).get("sslmode") or "")
     api_host = (urllib.parse.urlsplit(target.api_url).hostname or "") if target.api_url else ""
     rel = target.env_file.relative_to(root) if target.env_file.is_relative_to(root) else target.env_file
+    ca = target.ca_file
+    ca_rel = (ca.relative_to(root) if ca and ca.is_relative_to(root) else ca) or "(not set)"
     return [
         f"  staging env file:   {rel}",
         f"  project ref:        {short(target.project_ref)}",
         f"  database endpoint:  {ident.label()}",
         f"  connection type:    {'Supabase session pooler' if ident.pooler else 'direct connection'}, sslmode={sslmode}",
+        f"  CA certificate:     {ca_rel} ({target.ca_state}"
+        + (f", sha256 {target.ca_sha256[:16]}…, {target.ca_certs} certificate(s)" if target.ca_sha256 else "") + ")",
         f"  database password:  {password_state(target.dsn)} (never shown)",
         f"  API host:           {api_host.replace(target.project_ref, short(target.project_ref)) if api_host else '(not set)'}",
         f"  API keys present:   publishable={'yes' if target.publishable_key else 'no'}, secret={'yes' if target.secret_key else 'no'}",
@@ -99,6 +103,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
                 print(f"approved: yes ({APPROVAL_FILE})")
             except TargetRefused as e:
                 print(f"approved: NO: {e}")
+                ready = False
+            if target.ca_state != "ok":
+                print("ready to connect: NO (the owner saves the staging project's CA certificate at STAGING_SSLROOTCERT)")
                 ready = False
             if password_state(target.dsn) != "set":
                 print("ready to connect: NO (the owner fills in the database password in the staging env file)")

@@ -19,7 +19,9 @@ REPO = Path(__file__).resolve().parents[2]
 PROD_REF, STAG_REF, OTHER_REF = "prodprodprodprodprod", "stagstagstagstagstag", "otherotherotherother"
 PROD_PW, STAG_PW = "Prod-Secret-Pw-91", "Stag-Secret-Pw-27"
 PROD_DSN = f"postgresql://postgres.{PROD_REF}:{PROD_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"
-STAG_DSN = f"postgresql://postgres.{STAG_REF}:{STAG_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+STAG_DSN = f"postgresql://postgres.{STAG_REF}:{STAG_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full"
+CA_REL = "private/internpilot2/staging/supabase-ca.crt"
+FAKE_CA = "-----BEGIN CERTIFICATE-----\nMIIBfakeSupabaseRootCaForTestsOnly\n-----END CERTIFICATE-----\n"
 STAG_SECRET, STAG_PUB = "sb_secret_STAGFAKEFAKEFAKEFAKE00", "sb_publishable_STAGFAKEFAKEFAKE00"
 SECRET_STRINGS = (PROD_PW, STAG_PW, STAG_SECRET, STAG_PUB, "sb_secret_PRODFAKEFAKEFAKEFAKE00")
 
@@ -37,12 +39,13 @@ def repo(tmp_path: Path) -> Path:
                                     "SUPABASE_SECRET_KEY=sb_secret_PRODFAKEFAKEFAKEFAKE00\nSUBMISSION_MODE=disabled\n")
     write(tmp_path / "apps/web/.env.local", f"NEXT_PUBLIC_SUPABASE_URL=https://{PROD_REF}.supabase.co\n")
     write(tmp_path / t.DENYLIST_FILE, json.dumps({"project_refs": [PROD_REF], "hosts": []}))
+    write(tmp_path / CA_REL, FAKE_CA)
     staging_env(tmp_path)
     return tmp_path
 
 
 def staging_env(root: Path, **over: str) -> Path:
-    vals = {"STAGING_PROJECT_REF": STAG_REF, "STAGING_DATABASE_URL": STAG_DSN,
+    vals = {"STAGING_PROJECT_REF": STAG_REF, "STAGING_DATABASE_URL": STAG_DSN, "STAGING_SSLROOTCERT": CA_REL,
             "STAGING_SUPABASE_URL": f"https://{STAG_REF}.supabase.co", "STAGING_SECRET_KEY": STAG_SECRET,
             "STAGING_PUBLISHABLE_KEY": STAG_PUB}
     vals.update(over)
@@ -110,7 +113,8 @@ def test_supabase_identities_carry_the_project_ref():
 def test_valid_staging_configuration_uses_only_the_staging_file(repo, monkeypatch):
     monkeypatch.setenv("SUPABASE_DATABASE_URL", PROD_DSN)             # inherited from a shell: must be ignored
     target = t.load_staging(repo / "private/internpilot2/staging/staging.env", repo, need_api=True)
-    assert target.project_ref == STAG_REF and target.dsn == STAG_DSN and target.secret_key == STAG_SECRET
+    assert target.project_ref == STAG_REF and target.secret_key == STAG_SECRET
+    assert target.dsn.startswith(STAG_DSN + "&sslrootcert=") and target.dsn.endswith("&gssencmode=disable")
     assert STAG_PW not in repr(target) and STAG_SECRET not in repr(target)
 
 
@@ -203,7 +207,7 @@ def test_approval_binds_the_target_and_any_change_is_refused(repo):
     refused(t.write_approval, target, repo, confirm_ref=OTHER_REF)              # typing the wrong ref approves nothing
     t.write_approval(target, repo, confirm_ref=STAG_REF)
     assert t.resolve_staging(env, repo, expect_ref=STAG_REF).project_ref == STAG_REF
-    other_dsn = f"postgresql://postgres.{OTHER_REF}:x-Other-Pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    other_dsn = f"postgresql://postgres.{OTHER_REF}:x-Other-Pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full"
     staging_env(repo, STAGING_PROJECT_REF=OTHER_REF, STAGING_DATABASE_URL=other_dsn, STAGING_SUPABASE_URL=f"https://{OTHER_REF}.supabase.co")
     assert "changed since the owner approved" in refused(t.resolve_staging, env, repo, expect_ref=OTHER_REF)
     other = t.load_staging(env, repo)
@@ -222,9 +226,14 @@ def test_host_or_user_change_is_an_unauthorized_target_change(repo):
 
 # ---- G-B: explicit, encrypted, named every time ------------------------------------------------------------------------
 @pytest.mark.parametrize(("dsn", "why"), [
-    (STAG_DSN.replace("?sslmode=require", ""), "sslmode=require"),                       # libpq default prefer: plaintext fallback
-    (STAG_DSN.replace("sslmode=require", "sslmode=prefer"), "sslmode=require"),
-    (STAG_DSN.replace("sslmode=require", "sslmode=disable"), "sslmode=require"),
+    (STAG_DSN.replace("?sslmode=verify-full", ""), "sslmode=verify-full"),               # libpq default prefer: plaintext fallback
+    (STAG_DSN.replace("sslmode=verify-full", "sslmode=prefer"), "sslmode=verify-full"),
+    (STAG_DSN.replace("sslmode=verify-full", "sslmode=disable"), "sslmode=verify-full"),
+    (STAG_DSN.replace("sslmode=verify-full", "sslmode=require"), "sslmode=verify-full"),  # encrypted, server not verified
+    (STAG_DSN.replace("sslmode=verify-full", "sslmode=verify-ca"), "sslmode=verify-full"),  # host name not verified
+    (STAG_DSN + "&sslrootcert=/tmp/other.crt", "sslrootcert"),                            # no second, weaker trust anchor
+    (STAG_DSN + "&gssencmode=prefer", "gssencmode"),
+    (STAG_DSN + "&sslnegotiation=direct", "sslnegotiation"),
     (STAG_DSN.replace(":5432/", ":6543/"), "port 5432"),                                 # transaction pooler
     (STAG_DSN.replace(":5432/", "/"), "port"),                                           # no port: libpq/PGPORT default
     (STAG_DSN.replace("/postgres?", "?"), "dbname"),                                     # no database: PGDATABASE default
@@ -411,7 +420,8 @@ def test_owner_commands(repo, capsys):
     assert st.main(["check", "--staging-env", env], root=repo) == 3                  # approved, password not filled in
     out = capsys.readouterr().out
     assert STAG_PW not in out and STAG_SECRET not in out and STAG_REF not in out and STAG_PUB not in out
-    assert "database password:  set" in out and "database password:  placeholder" in out and "sslmode=require" in out
+    assert "database password:  set" in out and "database password:  placeholder" in out and "sslmode=verify-full" in out
+    assert "CA certificate:     private/internpilot2/staging/supabase-ca.crt (ok, sha256" in out
 
 
 def test_pytest_hosted_mode_requires_the_typed_ref(repo, monkeypatch):
@@ -447,3 +457,86 @@ def test_pytest_hosted_mode_refuses_before_any_test_runs(tmp_path):
         r = subprocess.run(cmd, cwd=REPO / "agents", env=base | extra, capture_output=True, text=True, timeout=120, check=False)
         assert r.returncode == 4, r.stdout[-400:] + r.stderr[-400:]
         assert "REFUSED" in r.stdout + r.stderr and PROD_PW not in r.stdout + r.stderr
+
+
+# ---- G-B: certificate verification (verify-full against the owner's CA file) -------------------------------------------
+def test_connection_string_used_carries_the_absolute_ca_and_only_tls(repo):
+    target = t.load_staging(repo / "private/internpilot2/staging/staging.env", repo)
+    from psycopg.conninfo import conninfo_to_dict
+
+    d = conninfo_to_dict(target.dsn)
+    assert d["sslmode"] == "verify-full" and d["sslrootcert"] == str((repo / CA_REL).resolve())
+    assert d["gssencmode"] == "disable" and d["password"] == STAG_PW and t.identify(target.dsn) == target.identity
+    assert target.ca_state == "ok" and target.ca_certs == 1 and len(target.ca_sha256 or "") == 64
+    kv = t.with_tls("host=aws-0-ap-southeast-1.pooler.supabase.com port=5432 user=postgres.x dbname=postgres "
+                    "sslmode=verify-full", repo / "private/dir with space/ca.crt")
+    assert conninfo_to_dict(kv)["sslrootcert"] == str(repo / "private/dir with space/ca.crt")
+
+
+def test_missing_or_invalid_ca_blocks_approval_and_connections_but_not_check(repo, capsys):
+    env = repo / "private/internpilot2/staging/staging.env"
+    (repo / CA_REL).unlink()
+    target = t.load_staging(env, repo)
+    assert target.ca_state == "missing"
+    assert "CA certificate is missing" in refused(t.write_approval, target, repo, confirm_ref=STAG_REF)
+    st = _load_script("staging_target")
+    assert st.main(["check", "--staging-env", str(env)], root=repo) == 3
+    assert "STAGING_SSLROOTCERT" in capsys.readouterr().out
+    for bad in ("not a certificate", FAKE_CA + "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n", FAKE_CA * 2000):
+        write(repo / CA_REL, bad)
+        assert t.load_staging(env, repo).ca_state == "invalid"
+    write(repo / CA_REL, FAKE_CA)
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    (repo / CA_REL).unlink()
+    assert "CA certificate" in refused(t.resolve_staging, env, repo, expect_ref=STAG_REF)
+
+
+def test_ca_file_must_stay_private(repo):
+    write(repo / "docs/ca.crt", FAKE_CA)
+    staging_env(repo, STAGING_SSLROOTCERT="docs/ca.crt")
+    assert "under private/" in refused(t.load_staging, repo / "private/internpilot2/staging/staging.env", repo)
+
+
+def test_swapping_the_ca_certificate_after_approval_is_an_unauthorized_change(repo):
+    env = repo / "private/internpilot2/staging/staging.env"
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    write(repo / CA_REL, FAKE_CA.replace("ForTestsOnly", "SomebodyElse"))
+    assert "ca_sha256" in refused(t.resolve_staging, env, repo, expect_ref=STAG_REF)
+
+
+def test_preconnect_checks_show_what_will_be_contacted_without_secrets(repo):
+    env = repo / "private/internpilot2/staging/staging.env"
+    target = t.load_staging(env, repo)
+    assert not all(ok for _, ok, _ in t.preconnect_checks(target, repo))            # not approved yet
+    t.write_approval(target, repo, confirm_ref=STAG_REF)
+    checks = t.preconnect_checks(t.resolve_staging(env, repo, expect_ref=STAG_REF), repo)
+    assert len(checks) == 6 and all(ok for _, ok, _ in checks), checks
+    text = repr(checks)
+    assert STAG_PW not in text and STAG_REF not in text and "region ap-southeast-1" in text and "verify-full" in text
+
+
+def test_a_failed_certificate_check_fails_closed_without_retry_or_downgrade(repo, capsys, monkeypatch):
+    import psycopg
+
+    sv = _load_script("staging_validate")
+    env = repo / "private/internpilot2/staging/staging.env"
+    t.write_approval(t.load_staging(env, repo), repo, confirm_ref=STAG_REF)
+    monkeypatch.setattr(sv, "ROOT", repo)
+    calls: list[str] = []
+
+    def fake_connect(dsn, **_kw):
+        calls.append(dsn)
+        raise psycopg.OperationalError("connection failed: SSL error: certificate verify failed")
+
+    monkeypatch.setattr(sv.psycopg, "connect", fake_connect)
+    rc = sv.main(["--phase", "connect", "--staging-env", str(env), "--expect-ref", STAG_REF,
+                  "--evidence-dir", str(repo / "private/ev")])
+    out = capsys.readouterr().out
+    assert rc == 1 and len(calls) == 1                                           # one attempt, no retry
+    from psycopg.conninfo import conninfo_to_dict
+
+    d = conninfo_to_dict(calls[0])
+    assert d["sslmode"] == "verify-full" and d["sslrootcert"].endswith("supabase-ca.crt") and d["gssencmode"] == "disable"
+    assert "pre-connection target verification" in out and out.count("[PASS]") == 6
+    assert "[FAIL] database connection and statements" in out and "certificate verify failed" in out
+    assert STAG_PW not in out and STAG_REF not in out

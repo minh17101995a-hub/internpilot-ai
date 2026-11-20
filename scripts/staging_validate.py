@@ -55,6 +55,7 @@ from internpilot.targets import (
     assert_local_connection,
     checked_repo_root,
     dsn_secrets,
+    preconnect_checks,
     resolve_local,
     resolve_staging,
     scrub,
@@ -497,6 +498,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     say(f"target: {target.label()}")
     ev = Evidence(Path(a.evidence_dir) if a.evidence_dir else root / "private" / "internpilot2" / "staging_evidence", a.phase)
+    if isinstance(target, StagingTarget):
+        say("## pre-connection target verification (nothing has been contacted yet)")
+        shown = [check(n, ok, d) for n, ok, d in preconnect_checks(target, root)]   # every line printed, then decided
+        if not all(shown):
+            say("REFUSED: the target does not match the owner's approval; no connection was opened")
+            ev.data["refused"] = "pre-connection verification failed"
+            ev.finish()
+            return 2
+        ev.data["preconnect"] = [{"check": n, "ok": ok, "detail": d} for n, ok, d in RESULTS]
     read_only = a.phase == "connect"
     try:
         with psycopg.connect(target.dsn, autocommit=not read_only, application_name="internpilot-staging-validate",

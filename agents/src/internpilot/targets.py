@@ -9,8 +9,9 @@ Two kinds of write target exist:
   that uses ``STAGING_*`` names, approved by the owner (the approval records the project's identity), never one of the
   known production identifiers, and recognised on the database itself: empty before the baseline, carrying the staging
   marker after it. Every command that connects to it also names the project ref (``--expect-ref``), connects with an
-  explicit host, port, user and database over TLS, and checks on the open connection that libpq did not fall back to
-  anything else (P4.4 G-B).
+  explicit host, port, user and database over TLS with ``sslmode=verify-full`` against the owner-supplied Supabase CA
+  certificate (bound into the approval by its SHA-256), and checks on the open connection that libpq did not fall back
+  to anything else (P4.4 G-B).
 
 The production env files (``agents/.env``, ``apps/web/.env.local``) are never used as a staging target or as staging
 credentials. They are read only to add their project identifiers to the production denylist.
@@ -51,13 +52,18 @@ PRODUCTION_KEYS = frozenset(
     {"SUPABASE_DATABASE_URL", "SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY",
      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "OWNER_USER_ID", "INTERNPILOT_HOSTED_DSN"}
 )
-STAGING_DB_KEYS = ("STAGING_PROJECT_REF", "STAGING_DATABASE_URL")
+STAGING_DB_KEYS = ("STAGING_PROJECT_REF", "STAGING_DATABASE_URL", "STAGING_SSLROOTCERT")
 STAGING_API_KEYS = ("STAGING_SUPABASE_URL", "STAGING_SECRET_KEY", "STAGING_PUBLISHABLE_KEY")
 DENYLIST_FILE = Path("private/internpilot2/targets/production_targets.json")
 APPROVAL_FILE = Path("private/internpilot2/staging/APPROVED_TARGET.json")
 LIBPQ_ENV = ("PGHOST", "PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")
 # A staging connection string must be complete and encrypted: no libpq defaults, no plaintext fallback, session mode.
-STAGING_SSLMODES = frozenset({"require", "verify-ca", "verify-full"})
+STAGING_SSLMODES = frozenset({"verify-full"})   # owner decision (G-B): the server's certificate AND host name are verified
+# TLS settings come only from STAGING_SSLROOTCERT; the connection string itself may not carry any (no weaker override).
+DSN_TLS_KEYS_REFUSED = ("sslrootcert", "sslcert", "sslkey", "sslpassword", "sslcrl", "sslcrldir", "sslsni",
+                        "sslnegotiation", "sslcompression", "ssl_min_protocol_version", "ssl_max_protocol_version",
+                        "sslcertmode", "requiressl", "gssencmode")
+CA_MAX_BYTES = 65536
 STAGING_PORT = "5432"          # Session pooler or direct connection; the transaction pooler (6543) breaks session checks
 PASSWORD_PLACEHOLDERS = ("replace_with", "your-password", "your-database-password", "<password>")
 # Never handed to the Supabase CLI: anything that could carry production credentials or redirect a connection.
@@ -325,6 +331,31 @@ def write_denylist_from_env(root: Path) -> tuple[Path, int]:
     return f, len(dl.refs)
 
 
+# ---- TLS: the Supabase CA certificate --------------------------------------------------------------------------------
+def ca_file_state(path: Path) -> tuple[Literal["ok", "missing", "invalid"], str | None, int]:
+    """(state, sha256, certificate count) of a CA file: PEM certificates only, no private key, small."""
+    if not path.is_file():
+        return "missing", None, 0
+    data = path.read_bytes()
+    n = data.count(b"-----BEGIN CERTIFICATE-----")
+    if len(data) > CA_MAX_BYTES or n == 0 or b"PRIVATE KEY" in data or n != data.count(b"-----END CERTIFICATE-----"):
+        return "invalid", None, n
+    return "ok", hashlib.sha256(data).hexdigest(), n
+
+
+def with_tls(dsn: str, ca_file: Path) -> str:
+    """The connection string the tools actually use: the owner's string plus the absolute CA path and no GSSAPI
+    encryption (TLS is then the only possible encryption, so verify-full always applies)."""
+    extra = {"sslrootcert": str(ca_file), "gssencmode": "disable"}
+    if "://" not in dsn:
+        from psycopg.conninfo import make_conninfo
+
+        return make_conninfo(dsn, **extra)
+    u = urllib.parse.urlsplit(dsn)
+    q = urllib.parse.parse_qsl(u.query, keep_blank_values=True) + list(extra.items())
+    return urllib.parse.urlunsplit(u._replace(query=urllib.parse.urlencode(q, quote_via=urllib.parse.quote)))
+
+
 # ---- staging target --------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class StagingTarget:
@@ -336,6 +367,11 @@ class StagingTarget:
     secret_key: str | None = field(default=None, repr=False)
     publishable_key: str | None = field(default=None, repr=False)
     owner_user_id: str | None = None
+    ca_file: Path | None = None
+    ca_state: str = "missing"
+    ca_sha256: str | None = None
+    ca_certs: int = 0
+    sslmode: str | None = None
 
     def label(self) -> str:
         return f"staging {self.identity.label()}"
@@ -349,7 +385,8 @@ class StagingTarget:
         api_host = (urllib.parse.urlsplit(self.api_url).hostname or "") if self.api_url else ""
         return {"project_ref": self.project_ref, "db_identity": self.identity.fingerprint(),
                 "db_host": self.identity.host, "db_port": self.identity.port, "db_user": self.identity.user,
-                "db_name": self.identity.dbname, "api_host": api_host}
+                "db_name": self.identity.dbname, "api_host": api_host, "sslmode": self.sslmode,
+                "ca_sha256": self.ca_sha256}
 
 
 def _inside(path: Path, parent: Path) -> bool:
@@ -410,10 +447,20 @@ def load_staging(env_file: Path | str | None, root: Path, *, need_api: bool = Fa
         raise TargetRefused("STAGING_DATABASE_URL must use port 5432 (Session pooler or direct connection); "
                             "the transaction pooler on 6543 is refused")
     if parts.get("sslmode") not in STAGING_SSLMODES:
-        raise TargetRefused("STAGING_DATABASE_URL must end with ?sslmode=require (or verify-full): encrypted, "
-                            "with no plaintext fallback")
+        raise TargetRefused("STAGING_DATABASE_URL must end with ?sslmode=verify-full (certificate and host name "
+                            "verified against STAGING_SSLROOTCERT); require, verify-ca and weaker modes are refused")
+    tls_overrides = sorted(k for k in parts if k in DSN_TLS_KEYS_REFUSED)
+    if tls_overrides:
+        raise TargetRefused("STAGING_DATABASE_URL may not set " + ", ".join(tls_overrides)
+                            + "; TLS settings come only from STAGING_SSLROOTCERT")
+    ca = Path(env["STAGING_SSLROOTCERT"]).expanduser()
+    ca = (ca if ca.is_absolute() else root / ca).resolve()
+    if _inside(ca, root) and not _inside(ca, root / "private"):
+        raise TargetRefused("keep the CA certificate (STAGING_SSLROOTCERT) under private/ or outside the repository")
+    ca_state, ca_sha, ca_n = ca_file_state(ca)
     owner = env.get("STAGING_OWNER_USER_ID")
-    return StagingTarget(ref, ident, dsn, path, api_url, env.get("STAGING_SECRET_KEY"), env.get("STAGING_PUBLISHABLE_KEY"), owner)
+    return StagingTarget(ref, ident, with_tls(dsn, ca), path, api_url, env.get("STAGING_SECRET_KEY"),
+                         env.get("STAGING_PUBLISHABLE_KEY"), owner, ca, ca_state, ca_sha, ca_n, parts["sslmode"])
 
 
 def check_approval(target: StagingTarget, root: Path) -> None:
@@ -426,7 +473,8 @@ def check_approval(target: StagingTarget, root: Path) -> None:
     except ValueError as e:
         raise TargetRefused(f"{APPROVAL_FILE} is not valid JSON") from e
     now = target.approval_record()
-    changed = [k for k in ("project_ref", "db_identity", "db_host", "db_port", "db_user", "db_name") if approved.get(k) != now.get(k)]
+    changed = [k for k in ("project_ref", "db_identity", "db_host", "db_port", "db_user", "db_name", "sslmode", "ca_sha256")
+               if approved.get(k) != now.get(k)]
     if now.get("api_host") and approved.get("api_host") != now.get("api_host"):
         changed.append("api_host")
     if changed:
@@ -444,12 +492,47 @@ def resolve_staging(env_file: Path | str | None, root: Path, *, expect_ref: str 
                             "(INTERNPILOT_STAGING_REF for pytest)")
     if expect_ref.strip().lower() != target.project_ref:
         raise TargetRefused("--expect-ref names a different project than the staging env file; nothing was done")
+    if target.ca_state != "ok":
+        raise TargetRefused(f"the CA certificate named by STAGING_SSLROOTCERT is {target.ca_state}; download it from the "
+                            "staging project's Database Settings (SSL Configuration) into private/")
     check_approval(target, root)
     state = password_state(target.dsn)
     if state != "set":
         raise TargetRefused(f"the staging database password is {state} in the staging env file; the owner fills it "
                             "in there, never in chat")
     return target
+
+
+POOLER_HOST_PARTS = re.compile(r"^(aws-\d+)-([a-z0-9-]+)\.pooler\.supabase\.com$")
+
+
+def preconnect_checks(target: StagingTarget, root: Path) -> list[tuple[str, bool, str]]:
+    """Shown before any connection is opened: what is about to be contacted, re-checked against the approval file.
+    Never contains a password or key; the project ref is shortened."""
+    ref, ident, short = target.project_ref, target.identity, target.project_ref[:4] + "…"
+    try:
+        approved = json.loads((root / APPROVAL_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        approved = {}
+    m = POOLER_HOST_PARTS.match(ident.host or "")
+    role = (ident.user or "").split(".", 1)[0]
+    deny = production_denylist(root)
+    return [
+        ("project ref matches --expect-ref, the staging env file and the owner's approval",
+         approved.get("project_ref") == ref, short),
+        ("database user names this project" + (" through the pooler (<role>.<ref>)" if ident.pooler else ""),
+         (ident.user == f"{role}.{ref}") if ident.pooler else bool(ident.user), (ident.user or "").replace(ref, short)),
+        ("host is the approved " + ("Session pooler host" if ident.pooler else "direct host"),
+         approved.get("db_host") == ident.host and (bool(m) if ident.pooler else ident.host == f"db.{ref}.supabase.co"),
+         ((ident.host or "").replace(ref, short) + (f" (pooler {m.group(1)}, region {m.group(2)})" if m else ""))),
+        ("port 5432 (session mode) and the approved database", ident.port == STAGING_PORT and approved.get("db_name") == ident.dbname,
+         f"{ident.port}/{ident.dbname}"),
+        ("TLS: sslmode=verify-full against the approved CA certificate", target.sslmode == "verify-full"
+         and target.ca_state == "ok" and approved.get("ca_sha256") == target.ca_sha256,
+         f"CA sha256 {(target.ca_sha256 or '')[:16]}…, {target.ca_certs} certificate(s)"),
+        ("not a production identifier (denylist)", deny.denies(ident) is None,
+         f"{len(deny.refs)} ref(s), {len(deny.hosts)} host(s), {len(deny.identities)} identity"),
+    ]
 
 
 def assert_connected_as(conn: Any, target: StagingTarget) -> None:
@@ -483,6 +566,8 @@ def checked_repo_root(path: str | Path) -> Path:
 def write_approval(target: StagingTarget, root: Path, *, confirm_ref: str, replace: bool = False) -> Path:
     if confirm_ref.strip().lower() != target.project_ref:
         raise TargetRefused("--confirm-ref does not match STAGING_PROJECT_REF; nothing was approved")
+    if target.ca_state != "ok" or not target.ca_sha256:
+        raise TargetRefused(f"the CA certificate is {target.ca_state}; the approval binds it, so add it first")
     f = root / APPROVAL_FILE
     if f.exists() and not replace:
         old = json.loads(f.read_text(encoding="utf-8"))
