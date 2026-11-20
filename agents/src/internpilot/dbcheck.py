@@ -121,7 +121,10 @@ def catalogue_snapshot(conn: Any) -> dict[str, list[Any]]:
     snap["functions"] = [list(r) for r in _rows(conn, """
         select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', md5(p.prosrc), p.prosecdef,
                coalesce(array_to_string(p.proconfig, ','), '')
-        from pg_proc p where p.pronamespace = 'public'::regnamespace order by 1""")]
+        from pg_proc p where p.pronamespace = 'public'::regnamespace
+          and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                          and d.deptype = 'e')   -- extension functions (pgcrypto in public on a bare server)
+        order by 1""")]
     snap["policies"] = [list(r) for r in _rows(conn, """
         select schemaname, tablename, policyname, cmd, array_to_string(roles, ','), coalesce(qual, ''), coalesce(with_check, '')
         from pg_policies where schemaname in ('public', 'storage') order by 1, 2, 3""")]
@@ -139,6 +142,8 @@ def catalogue_snapshot(conn: Any) -> dict[str, list[Any]]:
                has_function_privilege(r.oid, p.oid, 'execute')
         from pg_proc p cross join pg_roles r
         where p.pronamespace = 'public'::regnamespace and r.rolname in ('anon','authenticated','service_role')
+          and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                          and d.deptype = 'e')
         order by 1, 2""")]
     return snap
 

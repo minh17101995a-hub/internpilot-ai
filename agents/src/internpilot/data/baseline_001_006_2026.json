@@ -1,0 +1,9513 @@
+{
+ "acl": [
+  [
+   "column",
+   "public.evidence_facts.category",
+   "authenticated",
+   "INSERT",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.category",
+   "authenticated",
+   "UPDATE",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.claim",
+   "authenticated",
+   "INSERT",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.claim",
+   "authenticated",
+   "UPDATE",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.owner_id",
+   "authenticated",
+   "INSERT",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.profile_id",
+   "authenticated",
+   "INSERT",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.source_ref",
+   "authenticated",
+   "INSERT",
+   false
+  ],
+  [
+   "column",
+   "public.evidence_facts.source_ref",
+   "authenticated",
+   "UPDATE",
+   false
+  ],
+  [
+   "column",
+   "public.job_sources.config",
+   "authenticated",
+   "UPDATE",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "default:r",
+   "postgres",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "function",
+   "public.applications_insert_check()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.applications_transition_check()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.approvals_bind_check()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.approve_package(p_package_id uuid, p_expected_package_sha256 text, p_expected_cv_sha256 text, p_expected_answers_sha256 text, p_package_version integer, p_execution_mode text, p_explicit_confirm boolean, p_consent_text text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.approve_package(p_package_id uuid, p_expected_package_sha256 text, p_expected_cv_sha256 text, p_expected_answers_sha256 text, p_package_version integer, p_execution_mode text, p_explicit_confirm boolean, p_consent_text text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.compute_package_sha256(p_cv_sha256 text, p_answers_sha256 text, p_job_snapshot_sha256 text, p_version integer, p_cover_letter_sha256 text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.compute_package_sha256(p_cv_sha256 text, p_answers_sha256 text, p_job_snapshot_sha256 text, p_version integer, p_cover_letter_sha256 text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.confirm_application_receipt(p_application_id uuid, p_outcome text, p_confirmation_reference text, p_receipt_storage_key text, p_note text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.confirm_application_receipt(p_application_id uuid, p_outcome text, p_confirmation_reference text, p_receipt_storage_key text, p_note text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.create_profile_version(p_career_brief jsonb)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.create_profile_version(p_career_brief jsonb)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.document_compatibility(p_category text, p_claim text, p_doc_kind text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.document_compatibility(p_category text, p_claim text, p_doc_kind text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.enqueue_system_work(p_owner uuid, p_kind text, p_payload jsonb, p_idempotency_key text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.enqueue_work_item(p_kind text, p_payload jsonb, p_idempotency_key text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.enqueue_work_item(p_kind text, p_payload jsonb, p_idempotency_key text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.evidence_facts_origin_default()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.evidence_facts_origin_guard()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.evidence_facts_review_normalise()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.excerpt_states_claim(p_claim text, p_excerpt text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.excerpt_states_claim(p_claim text, p_excerpt text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.fact_origin_trust(p_fact_id uuid)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.fact_origin_trust(p_fact_id uuid)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.immutable_row()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.is_owner()",
+   "anon",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.is_owner()",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.is_owner()",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.is_service_context()",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.is_service_context()",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.link_fact_document(p_fact_id uuid, p_document_id uuid)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.link_fact_document(p_fact_id uuid, p_document_id uuid)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.link_prior_opportunity(p_id uuid, p_posting_url text, p_ats_requisition_id text, p_canonical_key text, p_job_id uuid, p_cv_document_id uuid)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.link_prior_opportunity(p_id uuid, p_posting_url text, p_ats_requisition_id text, p_canonical_key text, p_job_id uuid, p_cv_document_id uuid)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.log_audit(p_owner uuid, p_actor text, p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb, p_trace_id text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.log_owner_event(p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.log_owner_event(p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.mark_candidate_document_uploaded(p_document_id uuid, p_sha256 text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.mark_candidate_document_uploaded(p_document_id uuid, p_sha256 text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.origin_trust_for_provenance(p_source_ref text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.origin_trust_for_provenance(p_source_ref text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.packages_transition_check()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.prior_application_match(p_owner uuid, p_canonical_key text, p_posting_url_normalized text, p_employer_normalized text, p_title_normalized text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.prior_application_match(p_owner uuid, p_canonical_key text, p_posting_url_normalized text, p_employer_normalized text, p_title_normalized text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.record_prior_submission(p_id uuid, p_submitted_on date, p_evidence_document_id uuid, p_attestation_text text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.record_prior_submission(p_id uuid, p_submitted_on date, p_evidence_document_id uuid, p_attestation_text text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.register_candidate_document(p_kind text, p_content_type text, p_size_bytes integer, p_label text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.register_candidate_document(p_kind text, p_content_type text, p_size_bytes integer, p_label text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.reject_package(p_package_id uuid, p_reason text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.reject_package(p_package_id uuid, p_reason text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.request_package_revision(p_package_id uuid, p_feedback text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.request_package_revision(p_package_id uuid, p_feedback text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.require_owner()",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.require_owner()",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.resume_versions_freeze()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.review_fact(p_fact_id uuid, p_decision text, p_document_id uuid, p_claim text, p_note text, p_evidence jsonb)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.review_fact(p_fact_id uuid, p_decision text, p_document_id uuid, p_claim text, p_note text, p_evidence jsonb)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.rollback_candidate_import(p_batch_id uuid)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.rollback_candidate_import(p_batch_id uuid)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_prior_not_submitted(p_id uuid, p_note text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_prior_not_submitted(p_id uuid, p_note text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_prior_progress(p_id uuid, p_state text, p_occurred_on date, p_note text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_prior_progress(p_id uuid, p_state text, p_occurred_on date, p_note text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_profile_eligibility(p_work_auth_status text, p_school_eligibility_status text, p_availability_start date, p_availability_end date, p_attestation boolean, p_attestation_text text)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_profile_eligibility(p_work_auth_status text, p_school_eligibility_status text, p_availability_start date, p_availability_end date, p_attestation boolean, p_attestation_text text)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.set_updated_at()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.upsert_job_source(p_provider text, p_site_token text, p_enabled boolean, p_config jsonb)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.upsert_job_source(p_provider text, p_site_token text, p_enabled boolean, p_config jsonb)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.verify_fact(p_fact_id uuid, p_verified boolean)",
+   "authenticated",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.verify_fact(p_fact_id uuid, p_verified boolean)",
+   "service_role",
+   "EXECUTE",
+   false
+  ],
+  [
+   "function",
+   "public.work_items_guard()",
+   "public",
+   "EXECUTE",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.agent_runs",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.app_owner",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.application_packages",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.applications",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.approvals",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.audit_events",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_documents",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.candidate_profiles",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_origin_exceptions",
+   "authenticated",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_origin_exceptions",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_origin_exceptions",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_origin_exceptions",
+   "service_role",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_origin_exceptions",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_origin_exceptions",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_reviews",
+   "authenticated",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_reviews",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_reviews",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_reviews",
+   "service_role",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_reviews",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_fact_reviews",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.evidence_facts",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.execution_permissions",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.import_batches",
+   "authenticated",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.import_batches",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.import_batches",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.import_batches",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.import_batches",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.job_evaluations",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.job_sources",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.jobs",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.notifications",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunities",
+   "authenticated",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunities",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunities",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunities",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunities",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunity_events",
+   "authenticated",
+   "SELECT",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunity_events",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunity_events",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunity_events",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.prior_opportunity_events",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.resume_versions",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "anon",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "anon",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "anon",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "anon",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "authenticated",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "authenticated",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "authenticated",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "authenticated",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "table",
+   "public.work_items",
+   "service_role",
+   "TRUNCATE",
+   false
+  ],
+  [
+   "view",
+   "public.confirmed_prior_applications",
+   "authenticated",
+   "SELECT",
+   false
+  ],
+  [
+   "view",
+   "public.confirmed_prior_applications",
+   "service_role",
+   "MAINTAIN",
+   false
+  ],
+  [
+   "view",
+   "public.confirmed_prior_applications",
+   "service_role",
+   "REFERENCES",
+   false
+  ],
+  [
+   "view",
+   "public.confirmed_prior_applications",
+   "service_role",
+   "SELECT",
+   false
+  ],
+  [
+   "view",
+   "public.confirmed_prior_applications",
+   "service_role",
+   "TRIGGER",
+   false
+  ],
+  [
+   "view",
+   "public.confirmed_prior_applications",
+   "service_role",
+   "TRUNCATE",
+   false
+  ]
+ ],
+ "catalogue": {
+  "column_grants": [
+   [
+    "evidence_facts",
+    "category",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "category",
+    "authenticated",
+    "UPDATE"
+   ],
+   [
+    "evidence_facts",
+    "claim",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "claim",
+    "authenticated",
+    "UPDATE"
+   ],
+   [
+    "evidence_facts",
+    "owner_id",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "profile_id",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "source_ref",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "source_ref",
+    "authenticated",
+    "UPDATE"
+   ],
+   [
+    "job_sources",
+    "config",
+    "authenticated",
+    "UPDATE"
+   ]
+  ],
+  "columns": [
+   [
+    "agent_runs",
+    "errors",
+    "jsonb",
+    true,
+    "'[]'::jsonb",
+    ""
+   ],
+   [
+    "agent_runs",
+    "finished_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "agent_runs",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "agent_runs",
+    "idempotency_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "agent_runs",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "agent_runs",
+    "result_summary",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "agent_runs",
+    "run_type",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "agent_runs",
+    "source_summary",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "agent_runs",
+    "started_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "agent_runs",
+    "status",
+    "text",
+    true,
+    "'running'::text",
+    ""
+   ],
+   [
+    "agent_runs",
+    "usage_cost_usd",
+    "numeric(12,5)",
+    false,
+    "",
+    ""
+   ],
+   [
+    "app_owner",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "app_owner",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "app_owner",
+    "singleton",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "application_packages",
+    "answers",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "application_packages",
+    "answers_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "cover_letter_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "cover_letter_storage_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "application_packages",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "application_packages",
+    "job_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "job_snapshot",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "application_packages",
+    "job_snapshot_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "package_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "resume_version_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "application_packages",
+    "status",
+    "text",
+    true,
+    "'draft'::text",
+    ""
+   ],
+   [
+    "application_packages",
+    "updated_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "application_packages",
+    "version",
+    "integer",
+    true,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "approval_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "attempt_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "confirmation_reference",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "confirmed_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "applications",
+    "execution_mode",
+    "text",
+    true,
+    "'disabled'::text",
+    ""
+   ],
+   [
+    "applications",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "applications",
+    "job_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "last_attempt_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "package_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "receipt_storage_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "applications",
+    "state",
+    "text",
+    true,
+    "'discovered'::text",
+    ""
+   ],
+   [
+    "applications",
+    "updated_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "approvals",
+    "answers_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "approved_by",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "consent_text",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "cv_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "decided_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "approvals",
+    "decision",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "execution_mode",
+    "text",
+    true,
+    "'disabled'::text",
+    ""
+   ],
+   [
+    "approvals",
+    "explicit_consent",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "approvals",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "approvals",
+    "job_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "job_snapshot_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "package_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "package_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "approvals",
+    "package_version",
+    "integer",
+    false,
+    "",
+    ""
+   ],
+   [
+    "audit_events",
+    "actor",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "audit_events",
+    "entity_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "audit_events",
+    "entity_type",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "audit_events",
+    "event_type",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "audit_events",
+    "id",
+    "bigint",
+    true,
+    "",
+    "a"
+   ],
+   [
+    "audit_events",
+    "metadata",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "audit_events",
+    "occurred_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "audit_events",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "audit_events",
+    "trace_id",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "bucket_id",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "content_type",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "kind",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "label",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "size_bytes",
+    "integer",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "status",
+    "text",
+    true,
+    "'pending'::text",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "storage_key",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_documents",
+    "uploaded_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "availability_end",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "availability_start",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "career_brief",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "profile_version",
+    "integer",
+    true,
+    "",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "reviewed_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "school_eligibility_status",
+    "text",
+    true,
+    "'unknown'::text",
+    ""
+   ],
+   [
+    "candidate_profiles",
+    "work_auth_status",
+    "text",
+    true,
+    "'unknown'::text",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "ats_requisition_id",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "attestation_text",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "attested_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "canonical_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "created_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "cv_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "cv_version_ref",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "employer",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "employer_normalized",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "evidence_class",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "evidence_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "import_batch_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "job_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "live_checked_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "live_status",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "location_claimed",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "location_verified",
+    "boolean",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "notes",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "owner_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "posting_url",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "posting_url_normalized",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "progress_state",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "research_stage",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "role_title",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "source_ref",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "source_row_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "source_snapshot_date",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "submission_state",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "submitted_on",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "title_normalized",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "confirmed_prior_applications",
+    "updated_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "approved_on",
+    "date",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "fact_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "origin_trust",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "reason",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "actor",
+    "text",
+    true,
+    "'owner'::text",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "content_checks",
+    "jsonb",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "decided_on",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "decision",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_excerpt",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_location",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "fact_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "id",
+    "bigint",
+    true,
+    "nextval('evidence_fact_reviews_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_claim",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_corroboration",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_review_state",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_source_ref",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_trust",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "new_verified",
+    "boolean",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "note",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "period_confirmed",
+    "boolean",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_claim",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_corroboration",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_review_state",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_source_ref",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_trust",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "prev_verified",
+    "boolean",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "scope_confirmed",
+    "boolean",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_fact_reviews",
+    "value_confirmed",
+    "boolean",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "category",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "claim",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "corroboration",
+    "text",
+    true,
+    "'none'::text",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "evidence_class",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "evidence_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "import_batch_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "last_reviewed_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "origin_trust",
+    "text",
+    true,
+    "'unverified'::text",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "profile_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "review_state",
+    "text",
+    true,
+    "'pending'::text",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "source_ref",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "source_row_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "trust",
+    "text",
+    true,
+    "'unverified'::text",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "verified_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "evidence_facts",
+    "verified_by_owner",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "enabled",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "enabled_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "mode",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "review_record_url",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "execution_permissions",
+    "source_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "import_batches",
+    "applied_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "import_batches",
+    "counts",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "import_batches",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "import_batches",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "import_batches",
+    "kind",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "import_batches",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "import_batches",
+    "package_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "import_batches",
+    "rolled_back_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "import_batches",
+    "status",
+    "text",
+    true,
+    "'staged'::text",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "contract_version",
+    "text",
+    true,
+    "'1.0'::text",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "eligibility",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "eligibility_reasons",
+    "jsonb",
+    true,
+    "'[]'::jsonb",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "evidence_fact_ids",
+    "uuid[]",
+    true,
+    "'{}'::uuid[]",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "evidence_gaps",
+    "jsonb",
+    true,
+    "'[]'::jsonb",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "fit_rationale",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "job_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "model_version",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "profile_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "prompt_version",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "score",
+    "numeric(5,2)",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_evaluations",
+    "score_breakdown",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "job_sources",
+    "config",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "job_sources",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "job_sources",
+    "enabled",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "job_sources",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "job_sources",
+    "last_checked_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_sources",
+    "last_error",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_sources",
+    "last_run_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "job_sources",
+    "last_status",
+    "text",
+    true,
+    "'never'::text",
+    ""
+   ],
+   [
+    "job_sources",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "job_sources",
+    "provider",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "job_sources",
+    "site_token",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "canonical_key",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "consecutive_misses",
+    "integer",
+    true,
+    "0",
+    ""
+   ],
+   [
+    "jobs",
+    "description_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "description_text",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "employer",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "external_job_id",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "first_seen_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "jobs",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "jobs",
+    "internship_type",
+    "text",
+    true,
+    "'unknown'::text",
+    ""
+   ],
+   [
+    "jobs",
+    "last_seen_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "jobs",
+    "last_verified_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "location",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "original_url",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "raw_metadata",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "jobs",
+    "source_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "jobs",
+    "status",
+    "text",
+    true,
+    "'unverified'::text",
+    ""
+   ],
+   [
+    "jobs",
+    "title",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "channel",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "notifications",
+    "dedupe_key",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "notifications",
+    "kind",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "provider_message_id",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "sent_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "notifications",
+    "status",
+    "text",
+    true,
+    "'pending'::text",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "ats_requisition_id",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "attestation_text",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "attested_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "canonical_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "cv_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "cv_version_ref",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "employer",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "employer_normalized",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "evidence_class",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "evidence_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "import_batch_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "job_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "live_checked_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "live_status",
+    "text",
+    true,
+    "'unknown'::text",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "location_claimed",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "location_verified",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "notes",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "posting_url",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "posting_url_normalized",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "progress_state",
+    "text",
+    true,
+    "'none'::text",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "research_stage",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "role_title",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "source_ref",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "source_row_sha256",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "source_snapshot_date",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "submission_state",
+    "text",
+    true,
+    "'unknown'::text",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "submitted_on",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "title_normalized",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunities",
+    "updated_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "event_type",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "evidence_class",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "evidence_document_id",
+    "uuid",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "from_state",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "id",
+    "bigint",
+    true,
+    "nextval('prior_opportunity_events_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "note",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "occurred_on",
+    "date",
+    false,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "opportunity_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "prior_opportunity_events",
+    "to_state",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "resume_versions",
+    "cv_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "docx_sha256",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "docx_storage_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "resume_versions",
+    "job_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "pdf_storage_key",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "profile_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "qa_report",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "resume_versions",
+    "qa_status",
+    "text",
+    true,
+    "'pending'::text",
+    ""
+   ],
+   [
+    "resume_versions",
+    "statement_provenance",
+    "jsonb",
+    true,
+    "'[]'::jsonb",
+    ""
+   ],
+   [
+    "resume_versions",
+    "template_id",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "resume_versions",
+    "version",
+    "integer",
+    true,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "attempts",
+    "integer",
+    true,
+    "0",
+    ""
+   ],
+   [
+    "work_items",
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "work_items",
+    "finished_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "work_items",
+    "idempotency_key",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "kind",
+    "text",
+    true,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "last_error",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "lease_expires_at",
+    "timestamp with time zone",
+    false,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "leased_by",
+    "text",
+    false,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "max_attempts",
+    "integer",
+    true,
+    "3",
+    ""
+   ],
+   [
+    "work_items",
+    "owner_id",
+    "uuid",
+    true,
+    "",
+    ""
+   ],
+   [
+    "work_items",
+    "payload",
+    "jsonb",
+    true,
+    "'{}'::jsonb",
+    ""
+   ],
+   [
+    "work_items",
+    "run_after",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "work_items",
+    "status",
+    "text",
+    true,
+    "'queued'::text",
+    ""
+   ]
+  ],
+  "constraints": [
+   [
+    "agent_runs",
+    "agent_runs_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "agent_runs",
+    "agent_runs_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "agent_runs",
+    "agent_runs_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "agent_runs",
+    "agent_runs_status_check",
+    "CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'partial'::text, 'failed'::text])))"
+   ],
+   [
+    "app_owner",
+    "app_owner_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE RESTRICT"
+   ],
+   [
+    "app_owner",
+    "app_owner_pkey",
+    "PRIMARY KEY (owner_id)"
+   ],
+   [
+    "app_owner",
+    "app_owner_singleton_check",
+    "CHECK (singleton)"
+   ],
+   [
+    "app_owner",
+    "app_owner_singleton_key",
+    "UNIQUE (singleton)"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_job_id_fkey",
+    "FOREIGN KEY (owner_id, job_id) REFERENCES jobs(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_job_id_version_key",
+    "UNIQUE (owner_id, job_id, version)"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_resume_version_id_fkey",
+    "FOREIGN KEY (owner_id, resume_version_id) REFERENCES resume_versions(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "application_packages",
+    "application_packages_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "application_packages",
+    "application_packages_status_check",
+    "CHECK ((status = ANY (ARRAY['draft'::text, 'qa_failed'::text, 'awaiting_approval'::text, 'approved'::text, 'revision_requested'::text, 'rejected'::text, 'invalidated'::text])))"
+   ],
+   [
+    "application_packages",
+    "application_packages_version_check",
+    "CHECK ((version > 0))"
+   ],
+   [
+    "application_packages",
+    "pkg_answers_sha256_format",
+    "CHECK ((answers_sha256 ~ '^[0-9a-f]{64}$'::text))"
+   ],
+   [
+    "application_packages",
+    "pkg_awaiting_requires_snapshot",
+    "CHECK (((status <> ALL (ARRAY['awaiting_approval'::text, 'approved'::text])) OR (job_snapshot_sha256 IS NOT NULL)))"
+   ],
+   [
+    "application_packages",
+    "pkg_cover_sha256_format",
+    "CHECK (((cover_letter_sha256 IS NULL) OR (cover_letter_sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "application_packages",
+    "pkg_package_sha256_format",
+    "CHECK ((package_sha256 ~ '^[0-9a-f]{64}$'::text))"
+   ],
+   [
+    "application_packages",
+    "pkg_snapshot_sha256_format",
+    "CHECK (((job_snapshot_sha256 IS NULL) OR (job_snapshot_sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "applications",
+    "applications_approval_binding_fkey",
+    "FOREIGN KEY (owner_id, package_id, approval_id) REFERENCES approvals(owner_id, package_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "applications",
+    "applications_approved_requires_package",
+    "CHECK (((state <> ALL (ARRAY['approved'::text, 'manual_handoff'::text, 'submitting'::text, 'needs_verification'::text, 'applied'::text])) OR (package_id IS NOT NULL)))"
+   ],
+   [
+    "applications",
+    "applications_check",
+    "CHECK (((state <> ALL (ARRAY['approved'::text, 'manual_handoff'::text, 'submitting'::text, 'needs_verification'::text, 'applied'::text])) OR (approval_id IS NOT NULL)))"
+   ],
+   [
+    "applications",
+    "applications_check1",
+    "CHECK (((state <> 'applied'::text) OR ((confirmed_at IS NOT NULL) AND ((confirmation_reference IS NOT NULL) OR (receipt_storage_key IS NOT NULL)))))"
+   ],
+   [
+    "applications",
+    "applications_execution_mode_check",
+    "CHECK ((execution_mode = ANY (ARRAY['disabled'::text, 'assisted'::text, 'permitted_browser'::text, 'authorized_api'::text])))"
+   ],
+   [
+    "applications",
+    "applications_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "applications",
+    "applications_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "applications",
+    "applications_owner_id_job_id_fkey",
+    "FOREIGN KEY (owner_id, job_id) REFERENCES jobs(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "applications",
+    "applications_owner_id_package_id_fkey",
+    "FOREIGN KEY (owner_id, package_id) REFERENCES application_packages(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "applications",
+    "applications_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "applications",
+    "applications_state_check",
+    "CHECK ((state = ANY (ARRAY['discovered'::text, 'qualified'::text, 'cv_ready'::text, 'awaiting_approval'::text, 'approved'::text, 'manual_handoff'::text, 'submitting'::text, 'needs_verification'::text, 'applied'::text, 'rejected'::text, 'withdrawn'::text])))"
+   ],
+   [
+    "approvals",
+    "approvals_approved_by_fkey",
+    "FOREIGN KEY (approved_by) REFERENCES auth.users(id)"
+   ],
+   [
+    "approvals",
+    "approvals_approved_needs_binding",
+    "CHECK (((decision <> 'approved'::text) OR ((job_id IS NOT NULL) AND (job_snapshot_sha256 IS NOT NULL) AND (package_version IS NOT NULL) AND (consent_text IS NOT NULL))))"
+   ],
+   [
+    "approvals",
+    "approvals_check",
+    "CHECK (((decision <> 'approved'::text) OR (explicit_consent = true)))"
+   ],
+   [
+    "approvals",
+    "approvals_check1",
+    "CHECK ((approved_by = owner_id))"
+   ],
+   [
+    "approvals",
+    "approvals_decision_check",
+    "CHECK ((decision = ANY (ARRAY['approved'::text, 'rejected'::text, 'revision_requested'::text])))"
+   ],
+   [
+    "approvals",
+    "approvals_execution_mode_check",
+    "CHECK ((execution_mode = ANY (ARRAY['disabled'::text, 'assisted'::text, 'permitted_browser'::text, 'authorized_api'::text])))"
+   ],
+   [
+    "approvals",
+    "approvals_hash_formats",
+    "CHECK (((package_sha256 ~ '^[0-9a-f]{64}$'::text) AND (answers_sha256 ~ '^[0-9a-f]{64}$'::text) AND (cv_sha256 ~ '^[0-9a-f]{64}$'::text) AND ((job_snapshot_sha256 IS NULL) OR (job_snapshot_sha256 ~ '^[0-9a-f]{64}$'::text))))"
+   ],
+   [
+    "approvals",
+    "approvals_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "approvals",
+    "approvals_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "approvals",
+    "approvals_owner_id_package_id_fkey",
+    "FOREIGN KEY (owner_id, package_id) REFERENCES application_packages(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "approvals",
+    "approvals_owner_job_fk",
+    "FOREIGN KEY (owner_id, job_id) REFERENCES jobs(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "approvals",
+    "approvals_owner_package_id_unique",
+    "UNIQUE (owner_id, package_id, id)"
+   ],
+   [
+    "approvals",
+    "approvals_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "audit_events",
+    "audit_events_actor_check",
+    "CHECK ((actor = ANY (ARRAY['owner'::text, 'agent'::text, 'worker'::text, 'system'::text])))"
+   ],
+   [
+    "audit_events",
+    "audit_events_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "audit_events",
+    "audit_events_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_bucket_id_check",
+    "CHECK ((bucket_id = ANY (ARRAY['candidate-originals'::text, 'tailored-resumes'::text, 'application-receipts'::text])))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_bucket_kind",
+    "CHECK ((((kind = 'application_receipt'::text) AND (bucket_id = 'application-receipts'::text)) OR ((kind <> 'application_receipt'::text) AND (bucket_id = 'candidate-originals'::text))))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_content_type_check",
+    "CHECK ((content_type = ANY (ARRAY['application/pdf'::text, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'::text, 'image/png'::text, 'image/jpeg'::text])))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_kind_check",
+    "CHECK ((kind = ANY (ARRAY['original_cv'::text, 'transcript'::text, 'portfolio'::text, 'other'::text, 'prior_tailored_cv'::text, 'application_receipt'::text, 'eligibility_document'::text, 'third_party_letter'::text])))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_owner_id_bucket_id_storage_key_key",
+    "UNIQUE (owner_id, bucket_id, storage_key)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_sha256_check",
+    "CHECK (((sha256 IS NULL) OR (sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_size_bytes_check",
+    "CHECK (((size_bytes IS NULL) OR ((size_bytes > 0) AND (size_bytes <= 10485760))))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_status_check",
+    "CHECK ((status = ANY (ARRAY['pending'::text, 'uploaded'::text, 'failed'::text])))"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_storage_key_check",
+    "CHECK ((storage_key ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|docx|png|jpg)$'::text))"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_check",
+    "CHECK (((availability_end IS NULL) OR (availability_start IS NULL) OR (availability_end >= availability_start)))"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_owner_id_profile_version_key",
+    "UNIQUE (owner_id, profile_version)"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_profile_version_check",
+    "CHECK ((profile_version > 0))"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_school_eligibility_status_check",
+    "CHECK ((school_eligibility_status = ANY (ARRAY['unknown'::text, 'owner_confirmed'::text, 'needs_review'::text])))"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_work_auth_status_check",
+    "CHECK ((work_auth_status = ANY (ARRAY['unknown'::text, 'owner_confirmed'::text, 'needs_review'::text])))"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "evidence_fact_origin_exceptions_origin_trust_check",
+    "CHECK ((origin_trust = ANY (ARRAY['cv_reported'::text, 'self_reported'::text, 'owner_reported'::text, 'unverified'::text])))"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "evidence_fact_origin_exceptions_owner_id_fact_id_fkey",
+    "FOREIGN KEY (owner_id, fact_id) REFERENCES evidence_facts(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "evidence_fact_origin_exceptions_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "evidence_fact_origin_exceptions_pkey",
+    "PRIMARY KEY (owner_id, fact_id)"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "evidence_fact_origin_exceptions_reason_check",
+    "CHECK (((length(reason) >= 10) AND (length(reason) <= 500)))"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_actor_check",
+    "CHECK ((actor = ANY (ARRAY['owner'::text, 'service'::text])))"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_decision_check",
+    "CHECK ((decision = ANY (ARRAY['accept'::text, 'edit'::text, 'reject'::text, 'leave_unverified'::text, 'unverify'::text, 'direct_update'::text, 'marker_migrated'::text])))"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_evidence_excerpt_check",
+    "CHECK (((evidence_excerpt IS NULL) OR ((length(evidence_excerpt) >= 20) AND (length(evidence_excerpt) <= 2000))))"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_evidence_location_check",
+    "CHECK (((evidence_location IS NULL) OR (length(evidence_location) <= 120)))"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_note_check",
+    "CHECK (((note IS NULL) OR (length(note) <= 500)))"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_owner_id_fact_id_fkey",
+    "FOREIGN KEY (owner_id, fact_id) REFERENCES evidence_facts(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_batch_fk",
+    "FOREIGN KEY (owner_id, import_batch_id) REFERENCES import_batches(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_check",
+    "CHECK (((verified_by_owner = false) OR (verified_at IS NOT NULL)))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_corroboration_check",
+    "CHECK ((corroboration = ANY (ARRAY['none'::text, 'cv_match'::text, 'supporting_document'::text, 'partial'::text, 'independent'::text])))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_corroboration_consistent",
+    "CHECK (((trust = 'document_backed'::text) OR (corroboration = 'none'::text)))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_document_fk",
+    "FOREIGN KEY (owner_id, evidence_document_id) REFERENCES candidate_documents(owner_id, id) ON DELETE SET NULL"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_evidence_class_check",
+    "CHECK ((evidence_class = ANY (ARRAY['T1'::text, 'T2'::text, 'T3'::text, 'T4'::text])))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_origin_trust_check",
+    "CHECK ((origin_trust = ANY (ARRAY['cv_reported'::text, 'self_reported'::text, 'owner_reported'::text, 'unverified'::text])))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_owner_id_profile_id_fkey",
+    "FOREIGN KEY (owner_id, profile_id) REFERENCES candidate_profiles(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_review_state_check",
+    "CHECK ((review_state = ANY (ARRAY['pending'::text, 'accepted'::text, 'edited'::text, 'rejected'::text, 'left_unverified'::text])))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_review_state_consistent",
+    "CHECK (((review_state = 'accepted'::text) = verified_by_owner))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_source_row_sha256_check",
+    "CHECK (((source_row_sha256 IS NULL) OR (source_row_sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_trust_check",
+    "CHECK ((trust = ANY (ARRAY['unverified'::text, 'cv_reported'::text, 'self_reported'::text, 'owner_reported'::text, 'owner_attested'::text, 'document_backed'::text])))"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_verified_trust",
+    "CHECK (((verified_by_owner = false) OR (trust = ANY (ARRAY['owner_attested'::text, 'document_backed'::text]))))"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_mode_check",
+    "CHECK ((mode = ANY (ARRAY['assisted'::text, 'permitted_browser'::text, 'authorized_api'::text])))"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_owner_id_source_id_fkey",
+    "FOREIGN KEY (owner_id, source_id) REFERENCES job_sources(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_owner_id_source_id_mode_key",
+    "UNIQUE (owner_id, source_id, mode)"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "import_batches",
+    "import_batches_kind_check",
+    "CHECK ((kind = 'candidate_package'::text))"
+   ],
+   [
+    "import_batches",
+    "import_batches_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "import_batches",
+    "import_batches_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "import_batches",
+    "import_batches_owner_id_package_sha256_key",
+    "UNIQUE (owner_id, package_sha256)"
+   ],
+   [
+    "import_batches",
+    "import_batches_package_sha256_check",
+    "CHECK ((package_sha256 ~ '^[0-9a-f]{64}$'::text))"
+   ],
+   [
+    "import_batches",
+    "import_batches_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "import_batches",
+    "import_batches_status_check",
+    "CHECK ((status = ANY (ARRAY['staged'::text, 'applied'::text, 'rolled_back'::text])))"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_eligibility_check",
+    "CHECK ((eligibility = ANY (ARRAY['eligible'::text, 'ineligible'::text, 'needs_review'::text])))"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_owner_id_job_id_fkey",
+    "FOREIGN KEY (owner_id, job_id) REFERENCES jobs(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_owner_id_profile_id_fkey",
+    "FOREIGN KEY (owner_id, profile_id) REFERENCES candidate_profiles(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_score_check",
+    "CHECK (((score >= (0)::numeric) AND (score <= (100)::numeric)))"
+   ],
+   [
+    "job_sources",
+    "job_sources_last_status_check",
+    "CHECK ((last_status = ANY (ARRAY['never'::text, 'ok'::text, 'partial'::text, 'blocked'::text, 'failed'::text])))"
+   ],
+   [
+    "job_sources",
+    "job_sources_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "job_sources",
+    "job_sources_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "job_sources",
+    "job_sources_owner_id_provider_site_token_key",
+    "UNIQUE (owner_id, provider, site_token)"
+   ],
+   [
+    "job_sources",
+    "job_sources_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "job_sources",
+    "job_sources_provider_check",
+    "CHECK ((provider = ANY (ARRAY['greenhouse'::text, 'lever'::text, 'gmail_alert'::text, 'career_page'::text, 'manual'::text, 'fixture'::text])))"
+   ],
+   [
+    "job_sources",
+    "job_sources_site_token_format",
+    "CHECK ((site_token ~ '^[a-z0-9][a-z0-9._-]{0,63}$'::text))"
+   ],
+   [
+    "jobs",
+    "jobs_consecutive_misses_check",
+    "CHECK ((consecutive_misses >= 0))"
+   ],
+   [
+    "jobs",
+    "jobs_description_sha256_format",
+    "CHECK (((description_sha256 IS NULL) OR (description_sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "jobs",
+    "jobs_internship_type_check",
+    "CHECK ((internship_type = ANY (ARRAY['internship'::text, 'non_internship'::text, 'unknown'::text])))"
+   ],
+   [
+    "jobs",
+    "jobs_original_url_check",
+    "CHECK ((original_url ~ '^https://'::text))"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_canonical_key_key",
+    "UNIQUE (owner_id, canonical_key)"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_source_id_external_job_id_key",
+    "UNIQUE (owner_id, source_id, external_job_id)"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_source_id_fkey",
+    "FOREIGN KEY (owner_id, source_id) REFERENCES job_sources(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "jobs",
+    "jobs_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "jobs",
+    "jobs_status_check",
+    "CHECK ((status = ANY (ARRAY['open'::text, 'unverified'::text, 'stale'::text, 'closed'::text])))"
+   ],
+   [
+    "notifications",
+    "notifications_channel_check",
+    "CHECK ((channel = ANY (ARRAY['email'::text, 'telegram'::text, 'in_app'::text])))"
+   ],
+   [
+    "notifications",
+    "notifications_owner_id_dedupe_key_key",
+    "UNIQUE (owner_id, dedupe_key)"
+   ],
+   [
+    "notifications",
+    "notifications_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "notifications",
+    "notifications_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "notifications",
+    "notifications_status_check",
+    "CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'skipped'::text, 'failed'::text])))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_canonical_key_check",
+    "CHECK (((canonical_key IS NULL) OR (canonical_key ~ '^[a-z]+:[^:]+:.+$'::text)))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_check",
+    "CHECK (((submission_state = 'submitted'::text) OR (progress_state = 'none'::text)))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_check1",
+    "CHECK (((submission_state <> 'submitted'::text) OR ((submitted_on IS NOT NULL) AND (evidence_class IS NOT NULL) AND (((evidence_class = 'T1'::text) AND (evidence_document_id IS NOT NULL)) OR ((evidence_class = 'T2'::text) AND (attested_at IS NOT NULL) AND (COALESCE(length(TRIM(BOTH FROM attestation_text)), 0) >= 10))))))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_check2",
+    "CHECK (((live_status = 'unknown'::text) OR (live_checked_at IS NOT NULL)))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_evidence_class_check",
+    "CHECK ((evidence_class = ANY (ARRAY['T1'::text, 'T2'::text])))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_live_status_check",
+    "CHECK ((live_status = ANY (ARRAY['unknown'::text, 'open'::text, 'closed'::text])))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_cv_document_id_fkey",
+    "FOREIGN KEY (owner_id, cv_document_id) REFERENCES candidate_documents(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_evidence_document_id_fkey",
+    "FOREIGN KEY (owner_id, evidence_document_id) REFERENCES candidate_documents(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_import_batch_id_fkey",
+    "FOREIGN KEY (owner_id, import_batch_id) REFERENCES import_batches(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_job_id_fkey",
+    "FOREIGN KEY (owner_id, job_id) REFERENCES jobs(owner_id, id) ON DELETE SET NULL"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_source_row_sha256_key",
+    "UNIQUE (owner_id, source_row_sha256)"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_posting_url_check",
+    "CHECK (((posting_url IS NULL) OR (posting_url ~ '^https://'::text)))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_progress_state_check",
+    "CHECK ((progress_state = ANY (ARRAY['none'::text, 'acknowledged'::text, 'assessment'::text, 'interview'::text, 'offer'::text, 'rejected'::text, 'withdrawn'::text, 'closed'::text])))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_research_stage_check",
+    "CHECK ((research_stage = ANY (ARRAY['researched'::text, 'cv_drafted'::text])))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_source_row_sha256_check",
+    "CHECK ((source_row_sha256 ~ '^[0-9a-f]{64}$'::text))"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_submission_state_check",
+    "CHECK ((submission_state = ANY (ARRAY['unknown'::text, 'not_submitted'::text, 'submitted'::text])))"
+   ],
+   [
+    "prior_opportunity_events",
+    "prior_opportunity_events_event_type_check",
+    "CHECK ((event_type = ANY (ARRAY['imported'::text, 'submission_recorded'::text, 'submission_denied'::text, 'marked_not_submitted'::text, 'progress_set'::text, 'identity_linked'::text, 'job_linked'::text, 'live_status_set'::text, 'note'::text])))"
+   ],
+   [
+    "prior_opportunity_events",
+    "prior_opportunity_events_evidence_class_check",
+    "CHECK ((evidence_class = ANY (ARRAY['T1'::text, 'T2'::text])))"
+   ],
+   [
+    "prior_opportunity_events",
+    "prior_opportunity_events_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "prior_opportunity_events",
+    "prior_opportunity_events_owner_id_opportunity_id_fkey",
+    "FOREIGN KEY (owner_id, opportunity_id) REFERENCES prior_opportunities(owner_id, id) ON DELETE CASCADE"
+   ],
+   [
+    "prior_opportunity_events",
+    "prior_opportunity_events_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "resume_versions",
+    "resume_cv_sha256_format",
+    "CHECK (((cv_sha256 IS NULL) OR (cv_sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "resume_versions",
+    "resume_docx_sha256_format",
+    "CHECK (((docx_sha256 IS NULL) OR (docx_sha256 ~ '^[0-9a-f]{64}$'::text)))"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_check",
+    "CHECK (((qa_status <> 'passed'::text) OR ((pdf_storage_key IS NOT NULL) AND (cv_sha256 IS NOT NULL))))"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_id_key",
+    "UNIQUE (owner_id, id)"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_job_id_fkey",
+    "FOREIGN KEY (owner_id, job_id) REFERENCES jobs(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_job_id_version_key",
+    "UNIQUE (owner_id, job_id, version)"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_profile_id_fkey",
+    "FOREIGN KEY (owner_id, profile_id) REFERENCES candidate_profiles(owner_id, id) ON DELETE RESTRICT"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_qa_status_check",
+    "CHECK ((qa_status = ANY (ARRAY['pending'::text, 'passed'::text, 'failed'::text])))"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_version_check",
+    "CHECK ((version > 0))"
+   ],
+   [
+    "work_items",
+    "work_items_kind_check",
+    "CHECK ((kind = ANY (ARRAY['scan_daily'::text, 'scan_priority'::text, 'scan_manual'::text, 'evaluate_job'::text, 'tailor_package'::text, 'render_package'::text, 'send_notification'::text, 'execute_application'::text, 'reconcile_application'::text, 'heartbeat'::text])))"
+   ],
+   [
+    "work_items",
+    "work_items_owner_id_fkey",
+    "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+   ],
+   [
+    "work_items",
+    "work_items_owner_id_idempotency_key_key",
+    "UNIQUE (owner_id, idempotency_key)"
+   ],
+   [
+    "work_items",
+    "work_items_pkey",
+    "PRIMARY KEY (id)"
+   ],
+   [
+    "work_items",
+    "work_items_status_check",
+    "CHECK ((status = ANY (ARRAY['queued'::text, 'leased'::text, 'succeeded'::text, 'failed'::text, 'dead'::text])))"
+   ]
+  ],
+  "function_grants": [
+   [
+    "applications_insert_check()",
+    "anon",
+    true
+   ],
+   [
+    "applications_insert_check()",
+    "authenticated",
+    true
+   ],
+   [
+    "applications_insert_check()",
+    "service_role",
+    true
+   ],
+   [
+    "applications_transition_check()",
+    "anon",
+    true
+   ],
+   [
+    "applications_transition_check()",
+    "authenticated",
+    true
+   ],
+   [
+    "applications_transition_check()",
+    "service_role",
+    true
+   ],
+   [
+    "approvals_bind_check()",
+    "anon",
+    true
+   ],
+   [
+    "approvals_bind_check()",
+    "authenticated",
+    true
+   ],
+   [
+    "approvals_bind_check()",
+    "service_role",
+    true
+   ],
+   [
+    "approve_package(p_package_id uuid, p_expected_package_sha256 text, p_expected_cv_sha256 text, p_expected_answers_sha256 text, p_package_version integer, p_execution_mode text, p_explicit_confirm boolean, p_consent_text text)",
+    "anon",
+    false
+   ],
+   [
+    "approve_package(p_package_id uuid, p_expected_package_sha256 text, p_expected_cv_sha256 text, p_expected_answers_sha256 text, p_package_version integer, p_execution_mode text, p_explicit_confirm boolean, p_consent_text text)",
+    "authenticated",
+    true
+   ],
+   [
+    "approve_package(p_package_id uuid, p_expected_package_sha256 text, p_expected_cv_sha256 text, p_expected_answers_sha256 text, p_package_version integer, p_execution_mode text, p_explicit_confirm boolean, p_consent_text text)",
+    "service_role",
+    true
+   ],
+   [
+    "compute_package_sha256(p_cv_sha256 text, p_answers_sha256 text, p_job_snapshot_sha256 text, p_version integer, p_cover_letter_sha256 text)",
+    "anon",
+    false
+   ],
+   [
+    "compute_package_sha256(p_cv_sha256 text, p_answers_sha256 text, p_job_snapshot_sha256 text, p_version integer, p_cover_letter_sha256 text)",
+    "authenticated",
+    true
+   ],
+   [
+    "compute_package_sha256(p_cv_sha256 text, p_answers_sha256 text, p_job_snapshot_sha256 text, p_version integer, p_cover_letter_sha256 text)",
+    "service_role",
+    true
+   ],
+   [
+    "confirm_application_receipt(p_application_id uuid, p_outcome text, p_confirmation_reference text, p_receipt_storage_key text, p_note text)",
+    "anon",
+    false
+   ],
+   [
+    "confirm_application_receipt(p_application_id uuid, p_outcome text, p_confirmation_reference text, p_receipt_storage_key text, p_note text)",
+    "authenticated",
+    true
+   ],
+   [
+    "confirm_application_receipt(p_application_id uuid, p_outcome text, p_confirmation_reference text, p_receipt_storage_key text, p_note text)",
+    "service_role",
+    true
+   ],
+   [
+    "create_profile_version(p_career_brief jsonb)",
+    "anon",
+    false
+   ],
+   [
+    "create_profile_version(p_career_brief jsonb)",
+    "authenticated",
+    true
+   ],
+   [
+    "create_profile_version(p_career_brief jsonb)",
+    "service_role",
+    true
+   ],
+   [
+    "document_compatibility(p_category text, p_claim text, p_doc_kind text)",
+    "anon",
+    false
+   ],
+   [
+    "document_compatibility(p_category text, p_claim text, p_doc_kind text)",
+    "authenticated",
+    true
+   ],
+   [
+    "document_compatibility(p_category text, p_claim text, p_doc_kind text)",
+    "service_role",
+    true
+   ],
+   [
+    "enqueue_system_work(p_owner uuid, p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "anon",
+    false
+   ],
+   [
+    "enqueue_system_work(p_owner uuid, p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "authenticated",
+    false
+   ],
+   [
+    "enqueue_system_work(p_owner uuid, p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "service_role",
+    true
+   ],
+   [
+    "enqueue_work_item(p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "anon",
+    false
+   ],
+   [
+    "enqueue_work_item(p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "authenticated",
+    true
+   ],
+   [
+    "enqueue_work_item(p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "service_role",
+    true
+   ],
+   [
+    "evidence_facts_origin_default()",
+    "anon",
+    true
+   ],
+   [
+    "evidence_facts_origin_default()",
+    "authenticated",
+    true
+   ],
+   [
+    "evidence_facts_origin_default()",
+    "service_role",
+    true
+   ],
+   [
+    "evidence_facts_origin_guard()",
+    "anon",
+    true
+   ],
+   [
+    "evidence_facts_origin_guard()",
+    "authenticated",
+    true
+   ],
+   [
+    "evidence_facts_origin_guard()",
+    "service_role",
+    true
+   ],
+   [
+    "evidence_facts_review_log()",
+    "anon",
+    false
+   ],
+   [
+    "evidence_facts_review_log()",
+    "authenticated",
+    false
+   ],
+   [
+    "evidence_facts_review_log()",
+    "service_role",
+    false
+   ],
+   [
+    "evidence_facts_review_normalise()",
+    "anon",
+    true
+   ],
+   [
+    "evidence_facts_review_normalise()",
+    "authenticated",
+    true
+   ],
+   [
+    "evidence_facts_review_normalise()",
+    "service_role",
+    true
+   ],
+   [
+    "excerpt_states_claim(p_claim text, p_excerpt text)",
+    "anon",
+    false
+   ],
+   [
+    "excerpt_states_claim(p_claim text, p_excerpt text)",
+    "authenticated",
+    true
+   ],
+   [
+    "excerpt_states_claim(p_claim text, p_excerpt text)",
+    "service_role",
+    true
+   ],
+   [
+    "fact_origin_trust(p_fact_id uuid)",
+    "anon",
+    false
+   ],
+   [
+    "fact_origin_trust(p_fact_id uuid)",
+    "authenticated",
+    true
+   ],
+   [
+    "fact_origin_trust(p_fact_id uuid)",
+    "service_role",
+    true
+   ],
+   [
+    "immutable_row()",
+    "anon",
+    true
+   ],
+   [
+    "immutable_row()",
+    "authenticated",
+    true
+   ],
+   [
+    "immutable_row()",
+    "service_role",
+    true
+   ],
+   [
+    "is_owner()",
+    "anon",
+    true
+   ],
+   [
+    "is_owner()",
+    "authenticated",
+    true
+   ],
+   [
+    "is_owner()",
+    "service_role",
+    true
+   ],
+   [
+    "is_service_context()",
+    "anon",
+    false
+   ],
+   [
+    "is_service_context()",
+    "authenticated",
+    true
+   ],
+   [
+    "is_service_context()",
+    "service_role",
+    true
+   ],
+   [
+    "link_fact_document(p_fact_id uuid, p_document_id uuid)",
+    "anon",
+    false
+   ],
+   [
+    "link_fact_document(p_fact_id uuid, p_document_id uuid)",
+    "authenticated",
+    true
+   ],
+   [
+    "link_fact_document(p_fact_id uuid, p_document_id uuid)",
+    "service_role",
+    true
+   ],
+   [
+    "link_prior_opportunity(p_id uuid, p_posting_url text, p_ats_requisition_id text, p_canonical_key text, p_job_id uuid, p_cv_document_id uuid)",
+    "anon",
+    false
+   ],
+   [
+    "link_prior_opportunity(p_id uuid, p_posting_url text, p_ats_requisition_id text, p_canonical_key text, p_job_id uuid, p_cv_document_id uuid)",
+    "authenticated",
+    true
+   ],
+   [
+    "link_prior_opportunity(p_id uuid, p_posting_url text, p_ats_requisition_id text, p_canonical_key text, p_job_id uuid, p_cv_document_id uuid)",
+    "service_role",
+    true
+   ],
+   [
+    "log_audit(p_owner uuid, p_actor text, p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb, p_trace_id text)",
+    "anon",
+    false
+   ],
+   [
+    "log_audit(p_owner uuid, p_actor text, p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb, p_trace_id text)",
+    "authenticated",
+    false
+   ],
+   [
+    "log_audit(p_owner uuid, p_actor text, p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb, p_trace_id text)",
+    "service_role",
+    true
+   ],
+   [
+    "log_owner_event(p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb)",
+    "anon",
+    false
+   ],
+   [
+    "log_owner_event(p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb)",
+    "authenticated",
+    true
+   ],
+   [
+    "log_owner_event(p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb)",
+    "service_role",
+    true
+   ],
+   [
+    "mark_candidate_document_uploaded(p_document_id uuid, p_sha256 text)",
+    "anon",
+    false
+   ],
+   [
+    "mark_candidate_document_uploaded(p_document_id uuid, p_sha256 text)",
+    "authenticated",
+    true
+   ],
+   [
+    "mark_candidate_document_uploaded(p_document_id uuid, p_sha256 text)",
+    "service_role",
+    true
+   ],
+   [
+    "origin_trust_for_provenance(p_source_ref text)",
+    "anon",
+    false
+   ],
+   [
+    "origin_trust_for_provenance(p_source_ref text)",
+    "authenticated",
+    true
+   ],
+   [
+    "origin_trust_for_provenance(p_source_ref text)",
+    "service_role",
+    true
+   ],
+   [
+    "packages_transition_check()",
+    "anon",
+    true
+   ],
+   [
+    "packages_transition_check()",
+    "authenticated",
+    true
+   ],
+   [
+    "packages_transition_check()",
+    "service_role",
+    true
+   ],
+   [
+    "prior_application_match(p_owner uuid, p_canonical_key text, p_posting_url_normalized text, p_employer_normalized text, p_title_normalized text)",
+    "anon",
+    false
+   ],
+   [
+    "prior_application_match(p_owner uuid, p_canonical_key text, p_posting_url_normalized text, p_employer_normalized text, p_title_normalized text)",
+    "authenticated",
+    true
+   ],
+   [
+    "prior_application_match(p_owner uuid, p_canonical_key text, p_posting_url_normalized text, p_employer_normalized text, p_title_normalized text)",
+    "service_role",
+    true
+   ],
+   [
+    "prior_opportunities_guard()",
+    "anon",
+    false
+   ],
+   [
+    "prior_opportunities_guard()",
+    "authenticated",
+    false
+   ],
+   [
+    "prior_opportunities_guard()",
+    "service_role",
+    false
+   ],
+   [
+    "prior_opportunity_events_guard()",
+    "anon",
+    false
+   ],
+   [
+    "prior_opportunity_events_guard()",
+    "authenticated",
+    false
+   ],
+   [
+    "prior_opportunity_events_guard()",
+    "service_role",
+    false
+   ],
+   [
+    "record_prior_submission(p_id uuid, p_submitted_on date, p_evidence_document_id uuid, p_attestation_text text)",
+    "anon",
+    false
+   ],
+   [
+    "record_prior_submission(p_id uuid, p_submitted_on date, p_evidence_document_id uuid, p_attestation_text text)",
+    "authenticated",
+    true
+   ],
+   [
+    "record_prior_submission(p_id uuid, p_submitted_on date, p_evidence_document_id uuid, p_attestation_text text)",
+    "service_role",
+    true
+   ],
+   [
+    "register_candidate_document(p_kind text, p_content_type text, p_size_bytes integer, p_label text)",
+    "anon",
+    false
+   ],
+   [
+    "register_candidate_document(p_kind text, p_content_type text, p_size_bytes integer, p_label text)",
+    "authenticated",
+    true
+   ],
+   [
+    "register_candidate_document(p_kind text, p_content_type text, p_size_bytes integer, p_label text)",
+    "service_role",
+    true
+   ],
+   [
+    "reject_package(p_package_id uuid, p_reason text)",
+    "anon",
+    false
+   ],
+   [
+    "reject_package(p_package_id uuid, p_reason text)",
+    "authenticated",
+    true
+   ],
+   [
+    "reject_package(p_package_id uuid, p_reason text)",
+    "service_role",
+    true
+   ],
+   [
+    "request_package_revision(p_package_id uuid, p_feedback text)",
+    "anon",
+    false
+   ],
+   [
+    "request_package_revision(p_package_id uuid, p_feedback text)",
+    "authenticated",
+    true
+   ],
+   [
+    "request_package_revision(p_package_id uuid, p_feedback text)",
+    "service_role",
+    true
+   ],
+   [
+    "require_owner()",
+    "anon",
+    false
+   ],
+   [
+    "require_owner()",
+    "authenticated",
+    true
+   ],
+   [
+    "require_owner()",
+    "service_role",
+    true
+   ],
+   [
+    "resume_versions_freeze()",
+    "anon",
+    true
+   ],
+   [
+    "resume_versions_freeze()",
+    "authenticated",
+    true
+   ],
+   [
+    "resume_versions_freeze()",
+    "service_role",
+    true
+   ],
+   [
+    "review_fact(p_fact_id uuid, p_decision text, p_document_id uuid, p_claim text, p_note text, p_evidence jsonb)",
+    "anon",
+    false
+   ],
+   [
+    "review_fact(p_fact_id uuid, p_decision text, p_document_id uuid, p_claim text, p_note text, p_evidence jsonb)",
+    "authenticated",
+    true
+   ],
+   [
+    "review_fact(p_fact_id uuid, p_decision text, p_document_id uuid, p_claim text, p_note text, p_evidence jsonb)",
+    "service_role",
+    true
+   ],
+   [
+    "rollback_candidate_import(p_batch_id uuid)",
+    "anon",
+    false
+   ],
+   [
+    "rollback_candidate_import(p_batch_id uuid)",
+    "authenticated",
+    true
+   ],
+   [
+    "rollback_candidate_import(p_batch_id uuid)",
+    "service_role",
+    true
+   ],
+   [
+    "set_prior_not_submitted(p_id uuid, p_note text)",
+    "anon",
+    false
+   ],
+   [
+    "set_prior_not_submitted(p_id uuid, p_note text)",
+    "authenticated",
+    true
+   ],
+   [
+    "set_prior_not_submitted(p_id uuid, p_note text)",
+    "service_role",
+    true
+   ],
+   [
+    "set_prior_progress(p_id uuid, p_state text, p_occurred_on date, p_note text)",
+    "anon",
+    false
+   ],
+   [
+    "set_prior_progress(p_id uuid, p_state text, p_occurred_on date, p_note text)",
+    "authenticated",
+    true
+   ],
+   [
+    "set_prior_progress(p_id uuid, p_state text, p_occurred_on date, p_note text)",
+    "service_role",
+    true
+   ],
+   [
+    "set_profile_eligibility(p_work_auth_status text, p_school_eligibility_status text, p_availability_start date, p_availability_end date, p_attestation boolean, p_attestation_text text)",
+    "anon",
+    false
+   ],
+   [
+    "set_profile_eligibility(p_work_auth_status text, p_school_eligibility_status text, p_availability_start date, p_availability_end date, p_attestation boolean, p_attestation_text text)",
+    "authenticated",
+    true
+   ],
+   [
+    "set_profile_eligibility(p_work_auth_status text, p_school_eligibility_status text, p_availability_start date, p_availability_end date, p_attestation boolean, p_attestation_text text)",
+    "service_role",
+    true
+   ],
+   [
+    "set_updated_at()",
+    "anon",
+    true
+   ],
+   [
+    "set_updated_at()",
+    "authenticated",
+    true
+   ],
+   [
+    "set_updated_at()",
+    "service_role",
+    true
+   ],
+   [
+    "upsert_job_source(p_provider text, p_site_token text, p_enabled boolean, p_config jsonb)",
+    "anon",
+    false
+   ],
+   [
+    "upsert_job_source(p_provider text, p_site_token text, p_enabled boolean, p_config jsonb)",
+    "authenticated",
+    true
+   ],
+   [
+    "upsert_job_source(p_provider text, p_site_token text, p_enabled boolean, p_config jsonb)",
+    "service_role",
+    true
+   ],
+   [
+    "verify_fact(p_fact_id uuid, p_verified boolean)",
+    "anon",
+    false
+   ],
+   [
+    "verify_fact(p_fact_id uuid, p_verified boolean)",
+    "authenticated",
+    true
+   ],
+   [
+    "verify_fact(p_fact_id uuid, p_verified boolean)",
+    "service_role",
+    true
+   ],
+   [
+    "work_items_guard()",
+    "anon",
+    true
+   ],
+   [
+    "work_items_guard()",
+    "authenticated",
+    true
+   ],
+   [
+    "work_items_guard()",
+    "service_role",
+    true
+   ]
+  ],
+  "functions": [
+   [
+    "applications_insert_check()",
+    "0050f886660acb684c0b58d05175eecb",
+    false,
+    ""
+   ],
+   [
+    "applications_transition_check()",
+    "dc292a684493da1ebc76812515172051",
+    false,
+    ""
+   ],
+   [
+    "approvals_bind_check()",
+    "be8c777ba35c7b05c2dd9cd37134d67d",
+    false,
+    ""
+   ],
+   [
+    "approve_package(p_package_id uuid, p_expected_package_sha256 text, p_expected_cv_sha256 text, p_expected_answers_sha256 text, p_package_version integer, p_execution_mode text, p_explicit_confirm boolean, p_consent_text text)",
+    "7c52368fdc225478fdd7b5d74cbb8221",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "compute_package_sha256(p_cv_sha256 text, p_answers_sha256 text, p_job_snapshot_sha256 text, p_version integer, p_cover_letter_sha256 text)",
+    "17b7154dac980494a5ac4b23a2530d99",
+    false,
+    ""
+   ],
+   [
+    "confirm_application_receipt(p_application_id uuid, p_outcome text, p_confirmation_reference text, p_receipt_storage_key text, p_note text)",
+    "beb973218939d5c8c0efd8b4ae8a98a0",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "create_profile_version(p_career_brief jsonb)",
+    "b4674afcc39ae14c03acd2a98f6f91c2",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "document_compatibility(p_category text, p_claim text, p_doc_kind text)",
+    "54d950bf3d2492bdf799a30670f8b624",
+    false,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "enqueue_system_work(p_owner uuid, p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "a3644495d084ee6ae8bef779b7b1e8cb",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "enqueue_work_item(p_kind text, p_payload jsonb, p_idempotency_key text)",
+    "accffdb83e65b32af7d09248acc56c15",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "evidence_facts_origin_default()",
+    "ba07c59f3c69bb20695840fa19b2b368",
+    false,
+    ""
+   ],
+   [
+    "evidence_facts_origin_guard()",
+    "a44e3aa05a75d502535924351e8d2071",
+    false,
+    ""
+   ],
+   [
+    "evidence_facts_review_log()",
+    "55fc983d6a01680bd338341a07164134",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "evidence_facts_review_normalise()",
+    "2e95b6cfa082e37505dd68013ddb2f02",
+    false,
+    ""
+   ],
+   [
+    "excerpt_states_claim(p_claim text, p_excerpt text)",
+    "4057ebcb3408b09fd3dedc713435d5d6",
+    false,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "fact_origin_trust(p_fact_id uuid)",
+    "e028c4692357ef817e1d1ad32cd18d2b",
+    false,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "immutable_row()",
+    "9018263fce05d8f4e055ea115b333342",
+    false,
+    ""
+   ],
+   [
+    "is_owner()",
+    "a68d776e9b90a5537c522f59eca8decc",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "is_service_context()",
+    "83a2d4ceffbd61f20bf23246aa413224",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "link_fact_document(p_fact_id uuid, p_document_id uuid)",
+    "25e32f8d20de29ed3524c3b00e95a784",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "link_prior_opportunity(p_id uuid, p_posting_url text, p_ats_requisition_id text, p_canonical_key text, p_job_id uuid, p_cv_document_id uuid)",
+    "1cd2a4bbd7c3d1f60e85e0fc405a1330",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "log_audit(p_owner uuid, p_actor text, p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb, p_trace_id text)",
+    "cf2d6ea851a3709f870c826069ea80ed",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "log_owner_event(p_event_type text, p_entity_type text, p_entity_id uuid, p_metadata jsonb)",
+    "a481a443046a8cab3dfe71562dcfab20",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "mark_candidate_document_uploaded(p_document_id uuid, p_sha256 text)",
+    "28a428c74043c95dbdb737678bb9c901",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "origin_trust_for_provenance(p_source_ref text)",
+    "707d1c86d10eb540db324282c2ccf166",
+    false,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "packages_transition_check()",
+    "c3951a18ec3b50c16d3cae29bd7d917d",
+    false,
+    ""
+   ],
+   [
+    "prior_application_match(p_owner uuid, p_canonical_key text, p_posting_url_normalized text, p_employer_normalized text, p_title_normalized text)",
+    "29da6f48308ca046bd9670d934626db1",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "prior_opportunities_guard()",
+    "0caa6088d63503879825f28f11e0e39a",
+    false,
+    ""
+   ],
+   [
+    "prior_opportunity_events_guard()",
+    "5d9d7dbe1daa7faee3bfd73b52f544ee",
+    false,
+    ""
+   ],
+   [
+    "record_prior_submission(p_id uuid, p_submitted_on date, p_evidence_document_id uuid, p_attestation_text text)",
+    "4bcb76b863e2422c208b1805df9ec582",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "register_candidate_document(p_kind text, p_content_type text, p_size_bytes integer, p_label text)",
+    "58f5e02a42a461c1c9e8d4be1349869b",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "reject_package(p_package_id uuid, p_reason text)",
+    "d36296827148d6e98ca91a3441452cae",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "request_package_revision(p_package_id uuid, p_feedback text)",
+    "d67108298d4836f22b03233dd2a8caa8",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "require_owner()",
+    "b2f54f8259c4f9788089d6c44dc17306",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "resume_versions_freeze()",
+    "4d8ca6e7919bd24f1899a1a1e5951b86",
+    false,
+    ""
+   ],
+   [
+    "review_fact(p_fact_id uuid, p_decision text, p_document_id uuid, p_claim text, p_note text, p_evidence jsonb)",
+    "1ecddabe64b1368395c4d6db20489841",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "rollback_candidate_import(p_batch_id uuid)",
+    "29e432f5d90e019d9ce138fa3f55c818",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "set_prior_not_submitted(p_id uuid, p_note text)",
+    "fe30b4dfa26ca831e5a2a36ab946a595",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "set_prior_progress(p_id uuid, p_state text, p_occurred_on date, p_note text)",
+    "f528ee3d76ef42a82dd3326c5a7eccca",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "set_profile_eligibility(p_work_auth_status text, p_school_eligibility_status text, p_availability_start date, p_availability_end date, p_attestation boolean, p_attestation_text text)",
+    "0910adacec951129ad5e2f57529bab90",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "set_updated_at()",
+    "b3eadeda82f2c43bf8e450434ea42a7a",
+    false,
+    ""
+   ],
+   [
+    "upsert_job_source(p_provider text, p_site_token text, p_enabled boolean, p_config jsonb)",
+    "728c7a34c7451eae9cbaeda6156f4250",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "verify_fact(p_fact_id uuid, p_verified boolean)",
+    "65f8df0556d73284c76bd162fa604034",
+    true,
+    "search_path=public, pg_temp"
+   ],
+   [
+    "work_items_guard()",
+    "9cae27872eab927479fb71a326b99709",
+    false,
+    ""
+   ]
+  ],
+  "indexes": [
+   [
+    "agent_runs",
+    "agent_runs_owner_id_id_key",
+    "CREATE UNIQUE INDEX agent_runs_owner_id_id_key ON public.agent_runs USING btree (owner_id, id)"
+   ],
+   [
+    "agent_runs",
+    "agent_runs_pkey",
+    "CREATE UNIQUE INDEX agent_runs_pkey ON public.agent_runs USING btree (id)"
+   ],
+   [
+    "agent_runs",
+    "ux_agent_runs_idempotency",
+    "CREATE UNIQUE INDEX ux_agent_runs_idempotency ON public.agent_runs USING btree (owner_id, idempotency_key) WHERE (idempotency_key IS NOT NULL)"
+   ],
+   [
+    "app_owner",
+    "app_owner_pkey",
+    "CREATE UNIQUE INDEX app_owner_pkey ON public.app_owner USING btree (owner_id)"
+   ],
+   [
+    "app_owner",
+    "app_owner_singleton_key",
+    "CREATE UNIQUE INDEX app_owner_singleton_key ON public.app_owner USING btree (singleton)"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_id_key",
+    "CREATE UNIQUE INDEX application_packages_owner_id_id_key ON public.application_packages USING btree (owner_id, id)"
+   ],
+   [
+    "application_packages",
+    "application_packages_owner_id_job_id_version_key",
+    "CREATE UNIQUE INDEX application_packages_owner_id_job_id_version_key ON public.application_packages USING btree (owner_id, job_id, version)"
+   ],
+   [
+    "application_packages",
+    "application_packages_pkey",
+    "CREATE UNIQUE INDEX application_packages_pkey ON public.application_packages USING btree (id)"
+   ],
+   [
+    "applications",
+    "applications_owner_id_id_key",
+    "CREATE UNIQUE INDEX applications_owner_id_id_key ON public.applications USING btree (owner_id, id)"
+   ],
+   [
+    "applications",
+    "applications_pkey",
+    "CREATE UNIQUE INDEX applications_pkey ON public.applications USING btree (id)"
+   ],
+   [
+    "applications",
+    "ux_application_submit_attempt",
+    "CREATE UNIQUE INDEX ux_application_submit_attempt ON public.applications USING btree (owner_id, attempt_key) WHERE (attempt_key IS NOT NULL)"
+   ],
+   [
+    "applications",
+    "ux_applications_active_per_job",
+    "CREATE UNIQUE INDEX ux_applications_active_per_job ON public.applications USING btree (owner_id, job_id) WHERE (state <> ALL (ARRAY['rejected'::text, 'withdrawn'::text]))"
+   ],
+   [
+    "approvals",
+    "approvals_owner_id_id_key",
+    "CREATE UNIQUE INDEX approvals_owner_id_id_key ON public.approvals USING btree (owner_id, id)"
+   ],
+   [
+    "approvals",
+    "approvals_owner_package_id_unique",
+    "CREATE UNIQUE INDEX approvals_owner_package_id_unique ON public.approvals USING btree (owner_id, package_id, id)"
+   ],
+   [
+    "approvals",
+    "approvals_pkey",
+    "CREATE UNIQUE INDEX approvals_pkey ON public.approvals USING btree (id)"
+   ],
+   [
+    "approvals",
+    "idx_approvals_package",
+    "CREATE INDEX idx_approvals_package ON public.approvals USING btree (owner_id, package_id, decided_at DESC)"
+   ],
+   [
+    "audit_events",
+    "audit_events_pkey",
+    "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (id)"
+   ],
+   [
+    "audit_events",
+    "idx_audit_owner_time",
+    "CREATE INDEX idx_audit_owner_time ON public.audit_events USING btree (owner_id, occurred_at DESC)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_owner_id_bucket_id_storage_key_key",
+    "CREATE UNIQUE INDEX candidate_documents_owner_id_bucket_id_storage_key_key ON public.candidate_documents USING btree (owner_id, bucket_id, storage_key)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_owner_id_id_key",
+    "CREATE UNIQUE INDEX candidate_documents_owner_id_id_key ON public.candidate_documents USING btree (owner_id, id)"
+   ],
+   [
+    "candidate_documents",
+    "candidate_documents_pkey",
+    "CREATE UNIQUE INDEX candidate_documents_pkey ON public.candidate_documents USING btree (id)"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_owner_id_id_key",
+    "CREATE UNIQUE INDEX candidate_profiles_owner_id_id_key ON public.candidate_profiles USING btree (owner_id, id)"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_owner_id_profile_version_key",
+    "CREATE UNIQUE INDEX candidate_profiles_owner_id_profile_version_key ON public.candidate_profiles USING btree (owner_id, profile_version)"
+   ],
+   [
+    "candidate_profiles",
+    "candidate_profiles_pkey",
+    "CREATE UNIQUE INDEX candidate_profiles_pkey ON public.candidate_profiles USING btree (id)"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "evidence_fact_origin_exceptions_pkey",
+    "CREATE UNIQUE INDEX evidence_fact_origin_exceptions_pkey ON public.evidence_fact_origin_exceptions USING btree (owner_id, fact_id)"
+   ],
+   [
+    "evidence_fact_reviews",
+    "evidence_fact_reviews_pkey",
+    "CREATE UNIQUE INDEX evidence_fact_reviews_pkey ON public.evidence_fact_reviews USING btree (id)"
+   ],
+   [
+    "evidence_fact_reviews",
+    "idx_fact_reviews_fact",
+    "CREATE INDEX idx_fact_reviews_fact ON public.evidence_fact_reviews USING btree (owner_id, fact_id, created_at DESC)"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_owner_id_id_key",
+    "CREATE UNIQUE INDEX evidence_facts_owner_id_id_key ON public.evidence_facts USING btree (owner_id, id)"
+   ],
+   [
+    "evidence_facts",
+    "evidence_facts_pkey",
+    "CREATE UNIQUE INDEX evidence_facts_pkey ON public.evidence_facts USING btree (id)"
+   ],
+   [
+    "evidence_facts",
+    "ux_evidence_facts_source_row",
+    "CREATE UNIQUE INDEX ux_evidence_facts_source_row ON public.evidence_facts USING btree (owner_id, source_row_sha256) WHERE (source_row_sha256 IS NOT NULL)"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_owner_id_source_id_mode_key",
+    "CREATE UNIQUE INDEX execution_permissions_owner_id_source_id_mode_key ON public.execution_permissions USING btree (owner_id, source_id, mode)"
+   ],
+   [
+    "execution_permissions",
+    "execution_permissions_pkey",
+    "CREATE UNIQUE INDEX execution_permissions_pkey ON public.execution_permissions USING btree (id)"
+   ],
+   [
+    "import_batches",
+    "import_batches_owner_id_id_key",
+    "CREATE UNIQUE INDEX import_batches_owner_id_id_key ON public.import_batches USING btree (owner_id, id)"
+   ],
+   [
+    "import_batches",
+    "import_batches_owner_id_package_sha256_key",
+    "CREATE UNIQUE INDEX import_batches_owner_id_package_sha256_key ON public.import_batches USING btree (owner_id, package_sha256)"
+   ],
+   [
+    "import_batches",
+    "import_batches_pkey",
+    "CREATE UNIQUE INDEX import_batches_pkey ON public.import_batches USING btree (id)"
+   ],
+   [
+    "job_evaluations",
+    "idx_evaluations_by_job",
+    "CREATE INDEX idx_evaluations_by_job ON public.job_evaluations USING btree (owner_id, job_id, created_at DESC)"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_owner_id_id_key",
+    "CREATE UNIQUE INDEX job_evaluations_owner_id_id_key ON public.job_evaluations USING btree (owner_id, id)"
+   ],
+   [
+    "job_evaluations",
+    "job_evaluations_pkey",
+    "CREATE UNIQUE INDEX job_evaluations_pkey ON public.job_evaluations USING btree (id)"
+   ],
+   [
+    "job_sources",
+    "job_sources_owner_id_id_key",
+    "CREATE UNIQUE INDEX job_sources_owner_id_id_key ON public.job_sources USING btree (owner_id, id)"
+   ],
+   [
+    "job_sources",
+    "job_sources_owner_id_provider_site_token_key",
+    "CREATE UNIQUE INDEX job_sources_owner_id_provider_site_token_key ON public.job_sources USING btree (owner_id, provider, site_token)"
+   ],
+   [
+    "job_sources",
+    "job_sources_pkey",
+    "CREATE UNIQUE INDEX job_sources_pkey ON public.job_sources USING btree (id)"
+   ],
+   [
+    "jobs",
+    "idx_jobs_owner_first_seen",
+    "CREATE INDEX idx_jobs_owner_first_seen ON public.jobs USING btree (owner_id, first_seen_at DESC)"
+   ],
+   [
+    "jobs",
+    "idx_jobs_owner_source_ext",
+    "CREATE INDEX idx_jobs_owner_source_ext ON public.jobs USING btree (owner_id, source_id, external_job_id)"
+   ],
+   [
+    "jobs",
+    "idx_jobs_owner_status_seen",
+    "CREATE INDEX idx_jobs_owner_status_seen ON public.jobs USING btree (owner_id, status, last_seen_at DESC)"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_canonical_key_key",
+    "CREATE UNIQUE INDEX jobs_owner_id_canonical_key_key ON public.jobs USING btree (owner_id, canonical_key)"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_id_key",
+    "CREATE UNIQUE INDEX jobs_owner_id_id_key ON public.jobs USING btree (owner_id, id)"
+   ],
+   [
+    "jobs",
+    "jobs_owner_id_source_id_external_job_id_key",
+    "CREATE UNIQUE INDEX jobs_owner_id_source_id_external_job_id_key ON public.jobs USING btree (owner_id, source_id, external_job_id)"
+   ],
+   [
+    "jobs",
+    "jobs_pkey",
+    "CREATE UNIQUE INDEX jobs_pkey ON public.jobs USING btree (id)"
+   ],
+   [
+    "notifications",
+    "notifications_owner_id_dedupe_key_key",
+    "CREATE UNIQUE INDEX notifications_owner_id_dedupe_key_key ON public.notifications USING btree (owner_id, dedupe_key)"
+   ],
+   [
+    "notifications",
+    "notifications_pkey",
+    "CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)"
+   ],
+   [
+    "prior_opportunities",
+    "idx_prior_opportunities_job",
+    "CREATE INDEX idx_prior_opportunities_job ON public.prior_opportunities USING btree (owner_id, job_id) WHERE (job_id IS NOT NULL)"
+   ],
+   [
+    "prior_opportunities",
+    "idx_prior_opportunities_match",
+    "CREATE INDEX idx_prior_opportunities_match ON public.prior_opportunities USING btree (owner_id, employer_normalized, title_normalized)"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_id_key",
+    "CREATE UNIQUE INDEX prior_opportunities_owner_id_id_key ON public.prior_opportunities USING btree (owner_id, id)"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_owner_id_source_row_sha256_key",
+    "CREATE UNIQUE INDEX prior_opportunities_owner_id_source_row_sha256_key ON public.prior_opportunities USING btree (owner_id, source_row_sha256)"
+   ],
+   [
+    "prior_opportunities",
+    "prior_opportunities_pkey",
+    "CREATE UNIQUE INDEX prior_opportunities_pkey ON public.prior_opportunities USING btree (id)"
+   ],
+   [
+    "prior_opportunities",
+    "ux_prior_opportunities_canonical",
+    "CREATE UNIQUE INDEX ux_prior_opportunities_canonical ON public.prior_opportunities USING btree (owner_id, canonical_key) WHERE (canonical_key IS NOT NULL)"
+   ],
+   [
+    "prior_opportunity_events",
+    "prior_opportunity_events_pkey",
+    "CREATE UNIQUE INDEX prior_opportunity_events_pkey ON public.prior_opportunity_events USING btree (id)"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_id_key",
+    "CREATE UNIQUE INDEX resume_versions_owner_id_id_key ON public.resume_versions USING btree (owner_id, id)"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_owner_id_job_id_version_key",
+    "CREATE UNIQUE INDEX resume_versions_owner_id_job_id_version_key ON public.resume_versions USING btree (owner_id, job_id, version)"
+   ],
+   [
+    "resume_versions",
+    "resume_versions_pkey",
+    "CREATE UNIQUE INDEX resume_versions_pkey ON public.resume_versions USING btree (id)"
+   ],
+   [
+    "work_items",
+    "idx_work_items_claim",
+    "CREATE INDEX idx_work_items_claim ON public.work_items USING btree (status, run_after) WHERE (status = 'queued'::text)"
+   ],
+   [
+    "work_items",
+    "work_items_owner_id_idempotency_key_key",
+    "CREATE UNIQUE INDEX work_items_owner_id_idempotency_key_key ON public.work_items USING btree (owner_id, idempotency_key)"
+   ],
+   [
+    "work_items",
+    "work_items_pkey",
+    "CREATE UNIQUE INDEX work_items_pkey ON public.work_items USING btree (id)"
+   ]
+  ],
+  "policies": [
+   [
+    "public",
+    "agent_runs",
+    "owner_select_agent_runs",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "app_owner",
+    "owner_select_app_owner",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "application_packages",
+    "owner_select_application_packages",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "applications",
+    "owner_select_applications",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "approvals",
+    "owner_select_approvals",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "audit_events",
+    "owner_select_audit_events",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "candidate_documents",
+    "owner_select_candidate_documents",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "candidate_profiles",
+    "owner_select_candidate_profiles",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "evidence_fact_origin_exceptions",
+    "owner_select_origin_exceptions",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "evidence_fact_reviews",
+    "owner_select_fact_reviews",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "evidence_facts",
+    "owner_facts_insert",
+    "INSERT",
+    "authenticated",
+    "",
+    "((owner_id = ( SELECT auth.uid() AS uid)) AND is_owner() AND (verified_by_owner = false) AND (verified_at IS NULL))"
+   ],
+   [
+    "public",
+    "evidence_facts",
+    "owner_facts_update",
+    "UPDATE",
+    "authenticated",
+    "((owner_id = ( SELECT auth.uid() AS uid)) AND is_owner() AND (verified_by_owner = false))",
+    "((owner_id = ( SELECT auth.uid() AS uid)) AND (verified_by_owner = false) AND (verified_at IS NULL))"
+   ],
+   [
+    "public",
+    "evidence_facts",
+    "owner_select_evidence_facts",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "execution_permissions",
+    "owner_select_execution_permissions",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "import_batches",
+    "owner_select_import_batches",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "job_evaluations",
+    "owner_select_job_evaluations",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "job_sources",
+    "owner_select_job_sources",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "job_sources",
+    "owner_sources_insert",
+    "INSERT",
+    "authenticated",
+    "",
+    "((owner_id = ( SELECT auth.uid() AS uid)) AND is_owner() AND (provider = ANY (ARRAY['greenhouse'::text, 'lever'::text, 'fixture'::text, 'manual'::text])) AND (enabled = false))"
+   ],
+   [
+    "public",
+    "job_sources",
+    "owner_sources_update",
+    "UPDATE",
+    "authenticated",
+    "((owner_id = ( SELECT auth.uid() AS uid)) AND is_owner())",
+    "(owner_id = ( SELECT auth.uid() AS uid))"
+   ],
+   [
+    "public",
+    "jobs",
+    "owner_select_jobs",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "notifications",
+    "owner_select_notifications",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "prior_opportunities",
+    "owner_select_prior_opportunities",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "prior_opportunity_events",
+    "owner_select_prior_opportunity_events",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "resume_versions",
+    "owner_select_resume_versions",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "public",
+    "work_items",
+    "owner_select_work_items",
+    "SELECT",
+    "authenticated",
+    "(owner_id = ( SELECT auth.uid() AS uid))",
+    ""
+   ],
+   [
+    "storage",
+    "objects",
+    "owner_read_private_objects",
+    "SELECT",
+    "authenticated",
+    "((bucket_id = ANY (ARRAY['candidate-originals'::text, 'tailored-resumes'::text, 'application-receipts'::text])) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) AND is_owner())",
+    ""
+   ],
+   [
+    "storage",
+    "objects",
+    "owner_upload_originals",
+    "INSERT",
+    "authenticated",
+    "",
+    "((bucket_id = 'candidate-originals'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) AND is_owner() AND (EXISTS ( SELECT 1\n   FROM candidate_documents d\n  WHERE ((d.owner_id = ( SELECT auth.uid() AS uid)) AND (d.bucket_id = 'candidate-originals'::text) AND (d.storage_key = objects.name) AND (d.status = 'pending'::text)))))"
+   ],
+   [
+    "storage",
+    "objects",
+    "owner_upload_receipts",
+    "INSERT",
+    "authenticated",
+    "",
+    "((bucket_id = 'application-receipts'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) AND is_owner() AND (EXISTS ( SELECT 1\n   FROM candidate_documents d\n  WHERE ((d.owner_id = ( SELECT auth.uid() AS uid)) AND (d.bucket_id = 'application-receipts'::text) AND (d.storage_key = objects.name) AND (d.status = 'pending'::text)))))"
+   ]
+  ],
+  "table_grants": [
+   [
+    "agent_runs",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "agent_runs",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "agent_runs",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "agent_runs",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "agent_runs",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "agent_runs",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "agent_runs",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "agent_runs",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "agent_runs",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "app_owner",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "app_owner",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "app_owner",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "app_owner",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "app_owner",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "app_owner",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "app_owner",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "app_owner",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "app_owner",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "application_packages",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "application_packages",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "application_packages",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "application_packages",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "application_packages",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "application_packages",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "application_packages",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "application_packages",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "application_packages",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "applications",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "applications",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "applications",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "applications",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "applications",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "applications",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "applications",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "applications",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "applications",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "approvals",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "approvals",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "approvals",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "approvals",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "approvals",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "approvals",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "audit_events",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "audit_events",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "audit_events",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "audit_events",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "audit_events",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "audit_events",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "candidate_documents",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "candidate_documents",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "candidate_documents",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "candidate_documents",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "candidate_documents",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "candidate_documents",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "candidate_documents",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "candidate_documents",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "candidate_documents",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "candidate_profiles",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "candidate_profiles",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "candidate_profiles",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "candidate_profiles",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "candidate_profiles",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "candidate_profiles",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "candidate_profiles",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "candidate_profiles",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "candidate_profiles",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "confirmed_prior_applications",
+    "authenticated",
+    "SELECT"
+   ],
+   [
+    "confirmed_prior_applications",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "confirmed_prior_applications",
+    "service_role",
+    "SELECT"
+   ],
+   [
+    "confirmed_prior_applications",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "confirmed_prior_applications",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "authenticated",
+    "SELECT"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "service_role",
+    "SELECT"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "evidence_fact_reviews",
+    "authenticated",
+    "SELECT"
+   ],
+   [
+    "evidence_fact_reviews",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "evidence_fact_reviews",
+    "service_role",
+    "SELECT"
+   ],
+   [
+    "evidence_fact_reviews",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "evidence_fact_reviews",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "evidence_facts",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "evidence_facts",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "evidence_facts",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "evidence_facts",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "evidence_facts",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "evidence_facts",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "evidence_facts",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "evidence_facts",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "evidence_facts",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "execution_permissions",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "execution_permissions",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "execution_permissions",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "execution_permissions",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "execution_permissions",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "execution_permissions",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "execution_permissions",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "execution_permissions",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "execution_permissions",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "import_batches",
+    "authenticated",
+    "SELECT"
+   ],
+   [
+    "import_batches",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "import_batches",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "import_batches",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "job_evaluations",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "job_evaluations",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "job_evaluations",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "job_evaluations",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "job_evaluations",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "job_evaluations",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "job_evaluations",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "job_evaluations",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "job_evaluations",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "job_sources",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "job_sources",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "job_sources",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "job_sources",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "job_sources",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "job_sources",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "job_sources",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "job_sources",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "job_sources",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "jobs",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "jobs",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "jobs",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "jobs",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "jobs",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "jobs",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "jobs",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "jobs",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "jobs",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "notifications",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "notifications",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "notifications",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "notifications",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "notifications",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "notifications",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "notifications",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "notifications",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "notifications",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "prior_opportunities",
+    "authenticated",
+    "SELECT"
+   ],
+   [
+    "prior_opportunities",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "prior_opportunities",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "prior_opportunities",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "prior_opportunity_events",
+    "authenticated",
+    "SELECT"
+   ],
+   [
+    "prior_opportunity_events",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "prior_opportunity_events",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "prior_opportunity_events",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "resume_versions",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "resume_versions",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "resume_versions",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "resume_versions",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "resume_versions",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "resume_versions",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "resume_versions",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "resume_versions",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "resume_versions",
+    "service_role",
+    "TRUNCATE"
+   ],
+   [
+    "work_items",
+    "anon",
+    "REFERENCES"
+   ],
+   [
+    "work_items",
+    "anon",
+    "TRIGGER"
+   ],
+   [
+    "work_items",
+    "anon",
+    "TRUNCATE"
+   ],
+   [
+    "work_items",
+    "authenticated",
+    "REFERENCES"
+   ],
+   [
+    "work_items",
+    "authenticated",
+    "TRIGGER"
+   ],
+   [
+    "work_items",
+    "authenticated",
+    "TRUNCATE"
+   ],
+   [
+    "work_items",
+    "service_role",
+    "REFERENCES"
+   ],
+   [
+    "work_items",
+    "service_role",
+    "TRIGGER"
+   ],
+   [
+    "work_items",
+    "service_role",
+    "TRUNCATE"
+   ]
+  ],
+  "tables": [
+   [
+    "agent_runs",
+    "r",
+    true
+   ],
+   [
+    "app_owner",
+    "r",
+    true
+   ],
+   [
+    "application_packages",
+    "r",
+    true
+   ],
+   [
+    "applications",
+    "r",
+    true
+   ],
+   [
+    "approvals",
+    "r",
+    true
+   ],
+   [
+    "audit_events",
+    "r",
+    true
+   ],
+   [
+    "candidate_documents",
+    "r",
+    true
+   ],
+   [
+    "candidate_profiles",
+    "r",
+    true
+   ],
+   [
+    "confirmed_prior_applications",
+    "v",
+    false
+   ],
+   [
+    "evidence_fact_origin_exceptions",
+    "r",
+    true
+   ],
+   [
+    "evidence_fact_reviews",
+    "r",
+    true
+   ],
+   [
+    "evidence_facts",
+    "r",
+    true
+   ],
+   [
+    "execution_permissions",
+    "r",
+    true
+   ],
+   [
+    "import_batches",
+    "r",
+    true
+   ],
+   [
+    "job_evaluations",
+    "r",
+    true
+   ],
+   [
+    "job_sources",
+    "r",
+    true
+   ],
+   [
+    "jobs",
+    "r",
+    true
+   ],
+   [
+    "notifications",
+    "r",
+    true
+   ],
+   [
+    "prior_opportunities",
+    "r",
+    true
+   ],
+   [
+    "prior_opportunity_events",
+    "r",
+    true
+   ],
+   [
+    "resume_versions",
+    "r",
+    true
+   ],
+   [
+    "work_items",
+    "r",
+    true
+   ]
+  ],
+  "triggers": [
+   [
+    "application_packages",
+    "trg_packages_transition",
+    "CREATE TRIGGER trg_packages_transition BEFORE UPDATE ON public.application_packages FOR EACH ROW EXECUTE FUNCTION packages_transition_check()",
+    "O"
+   ],
+   [
+    "application_packages",
+    "trg_packages_updated_at",
+    "CREATE TRIGGER trg_packages_updated_at BEFORE UPDATE ON public.application_packages FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "O"
+   ],
+   [
+    "applications",
+    "trg_applications_insert",
+    "CREATE TRIGGER trg_applications_insert BEFORE INSERT ON public.applications FOR EACH ROW EXECUTE FUNCTION applications_insert_check()",
+    "O"
+   ],
+   [
+    "applications",
+    "trg_applications_transition",
+    "CREATE TRIGGER trg_applications_transition BEFORE UPDATE ON public.applications FOR EACH ROW EXECUTE FUNCTION applications_transition_check()",
+    "O"
+   ],
+   [
+    "applications",
+    "trg_applications_updated_at",
+    "CREATE TRIGGER trg_applications_updated_at BEFORE UPDATE ON public.applications FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "O"
+   ],
+   [
+    "approvals",
+    "trg_approvals_bind",
+    "CREATE TRIGGER trg_approvals_bind BEFORE INSERT ON public.approvals FOR EACH ROW EXECUTE FUNCTION approvals_bind_check()",
+    "O"
+   ],
+   [
+    "approvals",
+    "trg_approvals_immutable",
+    "CREATE TRIGGER trg_approvals_immutable BEFORE DELETE OR UPDATE ON public.approvals FOR EACH ROW EXECUTE FUNCTION immutable_row()",
+    "O"
+   ],
+   [
+    "audit_events",
+    "trg_audit_immutable",
+    "CREATE TRIGGER trg_audit_immutable BEFORE DELETE OR UPDATE ON public.audit_events FOR EACH ROW EXECUTE FUNCTION immutable_row()",
+    "O"
+   ],
+   [
+    "evidence_fact_reviews",
+    "trg_fact_reviews_immutable",
+    "CREATE TRIGGER trg_fact_reviews_immutable BEFORE DELETE OR UPDATE ON public.evidence_fact_reviews FOR EACH ROW EXECUTE FUNCTION immutable_row()",
+    "O"
+   ],
+   [
+    "evidence_facts",
+    "trg_evidence_facts_origin_default",
+    "CREATE TRIGGER trg_evidence_facts_origin_default BEFORE INSERT ON public.evidence_facts FOR EACH ROW EXECUTE FUNCTION evidence_facts_origin_default()",
+    "O"
+   ],
+   [
+    "evidence_facts",
+    "trg_evidence_facts_origin_guard",
+    "CREATE TRIGGER trg_evidence_facts_origin_guard BEFORE UPDATE ON public.evidence_facts FOR EACH ROW EXECUTE FUNCTION evidence_facts_origin_guard()",
+    "O"
+   ],
+   [
+    "evidence_facts",
+    "trg_evidence_facts_review_log",
+    "CREATE TRIGGER trg_evidence_facts_review_log AFTER UPDATE ON public.evidence_facts FOR EACH ROW WHEN (((old.claim IS DISTINCT FROM new.claim) OR (old.source_ref IS DISTINCT FROM new.source_ref) OR (old.verified_by_owner IS DISTINCT FROM new.verified_by_owner) OR (old.trust IS DISTINCT FROM new.trust) OR (old.evidence_document_id IS DISTINCT FROM new.evidence_document_id) OR (old.review_state IS DISTINCT FROM new.review_state) OR (old.corroboration IS DISTINCT FROM new.corroboration))) EXECUTE FUNCTION evidence_facts_review_log()",
+    "O"
+   ],
+   [
+    "evidence_facts",
+    "trg_evidence_facts_review_normalise",
+    "CREATE TRIGGER trg_evidence_facts_review_normalise BEFORE UPDATE ON public.evidence_facts FOR EACH ROW EXECUTE FUNCTION evidence_facts_review_normalise()",
+    "O"
+   ],
+   [
+    "prior_opportunities",
+    "trg_prior_opportunities_guard",
+    "CREATE TRIGGER trg_prior_opportunities_guard BEFORE UPDATE ON public.prior_opportunities FOR EACH ROW EXECUTE FUNCTION prior_opportunities_guard()",
+    "O"
+   ],
+   [
+    "prior_opportunities",
+    "trg_prior_opportunities_updated_at",
+    "CREATE TRIGGER trg_prior_opportunities_updated_at BEFORE UPDATE ON public.prior_opportunities FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "O"
+   ],
+   [
+    "prior_opportunity_events",
+    "trg_prior_opportunity_events_immutable",
+    "CREATE TRIGGER trg_prior_opportunity_events_immutable BEFORE DELETE OR UPDATE ON public.prior_opportunity_events FOR EACH ROW EXECUTE FUNCTION prior_opportunity_events_guard()",
+    "O"
+   ],
+   [
+    "resume_versions",
+    "trg_resume_versions_freeze",
+    "CREATE TRIGGER trg_resume_versions_freeze BEFORE UPDATE ON public.resume_versions FOR EACH ROW EXECUTE FUNCTION resume_versions_freeze()",
+    "O"
+   ],
+   [
+    "work_items",
+    "trg_work_items_guard",
+    "CREATE TRIGGER trg_work_items_guard BEFORE INSERT ON public.work_items FOR EACH ROW EXECUTE FUNCTION work_items_guard()",
+    "O"
+   ]
+  ]
+ },
+ "migrations": [
+  "20261025000000_001_initial.sql",
+  "20261025000100_002_p0_review.sql",
+  "20261025000200_003_p2_scout.sql",
+  "20261027000000_004_p3_candidate_history.sql",
+  "20261028000000_005_fact_review_audit.sql",
+  "20261029000000_006_origin_trust.sql"
+ ],
+ "privileges": {
+  "columns": [
+   [
+    "evidence_facts",
+    "category",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "category",
+    "authenticated",
+    "UPDATE"
+   ],
+   [
+    "evidence_facts",
+    "claim",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "claim",
+    "authenticated",
+    "UPDATE"
+   ],
+   [
+    "evidence_facts",
+    "owner_id",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "profile_id",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "source_ref",
+    "authenticated",
+    "INSERT"
+   ],
+   [
+    "evidence_facts",
+    "source_ref",
+    "authenticated",
+    "UPDATE"
+   ],
+   [
+    "job_sources",
+    "config",
+    "authenticated",
+    "UPDATE"
+   ]
+  ],
+  "functions": {
+   "applications_insert_check()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "applications_transition_check()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "approvals_bind_check()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "approve_package(uuid,text,text,text,integer,text,boolean,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "compute_package_sha256(text,text,text,integer,text)": {
+    "config": "",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": false
+   },
+   "confirm_application_receipt(uuid,text,text,text,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "create_profile_version(jsonb)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "document_compatibility(text,text,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": false
+   },
+   "enqueue_system_work(uuid,text,jsonb,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "enqueue_work_item(text,jsonb,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "evidence_facts_origin_default()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "evidence_facts_origin_guard()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "evidence_facts_review_log()": {
+    "config": "search_path=public, pg_temp",
+    "execute": [],
+    "security_definer": true,
+    "trigger": true
+   },
+   "evidence_facts_review_normalise()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "excerpt_states_claim(text,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": false
+   },
+   "fact_origin_trust(uuid)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": false
+   },
+   "immutable_row()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "is_owner()": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "anon",
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "is_service_context()": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "link_fact_document(uuid,uuid)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "link_prior_opportunity(uuid,text,text,text,uuid,uuid)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "log_audit(uuid,text,text,text,uuid,jsonb,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "log_owner_event(text,text,uuid,jsonb)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "mark_candidate_document_uploaded(uuid,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "origin_trust_for_provenance(text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": false
+   },
+   "packages_transition_check()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "prior_application_match(uuid,text,text,text,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "prior_opportunities_guard()": {
+    "config": "",
+    "execute": [],
+    "security_definer": false,
+    "trigger": true
+   },
+   "prior_opportunity_events_guard()": {
+    "config": "",
+    "execute": [],
+    "security_definer": false,
+    "trigger": true
+   },
+   "record_prior_submission(uuid,date,uuid,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "register_candidate_document(text,text,integer,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "reject_package(uuid,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "request_package_revision(uuid,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "require_owner()": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "resume_versions_freeze()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "review_fact(uuid,text,uuid,text,text,jsonb)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "rollback_candidate_import(uuid)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "set_prior_not_submitted(uuid,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "set_prior_progress(uuid,text,date,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "set_profile_eligibility(text,text,date,date,boolean,text)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "set_updated_at()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   },
+   "upsert_job_source(text,text,boolean,jsonb)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "verify_fact(uuid,boolean)": {
+    "config": "search_path=public, pg_temp",
+    "execute": [
+     "authenticated",
+     "service_role"
+    ],
+    "security_definer": true,
+    "trigger": false
+   },
+   "work_items_guard()": {
+    "config": "",
+    "execute": [
+     "anon",
+     "authenticated",
+     "public",
+     "service_role"
+    ],
+    "security_definer": false,
+    "trigger": true
+   }
+  },
+  "policies": [
+   [
+    "public",
+    "agent_runs",
+    "owner_select_agent_runs",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "app_owner",
+    "owner_select_app_owner",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "application_packages",
+    "owner_select_application_packages",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "applications",
+    "owner_select_applications",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "approvals",
+    "owner_select_approvals",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "audit_events",
+    "owner_select_audit_events",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "candidate_documents",
+    "owner_select_candidate_documents",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "candidate_profiles",
+    "owner_select_candidate_profiles",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "evidence_fact_origin_exceptions",
+    "owner_select_origin_exceptions",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "evidence_fact_reviews",
+    "owner_select_fact_reviews",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "evidence_facts",
+    "owner_facts_insert",
+    "INSERT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "evidence_facts",
+    "owner_facts_update",
+    "UPDATE",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "evidence_facts",
+    "owner_select_evidence_facts",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "execution_permissions",
+    "owner_select_execution_permissions",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "import_batches",
+    "owner_select_import_batches",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "job_evaluations",
+    "owner_select_job_evaluations",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "job_sources",
+    "owner_select_job_sources",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "job_sources",
+    "owner_sources_insert",
+    "INSERT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "job_sources",
+    "owner_sources_update",
+    "UPDATE",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "jobs",
+    "owner_select_jobs",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "notifications",
+    "owner_select_notifications",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "prior_opportunities",
+    "owner_select_prior_opportunities",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "prior_opportunity_events",
+    "owner_select_prior_opportunity_events",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "resume_versions",
+    "owner_select_resume_versions",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "public",
+    "work_items",
+    "owner_select_work_items",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "storage",
+    "objects",
+    "owner_read_private_objects",
+    "SELECT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "storage",
+    "objects",
+    "owner_upload_originals",
+    "INSERT",
+    "authenticated",
+    "PERMISSIVE"
+   ],
+   [
+    "storage",
+    "objects",
+    "owner_upload_receipts",
+    "INSERT",
+    "authenticated",
+    "PERMISSIVE"
+   ]
+  ],
+  "rls": {
+   "agent_runs": {
+    "enabled": true,
+    "forced": false
+   },
+   "app_owner": {
+    "enabled": true,
+    "forced": false
+   },
+   "application_packages": {
+    "enabled": true,
+    "forced": false
+   },
+   "applications": {
+    "enabled": true,
+    "forced": false
+   },
+   "approvals": {
+    "enabled": true,
+    "forced": false
+   },
+   "audit_events": {
+    "enabled": true,
+    "forced": false
+   },
+   "candidate_documents": {
+    "enabled": true,
+    "forced": false
+   },
+   "candidate_profiles": {
+    "enabled": true,
+    "forced": false
+   },
+   "evidence_fact_origin_exceptions": {
+    "enabled": true,
+    "forced": false
+   },
+   "evidence_fact_reviews": {
+    "enabled": true,
+    "forced": false
+   },
+   "evidence_facts": {
+    "enabled": true,
+    "forced": false
+   },
+   "execution_permissions": {
+    "enabled": true,
+    "forced": false
+   },
+   "import_batches": {
+    "enabled": true,
+    "forced": false
+   },
+   "job_evaluations": {
+    "enabled": true,
+    "forced": false
+   },
+   "job_sources": {
+    "enabled": true,
+    "forced": false
+   },
+   "jobs": {
+    "enabled": true,
+    "forced": false
+   },
+   "notifications": {
+    "enabled": true,
+    "forced": false
+   },
+   "prior_opportunities": {
+    "enabled": true,
+    "forced": false
+   },
+   "prior_opportunity_events": {
+    "enabled": true,
+    "forced": false
+   },
+   "resume_versions": {
+    "enabled": true,
+    "forced": false
+   },
+   "work_items": {
+    "enabled": true,
+    "forced": false
+   }
+  },
+  "role_attributes": {
+   "anon": {
+    "bypassrls": false,
+    "login": false,
+    "superuser": false
+   },
+   "authenticated": {
+    "bypassrls": false,
+    "login": false,
+    "superuser": false
+   },
+   "service_role": {
+    "bypassrls": true,
+    "login": false,
+    "superuser": false
+   }
+  },
+  "roles": [
+   "public",
+   "anon",
+   "authenticated",
+   "service_role"
+  ],
+  "schema": {
+   "anon": [
+    "USAGE"
+   ],
+   "authenticated": [
+    "USAGE"
+   ],
+   "public": [
+    "USAGE"
+   ],
+   "service_role": [
+    "USAGE"
+   ]
+  },
+  "sequences": {
+   "audit_events_id_seq": {
+    "anon": [],
+    "authenticated": [],
+    "public": [],
+    "service_role": []
+   },
+   "evidence_fact_reviews_id_seq": {
+    "anon": [],
+    "authenticated": [],
+    "public": [],
+    "service_role": []
+   },
+   "prior_opportunity_events_id_seq": {
+    "anon": [],
+    "authenticated": [],
+    "public": [],
+    "service_role": []
+   }
+  },
+  "table_privileges": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE",
+   "TRUNCATE",
+   "REFERENCES",
+   "TRIGGER",
+   "MAINTAIN"
+  ],
+  "tables": {
+   "agent_runs": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "app_owner": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "application_packages": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "applications": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "approvals": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER"
+    ]
+   },
+   "audit_events": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER"
+    ]
+   },
+   "candidate_documents": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "candidate_profiles": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "confirmed_prior_applications": {
+    "anon": [],
+    "authenticated": [
+     "SELECT"
+    ],
+    "kind": "v",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "SELECT",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "evidence_fact_origin_exceptions": {
+    "anon": [],
+    "authenticated": [
+     "SELECT"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "SELECT",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "evidence_fact_reviews": {
+    "anon": [],
+    "authenticated": [
+     "SELECT"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "SELECT",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "evidence_facts": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "execution_permissions": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "import_batches": {
+    "anon": [],
+    "authenticated": [
+     "SELECT"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "job_evaluations": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "job_sources": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "jobs": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "notifications": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "prior_opportunities": {
+    "anon": [],
+    "authenticated": [
+     "SELECT"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "prior_opportunity_events": {
+    "anon": [],
+    "authenticated": [
+     "SELECT"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "resume_versions": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   },
+   "work_items": {
+    "anon": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "authenticated": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ],
+    "kind": "r",
+    "public": [],
+    "service_role": [
+     "MAINTAIN",
+     "REFERENCES",
+     "TRIGGER",
+     "TRUNCATE"
+    ]
+   }
+  }
+ },
+ "profile": "2026",
+ "server_major": 17,
+ "steps": [
+  {
+   "after": "stub",
+   "digest": "da07dc609cecb8d0d8bca51e0eb431041b1cd25a374c7a5dbc7ade95afffda50"
+  },
+  {
+   "after": "20261025000000_001_initial.sql",
+   "digest": "103f0474351e7ace16f6293d432d7f5137be8a998cd3a2e9e1bbd87552900699"
+  },
+  {
+   "after": "20261025000100_002_p0_review.sql",
+   "digest": "5b62dc7ab5ebf9c88c0f18b8adc1b1332c3e606d2aee433d1788e2cae5c8ac2b"
+  },
+  {
+   "after": "20261025000200_003_p2_scout.sql",
+   "digest": "242b532340391455a34221852f58c3d80de8eae61c120f5eef8e4b4265934710"
+  },
+  {
+   "after": "20261027000000_004_p3_candidate_history.sql",
+   "digest": "b66918576a176450188873ec2c7048351ca09752b9793ade63bcebf34225aa31"
+  },
+  {
+   "after": "20261028000000_005_fact_review_audit.sql",
+   "digest": "35947a99f2f43065ce5edad2a73883d766d6379fa28ee6bd6049c7e1b76ec090"
+  },
+  {
+   "after": "20261029000000_006_origin_trust.sql",
+   "digest": "6193f7466a08570d39ef14d9e884ee7afff0614cde2fb1a000bd33f9c2b8f0fd"
+  }
+ ]
+}

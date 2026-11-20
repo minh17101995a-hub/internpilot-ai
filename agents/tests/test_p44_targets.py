@@ -345,12 +345,18 @@ def _load_script(name: str):
 def test_staging_push_command_is_pinned_scoped_and_never_destructive(monkeypatch, tmp_path):
     sv = _load_script("staging_validate")
     seen: list[list[str]] = []
-    monkeypatch.setattr(sv, "run_cli", lambda args: (seen.append(args), (0, ""))[1])
+    passwords: list[str | None] = []
+    monkeypatch.setattr(sv, "run_cli", lambda args, password=None: (seen.append(args), passwords.append(password), (0, ""))[2])
     sv.push(STAG_DSN, tmp_path, dry_run=True)
     sv.push(STAG_DSN, tmp_path, dry_run=False)
     assert seen[0][:2] == ["db", "push"] and "--dry-run" in seen[0] and "--yes" not in seen[0]
     assert "--yes" in seen[1] and seen[1][seen[1].index("--workdir") + 1] == str(tmp_path)
     assert not {"reset", "repair", "--include-all", "--force", "-f"} & set(seen[0] + seen[1])
+    # the password reaches the CLI only through PGPASSWORD (process arguments are visible to other local processes)
+    assert passwords == [STAG_PW, STAG_PW] and all(STAG_PW not in a for a in seen[0] + seen[1])
+    url = seen[0][seen[0].index("--db-url") + 1]
+    assert url.startswith(f"postgresql://postgres.{STAG_REF}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?")
+    assert "sslmode=verify-full" in url
     monkeypatch.delenv("INTERNPILOT_SUPABASE_CLI", raising=False)
     assert sv.cli_base() == ["npx", "supabase@2.122.0"]
 

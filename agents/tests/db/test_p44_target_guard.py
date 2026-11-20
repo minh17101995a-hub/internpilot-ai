@@ -10,6 +10,7 @@ import pytest
 
 from internpilot.pipeline.db_sync import NotLocalDatabase, sync_store
 from internpilot.pipeline.run import Store
+from internpilot.privileges import grant_model
 from internpilot.targets import (
     STAGING_MARKER,
     LocalTarget,
@@ -49,15 +50,24 @@ def test_the_marker_names_exactly_one_project(db):
     with pytest.raises(TargetRefused, match="different project"):
         verify_staging_connection(db, staging(OTHER_REF), expect="marked")
     db.execute("alter table internpilot_env.marker drop constraint marker_kind_check")
-    db.execute("insert into internpilot_env.marker(kind, project_ref) values ('second', %s)", (OTHER_REF,))
+    db.execute("insert into internpilot_env.marker(kind, project_ref, bootstrap_id, server_fingerprint) "
+               "values ('second', %s, gen_random_uuid(), repeat('a', 64))", (OTHER_REF,))
     assert staging_state(db)[0] == "unmarked"                     # two rows: ambiguous, refused
     with pytest.raises(TargetRefused):
         verify_staging_connection(db, staging(), expect="marked")
 
 
+def test_a_marker_from_another_server_is_refused(db):
+    write_staging_marker(db, staging())
+    assert verify_staging_connection(db, staging(), expect="marked")["marker_fingerprint"]
+    db.execute("update internpilot_env.marker set server_fingerprint = repeat('0', 64)")   # e.g. a copied database
+    with pytest.raises(TargetRefused, match="fingerprint does not match"):
+        verify_staging_connection(db, staging(), expect="marked")
+
+
 def test_the_marker_is_not_readable_through_the_api_roles(db):
     write_staging_marker(db, staging())
-    for role in ("anon", "authenticated"):
+    for role in ("anon", "authenticated", "service_role"):
         db.execute("savepoint s")
         db.execute(f"set local role {role}")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -186,5 +196,8 @@ def test_default_grants_for_new_public_tables_are_reported(db):
     sv = _load_validator()
     rows = [list(r) for r in db.execute(sv.CONNECT_SNAPSHOT_SQL["default_acl"]).fetchall()]
     grants = sv.public_table_defaults(rows)
-    assert grants.get("postgres") == ["anon", "authenticated", "service_role"]   # the stub reproduces the legacy default
+    if grant_model(db) == "legacy":    # the default stub reproduces the live project's legacy default (ALL)
+        assert grants.get("postgres") == ["anon", "authenticated", "service_role"]
+    else:                              # 2026 defaults give no SELECT; proposal 009 removes the API roles entirely
+        assert grants.get("postgres", []) == []
     assert sv.public_table_defaults([["postgres", "public", "r", "{postgres=arwdDxt/postgres}"]]) == {"postgres": []}

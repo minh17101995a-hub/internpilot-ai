@@ -2,8 +2,15 @@
 """P4.4 staging validator: migrations 001-006 and proposal 007 on the owner's DISPOSABLE Supabase project only.
 
     python3 scripts/staging_validate.py --staging-env private/internpilot2/staging/staging.env --expect-ref <ref> --phase connect
-    ... --phase baseline                         # dry run: pending list must be exactly 001-006
-    ... --phase baseline --execute-baseline      # only on the owner's instruction "EXECUTE STAGING BASELINE"
+    ... --phase bootstrap-marker --expect-server-fingerprint <sha256>          # dry run (READ ONLY): identity + emptiness
+    ... --phase bootstrap-marker --expect-server-fingerprint <sha256> --execute-bootstrap
+                                                 # only on the owner's instruction "EXECUTE STAGING BOOTSTRAP"
+    ... --phase rollback-marker --expect-server-fingerprint <sha256> --bootstrap-id <uuid> [--execute-rollback]
+    ... --phase baseline --expect-server-fingerprint <sha256>                  # dry run: pending must be exactly 001-006
+    ... --phase baseline --expect-server-fingerprint <sha256> --execute-baseline
+                                                 # only on the owner's instruction "EXECUTE STAGING BASELINE"
+    ... --phase baseline --expect-server-fingerprint <sha256> --resume-baseline [--execute-baseline]
+                                                 # after a push that stopped part-way: finish exactly the remaining files
     ... --phase preflight-007
     ... --phase migrate-007                      # dry run: pending list must be exactly 007
     ... --phase migrate-007 --execute-007        # only on the owner's instruction "EXECUTE 007 ON STAGING"
@@ -35,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -43,8 +51,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents" / "src"))
 
 import psycopg
-
-from internpilot import dbcheck
+from internpilot import bootstrap as boot
+from internpilot import dbcheck, privileges, rehearsal
 from internpilot.targets import (
     SUPABASE_CLI,
     SUPABASE_CLI_VERSION,
@@ -59,10 +67,10 @@ from internpilot.targets import (
     resolve_local,
     resolve_staging,
     scrub,
+    server_fingerprint,
     staging_state,
     supabase_cli_env,
     verify_staging_connection,
-    write_staging_marker,
 )
 
 UTC = timezone.utc  # noqa: UP017 - owner tools also run on Python 3.10
@@ -93,10 +101,13 @@ def cli_base() -> list[str]:
     return [override] if override else ["npx", SUPABASE_CLI]
 
 
-def run_cli(args: list[str]) -> tuple[int, str]:
+def run_cli(args: list[str], password: str | None = None) -> tuple[int, str]:
+    env = supabase_cli_env()                     # drops every SUPABASE_*, PG*, INTERNPILOT_* and DATABASE_URL variable
+    if password:
+        env["PGPASSWORD"] = password             # the one variable added back: the password, never on the command line
     try:
         r = subprocess.run(cli_base() + args, capture_output=True, text=True, timeout=900, check=False,
-                           stdin=subprocess.DEVNULL, env=supabase_cli_env())
+                           stdin=subprocess.DEVNULL, env=env)
     except FileNotFoundError as e:
         return 127, str(e)
     return r.returncode, scrub((r.stdout or "") + (r.stderr or ""), SECRETS)
@@ -108,12 +119,29 @@ def cli_version_ok() -> bool:
     return check(f"Supabase CLI is the pinned {SUPABASE_CLI_VERSION}", code == 0 and SUPABASE_CLI_VERSION in found, f"exit {code} reported {found[:1]}")
 
 
+def cli_db_url(dsn: str) -> tuple[str, str | None]:
+    """The --db-url for the CLI without the password (process arguments are visible to every local process) and the
+    password itself, which reaches the CLI only through PGPASSWORD in its environment (G-C0 rehearsal: the pinned CLI
+    reads it when the URL has none). Every other parameter, including sslmode=verify-full and sslrootcert, is kept."""
+    from psycopg.conninfo import conninfo_to_dict
+
+    parts = {k: str(v) for k, v in conninfo_to_dict(dsn).items() if v is not None}
+    password = parts.pop("password", None)
+    user = urllib.parse.quote(parts.pop("user", ""), safe="")
+    host, port, dbname = parts.pop("host", ""), parts.pop("port", ""), parts.pop("dbname", "")
+    netloc = (f"{user}@" if user else "") + host + (f":{port}" if port else "")
+    query = urllib.parse.urlencode(sorted(parts.items()), safe="/")
+    return f"postgresql://{netloc}/{urllib.parse.quote(dbname, safe='')}" + (f"?{query}" if query else ""), password
+
+
 def push(dsn: str, workdir: Path, *, dry_run: bool) -> tuple[int, str]:
-    args = ["db", "push", "--db-url", dsn, "--workdir", str(workdir)]
+    url, password = cli_db_url(dsn)
+    args = ["db", "push", "--db-url", url, "--workdir", str(workdir)]
     args.append("--dry-run" if dry_run else "--yes")
     forbidden = {"reset", "repair", "--include-all", "--include-roles", "--include-seed", "--force", "-f"}
     assert not forbidden & set(args)
-    return run_cli(args)
+    assert not password or all(password not in a for a in args), "the password must never be a process argument"
+    return run_cli(args, password)
 
 
 def parse_pending(out: str) -> list[str]:
@@ -162,7 +190,11 @@ class Evidence:
         self.data["passed"] = sum(1 for _, ok, _ in RESULTS if ok)
         self.data["failed"] = sum(1 for _, ok, _ in RESULTS if not ok)
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        return self.save_json(f"{self.phase}_{stamp}.json", self.data)
+        name, n = f"{self.phase}_{stamp}.json", 1
+        while (self.dir / name).exists():                    # two runs in the same second never overwrite evidence
+            n += 1
+            name = f"{self.phase}_{stamp}_{n}.json"
+        return self.save_json(name, self.data)
 
 
 def _as_lists(snap: Any) -> Any:
@@ -188,12 +220,18 @@ def resolve_target(a: argparse.Namespace, root: Path = ROOT) -> LocalTarget | St
 def verify(conn: Any, target: LocalTarget | StagingTarget, expect: str) -> None:
     if isinstance(target, LocalTarget):
         assert_local_connection(conn)
-        if expect == "empty":
-            state, _ = staging_state(conn)
-            if state != "empty":
-                raise TargetRefused("the rehearsal database is not fresh (migrations or a marker already present)")
+        state, info = staging_state(conn)
+        if expect == "empty" and state != "empty":
+            raise TargetRefused("the rehearsal database is not fresh (migrations or a marker already present)")
+        if expect == "marked" and not (state == "marked" and info.get("marker_ref") == LOCAL_MARKER_REF
+                                       and info.get("marker_fingerprint") == server_fingerprint(conn)):
+            raise TargetRefused("the rehearsal database does not carry the rehearsal marker of this server")
     else:
         verify_staging_connection(conn, target, expect="empty" if expect == "empty" else "marked")
+
+
+def marker_ref_of(target: LocalTarget | StagingTarget) -> str:
+    return target.project_ref if isinstance(target, StagingTarget) else LOCAL_MARKER_REF
 
 
 def marker_target(target: LocalTarget | StagingTarget) -> StagingTarget:
@@ -294,7 +332,8 @@ def phase_connect(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence) 
     sysid_hash = (hashlib.sha256(str(sysid[0][0]).encode()).hexdigest() if isinstance(sysid, list) and sysid else None)
     say(f"  note: new public tables are granted automatically to: {defaults or 'no API role (no default grants)'}")
     say(f"  note: pg_graphql installed: {'yes' if graphql else 'no'}; extensions: {len(before['extensions'])}; "
-        f"event triggers: {len(before['event_triggers'])}; server fingerprint: {sysid_hash[:16] if sysid_hash else 'not readable'}")
+        f"event triggers: {len(before['event_triggers'])}")
+    say(f"  note: server fingerprint (SHA-256 of the system identifier): {sysid_hash or 'not readable'}")
     after = connect_snapshot(conn)
     d_before, d_after = dbcheck.snapshot_digest(before), dbcheck.snapshot_digest(after)
     check("catalogue, roles, storage and auth counts identical before and after the check", d_before == d_after,
@@ -311,48 +350,138 @@ def phase_connect(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence) 
     })
 
 
-def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool) -> None:
-    say("## baseline (001-006)")
-    verify(conn, target, "empty")
-    check("target verified as an empty, new database before any write", True, target.label())
+def expected_baseline() -> dict[str, Any]:
+    return json.loads(rehearsal.EXPECTED_BASELINE.read_text(encoding="utf-8"))
+
+
+def baseline_preconditions(conn: Any, target: LocalTarget | StagingTarget, expected_fp: str, *, resume: bool) -> list[str] | None:
+    """Before any push: the marker of this project and server, then either 'otherwise empty' (a first run) or, with
+    --resume-baseline, a history that is a strict prefix of 001-006 whose catalogue equals the recorded state after that
+    many files. Returns the files that must be pending, or None (refused, every check printed)."""
+    verify(conn, target, "marked")
+    ok = check("the database carries the staging marker of this project and this server (fingerprint)", True,
+               marker_ref_of(target)[:4] + "…")
+    fp = server_fingerprint(conn)
+    ok &= check("server fingerprint equals --expect-server-fingerprint", fp == expected_fp, f"{(fp or '?')[:16]}…")
+    exp = expected_baseline()
+    for c in boot.baseline_capability_checks(conn):
+        ok &= check(*c)
+    if not resume:
+        for c in boot.emptiness_checks(conn, marker="only"):
+            ok &= check(*c)
+        return list(dbcheck.APPLIED_MIGRATIONS) if ok else None
+    hist = dbcheck.migration_history(conn) or []
+    k = len(hist)
+    ok &= check("resume: history is a strict, non-empty prefix of 001-006", 0 < k < len(dbcheck.APPLIED_MIGRATIONS)
+                and hist == dbcheck.versions(dbcheck.APPLIED_MIGRATIONS[:k]), str(hist))
+    if 0 < k < len(exp["steps"]):
+        digest = dbcheck.snapshot_digest(_as_lists(dbcheck.catalogue_snapshot(conn)))
+        ok &= check(f"resume: the catalogue equals the recorded state after {k} file(s)", digest == exp["steps"][k]["digest"],
+                    digest[:16])
+    return list(dbcheck.APPLIED_MIGRATIONS[k:]) if ok else None
+
+
+def _dict_diff(a: Any, b: Any, path: str = "") -> list[str]:
+    if isinstance(a, dict) and isinstance(b, dict):
+        out: list[str] = []
+        for k in sorted(set(a) | set(b)):
+            out += _dict_diff(a.get(k), b.get(k), f"{path}.{k}" if path else str(k))
+        return out
+    return [] if a == b else [f"{path}: expected {str(a)[:80]} found {str(b)[:80]}"]
+
+
+def baseline_postchecks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, bootstrap_id: str | None) -> None:
+    exp = expected_baseline()
+    hist = conn.execute("select version, name from supabase_migrations.schema_migrations order by 1").fetchall() \
+        if dbcheck.migration_history(conn) is not None else []
+    want = [(n.split("_", 1)[0], n.split("_", 1)[1].removesuffix(".sql")) for n in dbcheck.APPLIED_MIGRATIONS]
+    check("migration history is exactly 001-006 (versions and names)", [tuple(r) for r in hist] == want, str([r[0] for r in hist]))
+    cat = _as_lists(dbcheck.catalogue_snapshot(conn))
+    diff = dbcheck.snapshot_diff(exp["catalogue"], cat)
+    check("schema inventory equals the rehearsed one (tables, columns, constraints, indexes, triggers, functions, "
+          "policies, grants)", not diff, "; ".join(diff[:3]))
+    m = {k: v for k, v in privileges.matrix(conn).items() if k != "server_version_num"}
+    pdiff = _dict_diff(exp["privileges"], m)
+    check("privilege matrix equals the rehearsed 2026 baseline (every role, table, column, sequence, function)", not pdiff,
+          "; ".join(pdiff[:3]))
+    check("exact grants of PUBLIC/anon/authenticated/service_role equal the rehearsal", privileges.acl_snapshot(conn) == exp["acl"])
+    state, info = staging_state(conn)
+    check("the staging marker is unchanged (same bootstrap id)", state == "marked" and (bootstrap_id is None or info.get("bootstrap_id") == bootstrap_id),
+          f"state={state}")
+    check(*dbcheck.no_007_objects(conn))
+    ext = conn.execute("""select count(*) from pg_proc p join pg_depend d on d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                          and d.deptype = 'e' where p.pronamespace = 'public'::regnamespace""").fetchone()[0]
+    check("no extension objects in public (pgcrypto stays in extensions)", ext == 0, f"{ext}")
+    for role in boot.API_ROLES:
+        reach = [s for s in ("internpilot_env", "supabase_migrations")
+                 if conn.execute("select has_schema_privilege(%s, %s, 'USAGE')", (role, s)).fetchone()[0]]
+        check(f"{role} cannot reach the marker or the migration history schema", not reach, ", ".join(reach))
+    found = privileges.exposures({k: v for k, v in privileges.matrix(conn).items()})
+    ev.data["known_exposures_until_009"] = found
+    say(f"  note: {len(found)} expected exposures of the 2026 defaults remain until proposal 009 is approved and applied "
+        "(e.g. TRUNCATE for the API roles; see docs/v2/13 section 5)")
+    s0 = dbcheck.catalogue_snapshot(conn)
+    ev.save_json("S0_catalogue.json", s0)
+    ev.data["S0_digest"] = dbcheck.snapshot_digest(_as_lists(s0))
+
+
+def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *,
+                   expected_fp: str, resume: bool = False) -> None:
+    say("## baseline (001-006)" + (" — resume" if resume else ""))
+    pending_want = baseline_preconditions(conn, target, expected_fp, resume=resume)
+    if pending_want is None:
+        say("REFUSED: preconditions failed; nothing was pushed")
+        return
+    bootstrap_id = staging_state(conn)[1].get("bootstrap_id")
     if not cli_version_ok():
         return
     work = staged_project(with_007=False)
     try:
         code, out = push(target.dsn, work, dry_run=True)
         pending = parse_pending(out)
-        ok = check("dry run lists exactly the six applied migrations 001-006", code == 0 and pending == list(dbcheck.APPLIED_MIGRATIONS),
-                   f"exit {code} pending={pending}")
+        ok = check(f"dry run lists exactly the expected pending migrations ({len(pending_want)})",
+                   code == 0 and pending == pending_want, f"exit {code} pending={pending}")
         if not ok:
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
             return
         if not execute:
             say("  (dry run only; the owner's instruction 'EXECUTE STAGING BASELINE' is needed for --execute-baseline)")
             return
+        if baseline_preconditions(conn, target, expected_fp, resume=resume) is None:    # immediately before the push
+            say("REFUSED: preconditions changed since the dry run; nothing was pushed")
+            return
         code, out = push(target.dsn, work, dry_run=False)
         check("supabase db push --yes exit 0", code == 0, f"exit {code}")
         if code != 0:
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
+            hist = dbcheck.migration_history(conn) or []
+            say(f"  push stopped: {len(hist)} of 6 files are recorded (each file is one transaction, so the failed file "
+                "left nothing). See docs/v2/13 section 4.5: resume with --resume-baseline, or recreate the project.")
+            ev.data["partial_history"] = hist
             return
         code, out = push(target.dsn, work, dry_run=True)
         check("second dry run: nothing pending", code == 0 and parse_pending(out) == [], f"pending={parse_pending(out)}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    hist = dbcheck.migration_history(conn) or []
-    check("migration history is exactly 001-006", hist == dbcheck.versions(dbcheck.APPLIED_MIGRATIONS), str(hist))
-    tables = {r[0] for r in conn.execute("select tablename from pg_tables where schemaname = 'public'").fetchall()}
-    check("application tables present", {"app_owner", "candidate_profiles", "candidate_documents", "jobs", "prior_opportunities"} <= tables, f"{len(tables)} tables")
-    no_rls = conn.execute("select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity").fetchone()[0]
-    check("RLS enabled on every public table", no_rls == 0, f"{no_rls} without RLS")
-    buckets = {r[0]: r[1] for r in conn.execute("select id, public from storage.buckets").fetchall()}
-    check("three private buckets", {"candidate-originals", "tailored-resumes", "application-receipts"} <= set(buckets) and not any(buckets.values()), str(buckets))
-    check(dbcheck.no_007_objects(conn)[0], *dbcheck.no_007_objects(conn)[1:])
-    s0 = dbcheck.catalogue_snapshot(conn)
-    ev.save_json("S0_catalogue.json", s0)
-    ev.data["S0_digest"] = dbcheck.snapshot_digest(_as_lists(s0))
-    write_staging_marker(conn, marker_target(target))
-    state, info = staging_state(conn)
-    check("staging marker written (the database now identifies itself as this staging project)", state == "marked", str(info))
+    baseline_postchecks(conn, target, ev, bootstrap_id)
+
+
+def phase_bootstrap(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str) -> None:
+    say("## bootstrap-marker" + ("" if execute else " (dry run: READ ONLY transaction)"))
+    ev.data.update(boot.bootstrap(conn, target, marker_ref_of(target), expected_fingerprint=expected_fp, execute=execute,
+                                  check=check, say=say))
+    if ev.data.get("committed"):
+        conn.autocommit = True
+        verify(conn, target, "marked")                       # a new transaction: the committed marker, as others see it
+        check("after commit: every staging command now recognises this project and server", True,
+              marker_ref_of(target)[:4] + "…")
+
+
+def phase_rollback_marker(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *,
+                          expected_fp: str, bootstrap_id: str) -> None:
+    say("## rollback-marker" + ("" if execute else " (dry run: READ ONLY transaction)"))
+    ev.data.update(boot.rollback(conn, target, marker_ref_of(target), bootstrap_id=bootstrap_id,
+                                 expected_fingerprint=expected_fp, execute=execute, check=check, say=say))
 
 
 def _preflight_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence) -> bool:
@@ -482,8 +611,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--expect-ref", help="the approved staging project ref, typed for this command (required with --staging-env)")
     ap.add_argument("--repo-root", help="the InternPilot checkout whose private/ folder holds the staging files and evidence")
     ap.add_argument("--local-dsn", help="offline rehearsal against a throwaway PostgreSQL on this machine")
-    ap.add_argument("--phase", required=True, choices=["connect", "baseline", "preflight-007", "migrate-007", "validate-007", "rehearse-rollback-007"])
+    ap.add_argument("--phase", required=True, choices=["connect", "bootstrap-marker", "rollback-marker", "baseline", "preflight-007",
+                                                      "migrate-007", "validate-007", "rehearse-rollback-007"])
+    ap.add_argument("--expect-server-fingerprint", help="SHA-256 of the server's system identifier, from the G-B evidence "
+                    "(required for bootstrap-marker, rollback-marker and baseline)")
+    ap.add_argument("--execute-bootstrap", action="store_true", help="create the marker (owner's 'EXECUTE STAGING BOOTSTRAP')")
+    ap.add_argument("--execute-rollback", action="store_true", help="remove the marker created by --bootstrap-id")
+    ap.add_argument("--bootstrap-id", help="the id printed by the bootstrap (rollback-marker only)")
     ap.add_argument("--execute-baseline", action="store_true", help="push 001-006 (owner's 'EXECUTE STAGING BASELINE')")
+    ap.add_argument("--resume-baseline", action="store_true", help="finish a push that stopped part-way (remaining files only)")
     ap.add_argument("--execute-007", action="store_true", help="push 007 (owner's 'EXECUTE 007 ON STAGING')")
     ap.add_argument("--execute-rehearsal", action="store_true", help="commit the rollback rehearsal and re-apply 007")
     ap.add_argument("--evidence-dir", help="default: <repo root>/private/internpilot2/staging_evidence")
@@ -497,6 +633,20 @@ def main(argv: list[str] | None = None) -> int:
         say(f"REFUSED: {e}")
         return 2
     say(f"target: {target.label()}")
+    fp_phases = ("bootstrap-marker", "rollback-marker", "baseline")
+    fp = (a.expect_server_fingerprint or "").strip().lower()
+    if a.phase in fp_phases and not re.fullmatch(r"[0-9a-f]{64}", fp):
+        say("REFUSED: --expect-server-fingerprint <64 hex characters> is required for this phase (G-B evidence)")
+        return 2
+    if a.phase == "rollback-marker" and not a.bootstrap_id:
+        say("REFUSED: --bootstrap-id is required (printed by the bootstrap and stored in its evidence)")
+        return 2
+    misplaced = [f for f, ph in (("--execute-bootstrap", "bootstrap-marker"), ("--execute-rollback", "rollback-marker"),
+                                 ("--execute-baseline", "baseline"), ("--resume-baseline", "baseline"))
+                 if getattr(a, f[2:].replace("-", "_")) and a.phase != ph]
+    if misplaced:
+        say(f"REFUSED: {', '.join(misplaced)} does not belong to --phase {a.phase}")
+        return 2
     ev = Evidence(Path(a.evidence_dir) if a.evidence_dir else root / "private" / "internpilot2" / "staging_evidence", a.phase)
     if isinstance(target, StagingTarget):
         say("## pre-connection target verification (nothing has been contacted yet)")
@@ -508,8 +658,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         ev.data["preconnect"] = [{"check": n, "ok": ok, "detail": d} for n, ok, d in RESULTS]
     read_only = a.phase == "connect"
+    one_transaction = a.phase in ("connect", "bootstrap-marker", "rollback-marker")
     try:
-        with psycopg.connect(target.dsn, autocommit=not read_only, application_name="internpilot-staging-validate",
+        with psycopg.connect(target.dsn, autocommit=not one_transaction, application_name="internpilot-staging-validate",
                              connect_timeout=15) as conn:
             if isinstance(target, StagingTarget):
                 assert_connected_as(conn, target)          # every phase: the open connection is the approved endpoint
@@ -519,8 +670,12 @@ def main(argv: list[str] | None = None) -> int:
                     phase_connect(conn, target, ev)
                 finally:
                     conn.rollback()
+            elif a.phase == "bootstrap-marker":
+                phase_bootstrap(conn, target, ev, a.execute_bootstrap, expected_fp=fp)
+            elif a.phase == "rollback-marker":
+                phase_rollback_marker(conn, target, ev, a.execute_rollback, expected_fp=fp, bootstrap_id=a.bootstrap_id)
             elif a.phase == "baseline":
-                phase_baseline(conn, target, ev, a.execute_baseline)
+                phase_baseline(conn, target, ev, a.execute_baseline, expected_fp=fp, resume=a.resume_baseline)
             elif a.phase == "preflight-007":
                 phase_preflight_007(conn, target, ev)
             elif a.phase == "migrate-007":

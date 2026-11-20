@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 import psycopg
+import psycopg.sql
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
@@ -163,9 +164,19 @@ def pg_dsn(request):
             HARNESS_INFO["line"] = f"[internpilot pg harness] binaries {pg_bin} → server {ver[0]}"
             print("\n" + HARNESS_INFO["line"])  # visible with -s; also reported in the terminal summary without -s
             assert ver[1] >= MIN_PG_MAJOR * 10000, f"test server {ver[0]} is older than PostgreSQL {MIN_PG_MAJOR}"
-            c.execute(STUB.read_text())
+            # P4.4 G-C0: INTERNPILOT_STUB_PROFILE=2026 reproduces a 2026 Supabase project (API roles get only
+            # TRUNCATE/REFERENCES/TRIGGER/MAINTAIN on new tables); INTERNPILOT_AFTER_MIGRATIONS applies extra SQL files
+            # (e.g. the least-privilege proposal) after 001-006. Defaults: the legacy profile, nothing extra.
+            profile = os.environ.get("INTERNPILOT_STUB_PROFILE", "legacy")
+            from internpilot.rehearsal import stub_sql
+
+            c.execute(stub_sql(profile, ver[1]) if profile != "legacy" else STUB.read_text())
             for m in MIGRATIONS:
                 c.execute(m.read_text())
+            for extra in filter(None, os.environ.get("INTERNPILOT_AFTER_MIGRATIONS", "").split(os.pathsep)):
+                c.execute((REPO / extra).read_text())
+            HARNESS_INFO["line"] += f" · stub profile {profile}" + (f" · after: {os.environ['INTERNPILOT_AFTER_MIGRATIONS']}"
+                                                                    if os.environ.get("INTERNPILOT_AFTER_MIGRATIONS") else "")
         yield dsn
     finally:
         subprocess.run(
@@ -212,6 +223,17 @@ class Actors:
 
     def as_superuser(self):
         self.conn.execute("reset role")
+
+    def peek(self, sql, params=None):
+        """Read one row as the table owner, then return to the current role (the JWT claim is a transaction setting
+        and survives). For assertions on tables the browser role cannot read under least privilege (proposal 009):
+        application_packages, applications and approvals are written by owner functions and never read by the web."""
+        role = self.conn.execute("select current_user").fetchone()[0]
+        self.conn.execute("reset role")
+        try:
+            return self.conn.execute(sql, params).fetchone()
+        finally:
+            self.conn.execute(psycopg.sql.SQL("set local role {}").format(psycopg.sql.Identifier(role)))
 
 
 @pytest.fixture()

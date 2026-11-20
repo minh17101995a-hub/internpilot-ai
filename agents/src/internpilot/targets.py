@@ -28,6 +28,7 @@ import os
 import re
 import subprocess
 import urllib.parse
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -584,9 +585,21 @@ def write_approval(target: StagingTarget, root: Path, *, confirm_ref: str, repla
 StagingState = Literal["empty", "marked", "unmarked"]
 
 
+def server_fingerprint(conn: Any) -> str | None:
+    """SHA-256 of the cluster's system identifier: fixed when the cluster was created, unique to it, and independent of
+    the pooler address, host name or version string. None if the server does not let this role read it."""
+    try:
+        with conn.transaction():
+            row = conn.execute("select system_identifier::text from pg_control_system()").fetchone()
+    except Exception:  # noqa: BLE001 - any refusal means "not readable"; callers treat None as a failed check
+        return None
+    return hashlib.sha256(str(row[0]).encode()).hexdigest() if row and row[0] else None
+
+
 def staging_state(conn: Any) -> tuple[StagingState, dict[str, Any]]:
-    """'empty': no migration history, no app tables, no marker. 'marked': exactly one staging marker row.
-    'unmarked': anything else (for example a database that already holds the application without the marker)."""
+    """'empty': no migration history, no app tables, no marker. 'marked': exactly one staging marker row in the G-C
+    format (project ref, bootstrap id, server fingerprint). 'unmarked': anything else (for example a database that
+    already holds the application without the marker, or a marker row of another shape)."""
     def one(sql: str) -> Any:
         row = conn.execute(sql).fetchone()
         return row[0] if row else None
@@ -597,11 +610,14 @@ def staging_state(conn: Any) -> tuple[StagingState, dict[str, Any]]:
     app = bool(one("select to_regclass('public.app_owner') is not null"))
     marker_rows: list[Any] = []
     if one("select to_regclass('internpilot_env.marker') is not null"):
-        marker_rows = conn.execute("select kind, project_ref from internpilot_env.marker").fetchall()
-    info = {"migration_history_rows": history, "app_tables": app, "marker_rows": len(marker_rows)}
+        marker_rows = [r[0] for r in conn.execute("select to_jsonb(m) from internpilot_env.marker m").fetchall()]
+    info: dict[str, Any] = {"migration_history_rows": history, "app_tables": app, "marker_rows": len(marker_rows)}
     if marker_rows:
-        if len(marker_rows) == 1 and marker_rows[0][0] == STAGING_MARKER:
-            info["marker_ref"] = marker_rows[0][1]
+        row = marker_rows[0]
+        if (len(marker_rows) == 1 and row.get("kind") == STAGING_MARKER and row.get("bootstrap_id")
+                and row.get("server_fingerprint")):
+            info.update(marker_ref=row.get("project_ref"), bootstrap_id=str(row["bootstrap_id"]),
+                        marker_fingerprint=row["server_fingerprint"])
             return "marked", info
         return "unmarked", info
     if history == 0 and not app:
@@ -618,33 +634,50 @@ def verify_staging_connection(conn: Any, target: StagingTarget, *, expect: Liter
         return info
     if state != "marked":
         raise TargetRefused("the connected database does not carry the staging marker; it is not the approved "
-                            "disposable project, or its baseline has not run")
+                            "disposable project, or its marker bootstrap has not run")
     if info.get("marker_ref") != target.project_ref:
         raise TargetRefused("the staging marker names a different project than the approved target")
+    current = server_fingerprint(conn)
+    if current is None or current != info.get("marker_fingerprint"):
+        raise TargetRefused("the server's fingerprint does not match the one recorded in the staging marker: this is "
+                            "not the cluster that was bootstrapped (or its identity cannot be read)")
     return info
 
 
-MARKER_SQL = """
-create schema if not exists internpilot_env;
-create table if not exists internpilot_env.marker (
+# The marker (G-C1): created once, by the bootstrap, in a transaction that first proves the database is the approved,
+# untouched project. Strict DDL on purpose: `create schema` fails if anything by that name exists.
+MARKER_DDL = """
+create schema internpilot_env;
+comment on schema internpilot_env is 'InternPilot P4.4: identifies the disposable staging project. Not application data.';
+create table internpilot_env.marker (
   kind text primary key check (kind = 'disposable-staging'),
-  project_ref text not null,
+  project_ref text not null check (project_ref ~ '^[a-z0-9]{20}$'),
+  bootstrap_id uuid not null unique,
+  server_fingerprint text not null check (server_fingerprint ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now()
 );
-revoke all on schema internpilot_env from public;
-revoke all on all tables in schema internpilot_env from public;
+alter table internpilot_env.marker enable row level security;
 """
+MARKER_ROLES = ("anon", "authenticated", "service_role")
 
 
-def write_staging_marker(conn: Any, target: StagingTarget) -> None:
-    """Called once, right after the baseline was applied to a project that was verified empty in the same run."""
-    conn.execute(MARKER_SQL)
-    for role in ("anon", "authenticated"):
-        if conn.execute("select 1 from pg_roles where rolname = %s", (role,)).fetchone():
-            conn.execute(f"revoke all on schema internpilot_env from {role}")
-            conn.execute(f"revoke all on all tables in schema internpilot_env from {role}")
-    conn.execute("insert into internpilot_env.marker(kind, project_ref) values (%s, %s) on conflict (kind) do nothing",
-                 (STAGING_MARKER, target.project_ref))
+def write_staging_marker(conn: Any, target: StagingTarget | str, *, bootstrap_id: uuid.UUID | None = None,
+                         fingerprint: str | None = None) -> uuid.UUID:
+    """Create the marker schema, table and its one row. Low level: no checks of its own. Hosted, only the bootstrap
+    (internpilot.bootstrap) calls it, inside the transaction that verified the database first."""
+    ref = target if isinstance(target, str) else target.project_ref
+    bid = bootstrap_id or uuid.uuid4()
+    fp = fingerprint or server_fingerprint(conn)
+    if not fp:
+        raise TargetRefused("the server fingerprint is not readable; the marker records it")
+    conn.execute(MARKER_DDL)
+    present = [r for r in MARKER_ROLES if conn.execute("select 1 from pg_roles where rolname = %s", (r,)).fetchone()]
+    for who in ["public", *present]:
+        conn.execute(f"revoke all on schema internpilot_env from {who}")
+        conn.execute(f"revoke all on table internpilot_env.marker from {who}")
+    conn.execute("insert into internpilot_env.marker(kind, project_ref, bootstrap_id, server_fingerprint) "
+                 "values (%s, %s, %s, %s)", (STAGING_MARKER, ref, bid, fp))
+    return bid
 
 
 WriteTarget = LocalTarget | StagingTarget
