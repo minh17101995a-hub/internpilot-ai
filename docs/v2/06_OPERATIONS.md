@@ -135,8 +135,9 @@ started by hand or by a scheduler the owner sets up after review.
 ## 11. Staging validation (P4.4)
 
 Records: `11_P44_GATE_A_REPORT.md` (offline hardening), `12_P44_GATE_B_REPORT.md` (staging project setup) and
-`13_P44_GATE_C0_PREPARATION.md` (marker bootstrap, baseline plan, privilege review) and
-`14_P44_GATE_C1_BOOTSTRAP_REPORT.md` (marker created on staging). Nothing here touches the live project.
+`13_P44_GATE_C0_PREPARATION.md` (marker bootstrap, baseline plan, privilege review),
+`14_P44_GATE_C1_BOOTSTRAP_REPORT.md` (marker created on staging) and `15_P44_GATE_C2_BASELINE_REPORT.md` (001-006
+applied to staging). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
