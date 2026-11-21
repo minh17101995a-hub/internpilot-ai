@@ -24,7 +24,8 @@ begin
   perform public.log_audit(v_owner, 'owner', 'document_rejected', 'candidate_document', p_document_id,
                            jsonb_build_object('reason', p_reason));
 end $$;
-revoke all on function public.reject_candidate_document(uuid, text) from public, anon;
+-- explicit, whatever the project's default privileges give (G-C3 revision, 21 Nov 2026): the owner's app only
+revoke all on function public.reject_candidate_document(uuid, text) from public, anon, authenticated, service_role;
 grant execute on function public.reject_candidate_document(uuid, text) to authenticated;
 
 do $$

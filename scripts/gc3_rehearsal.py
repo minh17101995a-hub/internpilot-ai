@@ -413,6 +413,9 @@ def rehearse(pg_bin: Path, locale: str, out_file: Path | None) -> int:
             bad = [privprobe.compare(p1[r], privprobe.declared(c, r)) + privprobe.compare(p1[r], privprobe.target_009(r, c)) for r in ROLES]
             c.rollback()
         EVIDENCE["observed_after"] = p1
+        recorded = sorted(map(tuple, json.loads((ROOT / "agents/src/internpilot/data/acl_after_009_2026.json").read_text())))
+        step("after 009: the exact grants equal the recorded result the hosted dry run plans with (acl_after_009_2026.json)",
+             s1["acl"] == recorded, f"{len(s1['acl'])} grants")
         step("after 009: every role's observed privileges equal the catalogue and the 009 target", not any(bad), str(bad)[:200])
         risky = [f"{r} {p} on {t}" for r in ROLES for t, ps in p1[r]["tables"].items() for p in ps
                  if p in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN")]

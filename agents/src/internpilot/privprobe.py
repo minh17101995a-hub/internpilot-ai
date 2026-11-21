@@ -119,10 +119,31 @@ def _columns(conn: Any, schema: str, table: str) -> list[str]:
                                       "::regclass and attnum > 0 and not attisdropped order by attnum", (schema, table))]
 
 
-def probe(conn: Any, role: str, schema: str = "public") -> dict[str, Any]:
+READ_ONLY_TABLE_PRIVS = ("SELECT", "INSERT", "UPDATE", "DELETE")
+
+
+def read_only_view(result: dict[str, Any]) -> dict[str, Any]:
+    """The part of a probe()/declared()/target_009() result that a read-only probe can observe: SELECT, INSERT, UPDATE
+    and DELETE on relations (EXPLAIN), column INSERT/UPDATE, sequence SELECT and schema USAGE."""
+    return {"role": result["role"],
+            "tables": {r: [p for p in ps if p in READ_ONLY_TABLE_PRIVS] for r, ps in result["tables"].items()},
+            "lock_access_exclusive": [], "columns": result["columns"],
+            "sequences": {s: [p for p in ps if p == "SELECT"] for s, ps in result["sequences"].items()},
+            "functions": [], "schema": [p for p in result["schema"] if p == "USAGE"]}
+
+
+def probe(conn: Any, role: str, schema: str = "public", *, read_only: bool = False) -> dict[str, Any]:
     """Observed privileges of `role` ('public' for PUBLIC) on the schema, in the shape of `declared()`.
     `conn` must be a local connection inside a transaction, as a role that may create roles and schemas (the table
-    owner); the database is left exactly as it was (sequence values apart)."""
+    owner); the database is left exactly as it was (sequence values apart).
+
+    read_only=True (hosted staging): only EXPLAIN statements, which the server checks without executing, inside the
+    caller's READ ONLY transaction; nothing is created, called or locked. Column probes only where the catalogue shows a
+    column grant; PUBLIC, functions, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN, LOCK, nextval and CREATE come from the
+    catalogue (their behaviour was proven equal to it offline on the same PostgreSQL version). Compare the result with
+    read_only_view(declared(...))."""
+    if read_only:
+        return _probe_read_only(conn, role, schema)
     pg17 = int(conn.execute("select current_setting('server_version_num')").fetchone()[0]) >= 170000
     tprivs = [p for p in privileges.TABLE_PRIVS_17 if pg17 or p != "MAINTAIN"]
     s = _Session(conn, role)
@@ -211,6 +232,58 @@ def probe(conn: Any, role: str, schema: str = "public") -> dict[str, Any]:
             out["schema"].append("USAGE")
         if s.allowed(sql.SQL("create table {} (i int)").format(sql.Identifier(schema, "gc3_probe_created"))):
             out["schema"].append("CREATE")
+    finally:
+        conn.execute("rollback to savepoint gc3_probe_all")
+        conn.execute("release savepoint gc3_probe_all")
+    out["refusals"] = len(s.refusals)
+    out["ineffective"] = sorted(set(s.ineffective))
+    return out
+
+
+def _probe_read_only(conn: Any, role: str, schema: str) -> dict[str, Any]:
+    if role == "public":
+        raise ValueError("PUBLIC needs a throwaway role; a read-only probe takes PUBLIC from the catalogue")
+    if not conn.execute("select pg_has_role(current_user, %s, 'SET')", (role,)).fetchone()[0]:
+        raise PermissionError(f"the connecting role may not SET ROLE {role}")
+    s = _Session(conn, role)
+    out: dict[str, Any] = {"role": role, "tables": {}, "lock_access_exclusive": [], "columns": [], "sequences": {},
+                           "functions": [], "schema": [], "mode": "read-only"}
+    usage = True
+    conn.execute("savepoint gc3_probe_all")
+    try:
+        for rel, kind in relations(conn, schema):
+            q = sql.Identifier(schema, rel)
+            cols = _columns(conn, schema, rel)
+            got: list[str] = []
+            if s.allowed(sql.SQL("explain select * from {}").format(q), own=rel, label=f"SELECT on {rel}"):
+                got.append("SELECT")
+            elif s.refusals and s.refusals[-1].startswith(f"permission denied for schema {schema}"):
+                usage = False
+            if s.allowed(sql.SQL("explain insert into {} ({}) values ({})").format(
+                    q, sql.SQL(", ").join(sql.Identifier(c) for c in cols), sql.SQL(", ").join(sql.SQL("default") for _ in cols)),
+                    own=rel, label=f"INSERT on {rel}"):
+                got.append("INSERT")
+            if s.allowed(sql.SQL("explain update {} set {}").format(
+                    q, sql.SQL(", ").join(sql.SQL("{} = default").format(sql.Identifier(c)) for c in cols)), own=rel, label=f"UPDATE on {rel}"):
+                got.append("UPDATE")
+            if s.allowed(sql.SQL("explain delete from {}").format(q), own=rel, label=f"DELETE on {rel}"):
+                got.append("DELETE")
+            if kind != "v":
+                for priv in ("INSERT", "UPDATE"):
+                    if priv in got or not conn.execute("select has_any_column_privilege(%s, format('%%I.%%I', %s::text, %s::text), %s)",
+                                                       (role, schema, rel, priv)).fetchone()[0]:
+                        continue
+                    for c in cols:
+                        stmt = (sql.SQL("explain insert into {} ({}) values (default)") if priv == "INSERT"
+                                else sql.SQL("explain update {} set {} = default")).format(q, sql.Identifier(c))
+                        if s.allowed(stmt, own=rel, label=f"{priv} ({c}) on {rel}"):
+                            out["columns"].append([rel, c, priv])
+            out["tables"][rel] = sorted(got)
+        for seq in sequences(conn, schema):
+            ok = s.allowed(sql.SQL("explain select last_value from {}").format(sql.Identifier(schema, seq)), own=seq, label=f"SELECT on {seq}")
+            out["sequences"][seq] = ["SELECT"] if ok else []
+        if usage:
+            out["schema"].append("USAGE")
     finally:
         conn.execute("rollback to savepoint gc3_probe_all")
         conn.execute("release savepoint gc3_probe_all")

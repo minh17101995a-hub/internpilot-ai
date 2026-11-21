@@ -26,7 +26,6 @@ import pytest
 
 from internpilot.history.manifest import HistoryError, HistoryManifest, apply_plan, import_plan
 from internpilot.pipeline.state import OVERRIDES, OWNER_ONLY_TARGETS, TRANSITIONS
-from internpilot.privileges import grant_model
 
 REPO = Path(__file__).resolve().parents[3]
 P007 = REPO / "db" / "proposals" / "007_internpilot2_pipeline.proposed.sql"
@@ -278,14 +277,6 @@ def test_the_worker_role_writes_evaluation_fields_only(conn):
     j, spare = job(conn, 1), job(conn, 2)
     to_shortlisted(conn, j)
     conn.execute("set local role service_role")
-    if grant_model(conn) != "legacy":
-        # 007 still takes service_role's SELECT on opportunity_pipeline (needed by UPDATE ... WHERE) from the legacy
-        # default; on a 2026-default project or after proposal 009 that grant does not exist. The explicit 007 GRANT
-        # plan is G-D preparation (docs/v2/13 section 5.4). Strict on purpose: once 007 grants it, this raises no error
-        # and the test fails until this branch is removed.
-        with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            conn.execute("update public.opportunity_pipeline set score = 70.0 where job_id=%s", (j,))
-        pytest.xfail("007 relies on legacy default grants for service_role (G-D GRANT plan pending)")
     conn.execute("update public.opportunity_pipeline set score = 70.0, conditions = '[\"x\"]'::jsonb where job_id=%s", (j,))
     refuse(conn, "update public.opportunity_pipeline set state='CV_DRAFTED' where job_id=%s", (j,), "permission denied")
     refuse(conn, "update public.opportunity_pipeline set job_id=%s where job_id=%s", (spare, j), "permission denied")

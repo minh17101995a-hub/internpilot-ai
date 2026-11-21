@@ -51,8 +51,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents" / "src"))
 
 import psycopg
+
 from internpilot import bootstrap as boot
-from internpilot import dbcheck, privileges, rehearsal
+from internpilot import dbcheck, privileges, privprobe, rehearsal, release
 from internpilot.targets import (
     SUPABASE_CLI,
     SUPABASE_CLI_VERSION,
@@ -818,14 +819,327 @@ class _Rollback(Exception):
     pass
 
 
+# ---- G-C3: proposal 009, privilege hardening (deployment sequence in db/release/sequence.json) ---------------------
+DATA = Path(rehearsal.EXPECTED_BASELINE).parent
+ACL_AFTER_009 = DATA / "acl_after_009_2026.json"            # exact grants 009 leaves on a 2026 project (rehearsed)
+MEASURED_2026 = DATA / "staging_2026_measured.json"           # read-only staging measurements (G-B/G-C1/G-C2 evidence)
+PUBLIC_DEFAULTS_AFTER_009 = "{postgres=arwdDxtm/postgres}"     # postgres's table defaults in public keep only the owner
+
+
+def _sorted_rows(rows: list[list[Any]]) -> list[tuple[Any, ...]]:
+    return sorted(tuple(r) for r in rows)
+
+
+def measured_2026() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(MEASURED_2026.read_text(encoding="utf-8"))
+    return data
+
+
+def expected_default_acl(after_009: bool) -> list[tuple[Any, ...]]:
+    rows = [list(r) for r in measured_2026()["default_acl"]]
+    if after_009:
+        rows = [[*r[:3], PUBLIC_DEFAULTS_AFTER_009] if r[:3] == ["postgres", "public", "r"] else r for r in rows]
+    return _sorted_rows(rows)
+
+
+def live_default_acl(conn: Any) -> list[tuple[Any, ...]]:
+    return _sorted_rows([list(r) for r in conn.execute(
+        "select pg_get_userbyid(defaclrole), coalesce(nullif(defaclnamespace, 0)::regnamespace::text, ''), defaclobjtype::text, "
+        "defaclacl::text from pg_default_acl").fetchall()])
+
+
+def history_with_digests(conn: Any) -> list[tuple[str, str, str]]:
+    """(version, name, SHA-256 of the statements the CLI recorded) for every applied migration; [] without history."""
+    if dbcheck.migration_history(conn) is None:
+        return []
+    return [tuple(r) for r in conn.execute(
+        "select version, coalesce(name, ''), encode(sha256(convert_to(coalesce(array_to_json(statements)::text, ''), 'UTF8')), 'hex') "
+        "from supabase_migrations.schema_migrations order by version").fetchall()]
+
+
+def recorded_baseline_evidence(ev_dir: Path) -> tuple[dict[str, Any] | None, str]:
+    """The newest passing G-C2 execute evidence (baseline phase, pushed, no failure) in the evidence folder."""
+    for p in sorted(ev_dir.glob("baseline_*.json"), reverse=True):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if d.get("phase") == "baseline" and d.get("failed") == 0 and d.get("cli_push_output") and d.get("S0_digest"):
+            return d, p.name
+    return None, "no passing G-C2 execute evidence found"
+
+
+def plan_009(before: list[list[Any]]) -> dict[str, Any]:
+    """What 009 will change, computed without executing it: the exact grants before (live) and after (rehearsed)."""
+    after = json.loads(ACL_AFTER_009.read_text(encoding="utf-8"))
+    b, a = set(_sorted_rows(before)), set(_sorted_rows(after))
+    summary: dict[str, int] = {}
+    for kind, verb in (("revoked", b - a), ("granted", a - b)):
+        for r in verb:
+            key = f"{kind}: {r[0]} {r[3]} {r[2]}"
+            summary[key] = summary.get(key, 0) + 1
+    return {"revoked": sorted(map(list, b - a)), "granted": sorted(map(list, a - b)), "summary": dict(sorted(summary.items())),
+            "unchanged": len(a & b), "default_privileges": {"postgres/public/tables": {
+                "before": next(r[3] for r in measured_2026()["default_acl"] if r[:3] == ["postgres", "public", "r"]),
+                "after": PUBLIC_DEFAULTS_AFTER_009}}}
+
+
+def gc3_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str, *, after_009: bool,
+                     revert_version: str | None = None) -> bool:
+    """Everything the privilege hardening (or its revert) requires before it runs, or must find after it ran. Read-only."""
+    verify(conn, target, "marked")
+    fp = server_fingerprint(conn)
+    ok = check("the database carries the staging marker of this project and this server", True, marker_ref_of(target)[:4] + "…")
+    ok &= check("server fingerprint equals --expect-server-fingerprint", fp == expected_fp, f"{(fp or '?')[:16]}…")
+    info = staging_state(conn)[1]
+    rec, source = recorded_bootstrap_evidence(ev.dir, expected_fp)
+    ok &= check("the marker is the one G-C1 committed (bootstrap id and fingerprint as in its evidence)",
+                rec is not None and rec.get("bootstrap_id") == info.get("bootstrap_id"), f"{info.get('bootstrap_id')} ({source})")
+    for c in boot.api_role_isolation_checks(conn):
+        ok &= check(*c)
+    seq = release.prefix("009") if after_009 else release.prefix("006")
+    want = [(e.version, e.name) for e in seq]
+    if revert_version:
+        want.append((revert_version, release.entry("009_rollback").name))
+    hist = history_with_digests(conn)
+    ok &= check(f"migration history is exactly {', '.join(n.split('_')[0] for _, n in want)} (versions and names)",
+                [(v, n) for v, n, _ in hist] == want, str([v for v, _, _ in hist]))
+    pinned = release.statement_digests()
+    bad = [v for v, _, d in hist if v in pinned and pinned[v] != d]
+    need = [v for v, n in want if n != release.entry("009_rollback").name]     # a revert's version is chosen when needed
+    ok &= check("the SQL each applied migration ran is byte-identical to the pinned file (CLI-recorded statements, SHA-256)",
+                not bad and all(v in pinned for v in need), f"mismatch: {bad}" if bad else f"{len(need)} verified")
+    exp = expected_baseline()
+    grants = ("table_grants", "column_grants", "function_grants")
+    cat = _as_lists(dbcheck.catalogue_snapshot(conn))
+    diff = dbcheck.snapshot_diff({k: v for k, v in exp["catalogue"].items() if k not in grants}, {k: v for k, v in cat.items() if k not in grants})
+    ok &= check("schema inventory equals the G-C2 baseline S0 (apart from grants)", not diff, "; ".join(diff[:3]))
+    m = privileges.matrix(conn)
+    acl = privileges.acl_snapshot(conn)
+    if after_009 and not revert_version:
+        ok &= check("exact grants equal the rehearsed result of 009", _sorted_rows(acl) == _sorted_rows(
+            json.loads(ACL_AFTER_009.read_text(encoding="utf-8"))))
+        aud = privileges.audit(m, privileges.TARGET_009)
+        ok &= check("privilege matrix is exactly proposal 009's (audit empty)", not aud, "; ".join(aud[:3]))
+        ok &= check("only the reviewed exposure remains (anon EXECUTE is_owner())",
+                    privileges.exposures(m) == list(privileges.ACCEPTED_EXPOSURES_009), str(privileges.exposures(m))[:160])
+        ok &= check("grant model is '009' (the browser reads, no API role can TRUNCATE)", privileges.grant_model(conn) == "009")
+    else:
+        ok &= check("exact grants equal the G-C2 baseline (the evidence the rollback was generated from)",
+                    _sorted_rows(acl) == _sorted_rows(exp["acl"]))
+        pdiff = _dict_diff({k: v for k, v in exp["privileges"].items() if k != "schema"},
+                           {k: v for k, v in m.items() if k not in ("server_version_num", "schema")})
+        ok &= check("privilege matrix equals the G-C2 baseline", not pdiff, "; ".join(pdiff[:3]))
+        ok &= check("the 55 exposures are exactly those measured after G-C2",
+                    sorted(privileges.exposures(m)) == sorted(measured_2026()["exposures_after_baseline"]), f"{len(privileges.exposures(m))} found")
+        ok &= check("grant model is the 2026 picture", privileges.grant_model(conn) == "2026")
+    ok &= check("schema public privileges unchanged (USAGE only, Supabase-managed)", m["schema"] == measured_2026()["public_schema_privileges"],
+                str(m["schema"]))
+    ok &= check("every default-privilege entry is as expected (24 entries, text for text"
+                + ("; postgres's table defaults in public keep only the owner)" if after_009 and not revert_version else ")"),
+                live_default_acl(conn) == expected_default_acl(after_009 and not revert_version))
+    ok &= check(*dbcheck.no_007_objects(conn))
+    ok &= check("proposal 008 not applied (no reject_candidate_document, buckets without limits)",
+                conn.execute("select to_regprocedure('public.reject_candidate_document(uuid,text)') is null").fetchone()[0]
+                and [list(r) for r in conn.execute("select id, public, file_size_limit, allowed_mime_types from storage.buckets order by id")]
+                == BASELINE_BUCKETS)
+    rows = sum(conn.execute(f'select count(*) from public."{r[0]}"').fetchone()[0] for r in conn.execute(
+        "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'").fetchall())
+    users = conn.execute("select count(*) from auth.users").fetchone()[0]
+    objects = conn.execute("select count(*) from storage.objects").fetchone()[0]
+    ok &= check("no data: application tables empty, no auth users, no storage objects", rows == 0 and users == 0 and objects == 0,
+                f"rows={rows} users={users} objects={objects}")
+    return ok
+
+
+def gc3_files_check(push_entries: list[release.Entry]) -> tuple[bool, Path | None]:
+    ok = check("deployment manifest db/release/sequence.json is sound (order, names, pinned SHA-256 of every source)",
+               not release.problems(), "; ".join(release.problems()[:2]))
+    e009 = release.entry("009")
+    ok &= check(f"proposal 009 is the pinned file: {e009.source} SHA-256 {e009.sha256[:16]}…",
+                dbcheck.sha256_file(e009.path()) == e009.sha256)
+    r = release.entry("009_rollback")
+    ok &= check(f"its rollback is the pinned file: {r.source} SHA-256 {r.sha256[:16]}…", dbcheck.sha256_file(r.path()) == r.sha256)
+    if not ok:
+        return False, None
+    work = release.stage(push_entries)
+    files = sorted(str(f.relative_to(work)) for f in work.rglob("*") if f.is_file())
+    want = [f"supabase/migrations/{e.filename}" for e in push_entries]
+    ok &= check("the push folder holds exactly " + ", ".join(e.name.split("_")[0] for e in push_entries)
+                + " under their deployment names, byte-identical to their pinned sources (no 007, 008, seed or config)",
+                files == want, ", ".join(Path(f).name for f in files[-2:]))
+    return ok, work
+
+
+def readonly_probe_checks(conn: Any, ev: Evidence, key: str, target_009: bool) -> bool:
+    """Role-based authorization as each API role, by EXPLAIN only, in a READ ONLY transaction (nothing executes)."""
+    ok = True
+    found: dict[str, Any] = {}
+    for role in boot.API_ROLES:
+        with conn.transaction():
+            conn.execute("set transaction read only")
+            try:
+                obs = privprobe.probe(conn, role, read_only=True)
+            except PermissionError as e:
+                ok &= check(f"{role}: read-only authorization probe", False, str(e))
+                continue
+            want = privprobe.read_only_view(privprobe.target_009(role, conn) if target_009 else privprobe.declared(conn, role))
+            diff = privprobe.compare(obs, want)
+        found[role] = obs
+        ok &= check(f"{role}: what the server lets it do (EXPLAIN as {role}, read-only) equals "
+                    + ("proposal 009's matrix" if target_009 else "the catalogue"), not diff, "; ".join(diff[:2]))
+    ev.data[key] = found
+    return ok
+
+
+def _changes_expected_for_009(revert: bool) -> dict[str, Any]:
+    before = next(r for r in measured_2026()["default_acl"] if r[:3] == ["postgres", "public", "r"])
+    after = [*before[:3], PUBLIC_DEFAULTS_AFTER_009]
+    added, removed = (before, after) if revert else (after, before)
+    return {"default_acl": {"added": [list(added)], "removed": [list(removed)]}}
+
+
+def phase_privileges_009(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str) -> None:
+    say("## privileges-009 (G-C3: proposal 009, privilege hardening)" + ("" if execute else " — read-only dry run"))
+    if not execute:
+        conn.execute("set session characteristics as transaction read only")
+        ro = conn.execute("show transaction_read_only").fetchone()[0]
+        if not check("dry run: this session is read-only (the server refuses any write, GRANT and REVOKE included)", ro == "on", ro):
+            return
+    rec, source = recorded_baseline_evidence(ev.dir)
+    if not gc3_state_checks(conn, target, ev, expected_fp, after_009=False):
+        say("REFUSED: the database is not the G-C2 baseline this change was prepared for; nothing was changed")
+        return
+    before = connect_snapshot(conn)
+    ev.data["snapshot_digest_before"] = dbcheck.snapshot_digest(before)
+    s0 = dbcheck.snapshot_digest(_as_lists(dbcheck.catalogue_snapshot(conn)))
+    ok = check("nothing changed since G-C2: whole-database snapshot and schema inventory equal the G-C2 execute evidence",
+               rec is not None and rec.get("snapshot_digest_after") == ev.data["snapshot_digest_before"] and rec.get("S0_digest") == s0,
+               source)
+    acl = privileges.acl_snapshot(conn)
+    plan = plan_009(acl)
+    ev.save_json("G-C3_plan_009.json", plan)
+    ev.data["plan_summary"] = plan["summary"]
+    say(f"  plan (not executed): {len(plan['revoked'])} grants revoked, {len(plan['granted'])} granted, {plan['unchanged']} unchanged;"
+        " postgres's table defaults in public lose anon/authenticated/service_role (details: G-C3_plan_009.json)")
+    for k, n in plan["summary"].items():
+        say(f"    {k}: {n}")
+    ok &= check("the committed rollback restores exactly these grants (regenerated from the live grants: identical file)",
+                privileges.render_rollback_009(acl, json.loads(ACL_AFTER_009.read_text(encoding="utf-8")))
+                == release.entry("009_rollback").path().read_text(encoding="utf-8"))
+    ok &= readonly_probe_checks(conn, ev, "authorization_before", target_009=False)
+    ok &= report_all(cli_url_checks(target))
+    ok &= cli_version_ok()
+    good, work = gc3_files_check(release.prefix("009"))
+    if not (ok and good and work):
+        say("REFUSED: a check above failed; nothing was pushed")
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+        return
+    name = release.entry("009").filename
+    try:
+        code, out = push(target.dsn, work, dry_run=True)
+        ev.data["cli_dry_run_output"] = out.strip()[-3000:]
+        if not check(f"CLI dry run lists exactly one pending migration: {name}", code == 0 and parse_pending(out) == [name],
+                     f"exit {code} pending={parse_pending(out)}"):
+            say("    " + out.strip().replace("\n", "\n    ")[:1500])
+            return
+        if not execute:
+            check("the dry run changed nothing: whole-database snapshot and exact grants as before",
+                  dbcheck.snapshot_digest(connect_snapshot(conn)) == ev.data["snapshot_digest_before"]
+                  and _sorted_rows(privileges.acl_snapshot(conn)) == _sorted_rows(acl))
+            say("  (read-only dry run only; the owner's instruction 'EXECUTE STAGING PRIVILEGE HARDENING' is needed for --execute-009)")
+            return
+        outside0 = privprobe.outside_snapshot(conn)
+        if not gc3_state_checks(conn, target, ev, expected_fp, after_009=False):          # immediately before the push
+            say("REFUSED: the state changed since the checks above; nothing was pushed")
+            return
+        code, out = push(target.dsn, work, dry_run=False)
+        ev.data["cli_push_output"] = out.strip()[-4000:]
+        if not check("supabase db push --yes exit 0 (009 and its self-check in one transaction)", code == 0, f"exit {code}"):
+            say("    " + out.strip().replace("\n", "\n    ")[:1500])
+            hist = [v for v, _, _ in history_with_digests(conn)]
+            check("nothing was committed: history still ends at 006 and the grants are unchanged (the file is one transaction)",
+                  hist == [e.version for e in release.prefix("006")] and _sorted_rows(privileges.acl_snapshot(conn)) == _sorted_rows(acl),
+                  str(hist[-1:]))
+            say("  STOP: preserve this evidence; no automatic retry, reset or rollback (docs/v2/17, section 6)")
+            return
+        code, out = push(target.dsn, work, dry_run=True)
+        check("second dry run: nothing pending", code == 0 and parse_pending(out) == [], f"pending={parse_pending(out)}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("## post-checks (after commit)")
+    gc3_state_checks(conn, target, ev, expected_fp, after_009=True)
+    after = connect_snapshot(conn)
+    changes = snapshot_changes(before, after)
+    ev.data.update(snapshot_digest_after=dbcheck.snapshot_digest(after), changes=changes)
+    check("whole-database comparison: the only change outside object grants is postgres's table defaults in public",
+          changes == _changes_expected_for_009(revert=False), json.dumps(changes)[:200])
+    od = privprobe.snapshot_differences(outside0, privprobe.outside_snapshot(conn))
+    check("nothing outside public changed (every schema's privileges, Supabase schemas, roles, memberships, other defaults)",
+          not od, "; ".join(od[:2]))
+    readonly_probe_checks(conn, ev, "authorization_after", target_009=True)
+    ev.data["S0b_digest"] = dbcheck.snapshot_digest(_as_lists(dbcheck.catalogue_snapshot(conn)))
+
+
+def phase_revert_009(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str,
+                     version: str) -> None:
+    """Undo 009 by rolling forward: its generated rollback pushed as a new migration with a later version, so the CLI
+    history stays a true record (no migration repair)."""
+    say("## revert-009 (undo proposal 009 by a new migration)" + ("" if execute else " — read-only dry run"))
+    if not execute:
+        conn.execute("set session characteristics as transaction read only")
+        ro = conn.execute("show transaction_read_only").fetchone()[0]
+        if not check("dry run: this session is read-only", ro == "on", ro):
+            return
+    last = max((v for v, _, _ in history_with_digests(conn)), default="")
+    if not check(f"--revert-version {version} is a 14-digit UTC version later than every applied one ({last})",
+                 bool(re.fullmatch(r"\d{14}", version)) and version > last):
+        return
+    if not gc3_state_checks(conn, target, ev, expected_fp, after_009=True):
+        say("REFUSED: the database is not in the state 009 leaves; nothing was changed")
+        return
+    rev = release.entry("009_rollback").with_version(version)
+    ok = report_all(cli_url_checks(target)) & cli_version_ok()
+    good, work = gc3_files_check([*release.prefix("009"), rev])
+    if not (ok and good and work):
+        say("REFUSED: a check above failed; nothing was pushed")
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+        return
+    before = connect_snapshot(conn)
+    try:
+        code, out = push(target.dsn, work, dry_run=True)
+        if not check(f"CLI dry run lists exactly one pending migration: {rev.filename}", code == 0 and parse_pending(out) == [rev.filename],
+                     f"exit {code} pending={parse_pending(out)}"):
+            return
+        if not execute:
+            check("the dry run changed nothing", dbcheck.snapshot_digest(connect_snapshot(conn)) == dbcheck.snapshot_digest(before))
+            say("  (read-only dry run only; a separate owner instruction is needed for --execute-revert-009)")
+            return
+        code, out = push(target.dsn, work, dry_run=False)
+        ev.data["cli_push_output"] = out.strip()[-4000:]
+        if not check("supabase db push --yes exit 0 (the revert in one transaction)", code == 0, f"exit {code}"):
+            say("  STOP: preserve this evidence; nothing was committed if the push failed (one transaction)")
+            return
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("## post-checks (after commit)")
+    gc3_state_checks(conn, target, ev, expected_fp, after_009=True, revert_version=version)
+    check("whole-database comparison: the only change outside object grants is postgres's table defaults restored",
+          snapshot_changes(before, connect_snapshot(conn)) == _changes_expected_for_009(revert=True))
+
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--staging-env", help="explicit staging env file (STAGING_* names), owner-approved")
     ap.add_argument("--expect-ref", help="the approved staging project ref, typed for this command (required with --staging-env)")
     ap.add_argument("--repo-root", help="the InternPilot checkout whose private/ folder holds the staging files and evidence")
     ap.add_argument("--local-dsn", help="offline rehearsal against a throwaway PostgreSQL on this machine")
-    ap.add_argument("--phase", required=True, choices=["connect", "bootstrap-marker", "rollback-marker", "baseline", "preflight-007",
-                                                      "migrate-007", "validate-007", "rehearse-rollback-007"])
+    ap.add_argument("--phase", required=True, choices=["connect", "bootstrap-marker", "rollback-marker", "baseline", "privileges-009",
+                                                      "revert-009", "preflight-007", "migrate-007", "validate-007",
+                                                      "rehearse-rollback-007"])
     ap.add_argument("--expect-server-fingerprint", help="SHA-256 of the server's system identifier, from the G-B evidence "
                     "(required for bootstrap-marker, rollback-marker and baseline)")
     ap.add_argument("--execute-bootstrap", action="store_true", help="create the marker (owner's 'EXECUTE STAGING BOOTSTRAP')")
@@ -833,6 +1147,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bootstrap-id", help="the id printed by the bootstrap (rollback-marker only)")
     ap.add_argument("--execute-baseline", action="store_true", help="push 001-006 (owner's 'EXECUTE STAGING BASELINE')")
     ap.add_argument("--resume-baseline", action="store_true", help="finish a push that stopped part-way (remaining files only)")
+    ap.add_argument("--execute-009", action="store_true", help="push 009 (owner's 'EXECUTE STAGING PRIVILEGE HARDENING')")
+    ap.add_argument("--execute-revert-009", action="store_true", help="push the 009 rollback as a new migration (separate instruction)")
+    ap.add_argument("--revert-version", help="14-digit UTC version for the revert migration (revert-009 only)")
     ap.add_argument("--execute-007", action="store_true", help="push 007 (owner's 'EXECUTE 007 ON STAGING')")
     ap.add_argument("--execute-rehearsal", action="store_true", help="commit the rollback rehearsal and re-apply 007")
     ap.add_argument("--evidence-dir", help="default: <repo root>/private/internpilot2/staging_evidence")
@@ -846,16 +1163,21 @@ def main(argv: list[str] | None = None) -> int:
         say(f"REFUSED: {e}")
         return 2
     say(f"target: {target.label()}")
-    fp_phases = ("bootstrap-marker", "rollback-marker", "baseline")
+    fp_phases = ("bootstrap-marker", "rollback-marker", "baseline", "privileges-009", "revert-009")
     fp = (a.expect_server_fingerprint or "").strip().lower()
     if a.phase in fp_phases and not re.fullmatch(r"[0-9a-f]{64}", fp):
         say("REFUSED: --expect-server-fingerprint <64 hex characters> is required for this phase (G-B evidence)")
+        return 2
+    if a.phase == "revert-009" and not a.revert_version:
+        say("REFUSED: --revert-version <14-digit UTC version, later than every applied migration> is required")
         return 2
     if a.phase == "rollback-marker" and not a.bootstrap_id:
         say("REFUSED: --bootstrap-id is required (printed by the bootstrap and stored in its evidence)")
         return 2
     misplaced = [f for f, ph in (("--execute-bootstrap", "bootstrap-marker"), ("--execute-rollback", "rollback-marker"),
-                                 ("--execute-baseline", "baseline"), ("--resume-baseline", "baseline"))
+                                 ("--execute-baseline", "baseline"), ("--resume-baseline", "baseline"),
+                                 ("--execute-009", "privileges-009"), ("--execute-revert-009", "revert-009"),
+                                 ("--revert-version", "revert-009"))
                  if getattr(a, f[2:].replace("-", "_")) and a.phase != ph]
     if misplaced:
         say(f"REFUSED: {', '.join(misplaced)} does not belong to --phase {a.phase}")
@@ -905,6 +1227,10 @@ def main(argv: list[str] | None = None) -> int:
                 phase_rollback_marker(conn, target, ev, a.execute_rollback, expected_fp=fp, bootstrap_id=a.bootstrap_id)
             elif a.phase == "baseline":
                 phase_baseline(conn, target, ev, a.execute_baseline, expected_fp=fp, resume=a.resume_baseline)
+            elif a.phase == "privileges-009":
+                phase_privileges_009(conn, target, ev, a.execute_009, expected_fp=fp)
+            elif a.phase == "revert-009":
+                phase_revert_009(conn, target, ev, a.execute_revert_009, expected_fp=fp, version=a.revert_version)
             elif a.phase == "preflight-007":
                 phase_preflight_007(conn, target, ev)
             elif a.phase == "migrate-007":

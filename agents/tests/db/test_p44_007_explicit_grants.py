@@ -1,9 +1,6 @@
-"""P4.4 G-C3: the G-D grant fix plan for proposal 007 (db/proposals/007_gd_grant_fix.plan.sql), applied right after 007
-inside a rolled-back transaction, on whatever profile the harness built (legacy or 2026 defaults, with or without 009).
-
-007 itself is unchanged: its strict expected failure (test_v2_pipeline_proposal.py, the worker-role path) stays until
-G-D folds this plan into 007. Here the same path passes on every profile, and 007's privileges no longer depend on the
-project's default privileges in either direction.
+"""P4.4 G-C3: proposal 007's explicit privileges (its section 8, revised 21 Nov 2026), applied inside a rolled-back
+transaction on whatever profile the harness built (legacy or 2026 defaults, with or without 009). The worker-role path
+works on every profile, and 007's privileges do not depend on the project's default privileges in either direction.
 """
 
 from __future__ import annotations
@@ -23,7 +20,6 @@ from internpilot.dbcheck import (
 )
 
 REPO = Path(__file__).resolve().parents[3]
-PLAN = REPO / "db" / "proposals" / "007_gd_grant_fix.plan.sql"
 ROLES = ("public", "anon", "authenticated", "service_role")
 
 
@@ -34,7 +30,6 @@ def conn(pg_dsn):
         c.execute("delete from public.app_owner")
         c.execute("insert into public.app_owner(owner_id) values (%s)", (O,))
         c.execute(P007.read_text())
-        c.execute(PLAN.read_text())
         yield c
         c.rollback()
 
@@ -89,11 +84,11 @@ def test_the_owner_paths_and_row_level_security_are_unchanged(conn):
     refuse(conn, "select count(*) from public.opportunity_pipeline", None, "permission denied")
 
 
-def test_the_plan_is_rerunnable_and_changes_privileges_only(conn):
+def test_007_is_rerunnable_with_the_same_privileges(conn):
     from internpilot.privileges import acl_snapshot
 
     grants = ("table_grants", "column_grants", "function_grants")
     acl, cat = sorted(map(tuple, acl_snapshot(conn))), dbcheck.catalogue_snapshot(conn)
-    conn.execute(PLAN.read_text())
+    conn.execute(P007.read_text())
     assert sorted(map(tuple, acl_snapshot(conn))) == acl
     assert {k: v for k, v in dbcheck.catalogue_snapshot(conn).items() if k not in grants} == {k: v for k, v in cat.items() if k not in grants}
