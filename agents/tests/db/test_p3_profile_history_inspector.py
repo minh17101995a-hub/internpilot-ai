@@ -67,6 +67,7 @@ def seeded(pg_dsn):
     yield pg_dsn
     with psycopg.connect(pg_dsn, autocommit=True) as c:
         c.execute("delete from public.candidate_profiles where owner_id=%s", (O,))
+        c.execute("delete from public.app_owner where owner_id=%s", (O,))   # the singleton row must not leak into later tests
 
 
 def _digest(dsn):
