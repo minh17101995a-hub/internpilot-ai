@@ -228,10 +228,12 @@ _KIND_SQL = {"table": "table", "view": "table", "sequence": "sequence", "functio
 _DEFAULT_OBJ = {"r": "tables", "S": "sequences", "f": "functions", "T": "types", "n": "schemas"}
 
 
-def acl_snapshot(conn: Any, schema: str = "public") -> list[list[Any]]:
+def acl_snapshot(conn: Any, schema: str = "public", default_roles: tuple[str, ...] = ("postgres",)) -> list[list[Any]]:
     """Every privilege PUBLIC, anon, authenticated and service_role hold on the schema's tables, views, sequences,
-    columns and functions, plus the schema's default privileges: [kind, object, grantee, privilege, grantable] rows.
-    NULL ACLs are expanded to PostgreSQL's built-in defaults (e.g. EXECUTE for PUBLIC on a new function)."""
+    columns and functions, plus the schema's default privileges of `default_roles` (the role that runs the migrations
+    and owns their objects; Supabase's own supabase_admin defaults are not ours to snapshot or restore):
+    [kind, object, grantee, privilege, grantable] rows. NULL ACLs are expanded to PostgreSQL's built-in defaults (e.g.
+    EXECUTE for PUBLIC on a new function)."""
     sql = """
       with g(name, oid) as (select 'public', 0::oid union all select rolname, oid from pg_roles where rolname = any(%(roles)s))
       select case c.relkind when 'S' then 'sequence' when 'v' then 'view' else 'table' end, format('%%I.%%I', n.nspname, c.relname),
@@ -256,9 +258,10 @@ def acl_snapshot(conn: Any, schema: str = "public") -> list[list[Any]]:
       select 'default:' || d.defaclobjtype::text, pg_get_userbyid(d.defaclrole), g.name, x.privilege_type, x.is_grantable
         from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace
         cross join lateral aclexplode(d.defaclacl) x join g on g.oid = x.grantee
-       where n.nspname = %(schema)s
+       where n.nspname = %(schema)s and pg_get_userbyid(d.defaclrole) = any(%(default_roles)s)
       order by 1, 2, 3, 4"""
-    return [list(r) for r in conn.execute(sql, {"roles": list(ROLES[1:]), "schema": schema}).fetchall()]
+    return [list(r) for r in conn.execute(sql, {"roles": list(ROLES[1:]), "schema": schema,
+                                                "default_roles": list(default_roles)}).fetchall()]
 
 
 def _grantee(name: str) -> str:

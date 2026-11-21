@@ -427,8 +427,10 @@ def test_the_whole_database_changes_of_the_baseline_match_the_derived_expectatio
         with psycopg.connect(dsn, autocommit=True) as c:
             if R.server_version_num(c) < 170000:
                 pytest.skip("the recorded expectation is for PostgreSQL 17")
-            before = sv.connect_snapshot(c)
+            before, schemas_before = sv.connect_snapshot(c), sv.schema_acls(c)
             _apply_like_the_cli(c, R.migration_files())
-            after = sv.connect_snapshot(c)
+            after, schemas_after = sv.connect_snapshot(c), sv.schema_acls(c)
         assert sv.snapshot_changes(before, after) == sv.expected_baseline_changes(sv.expected_baseline())
+        assert {k: v for k, v in schemas_after.items() if k not in schemas_before} == {"supabase_migrations": ""}
+        assert all(schemas_after[k] == v for k, v in schemas_before.items())
 

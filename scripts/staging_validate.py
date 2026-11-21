@@ -407,9 +407,14 @@ def baseline_postchecks(conn: Any, target: LocalTarget | StagingTarget, ev: Evid
     check("schema inventory equals the rehearsed one (tables, columns, constraints, indexes, triggers, functions, "
           "policies, grants)", not diff, "; ".join(diff[:3]))
     m = {k: v for k, v in privileges.matrix(conn).items() if k != "server_version_num"}
-    pdiff = _dict_diff(exp["privileges"], m)
-    check("privilege matrix equals the rehearsed 2026 baseline (every role, table, column, sequence, function)", not pdiff,
-          "; ".join(pdiff[:3]))
+    schema_privs = m.pop("schema", None)              # Supabase-managed, never changed by 001-006: recorded, not compared
+    pdiff = _dict_diff({k: v for k, v in exp["privileges"].items() if k != "schema"}, m)
+    check("privilege matrix of everything 001-006 created equals the rehearsed 2026 baseline (every role on every table, "
+          "column, sequence and function; RLS; policies; role attributes)", not pdiff, "; ".join(pdiff[:3]))
+    ev.data["public_schema_privileges"] = schema_privs
+    creates = sorted(r for r, p in (schema_privs or {}).items() if "CREATE" in p)
+    say(f"  note: schema public privileges (Supabase-managed, not changed by 001-006): {schema_privs}"
+        + (f"; CREATE for {creates}: input for the 009 review" if creates else "; no API role can create objects in it"))
     check("exact grants of PUBLIC/anon/authenticated/service_role equal the rehearsal", privileges.acl_snapshot(conn) == exp["acl"])
     state, info = staging_state(conn)
     check("the staging marker is unchanged (same bootstrap id)", state == "marked" and (bootstrap_id is None or info.get("bootstrap_id") == bootstrap_id),
@@ -494,6 +499,14 @@ def recorded_bootstrap_evidence(ev_dir: Path, expected_fp: str) -> tuple[dict[st
     return found
 
 
+def schema_acls(conn: Any) -> dict[str, str]:
+    """Every schema and its privileges (empty: owner only). Per-session temporary schemas, which other backends may
+    create at any moment, are left out."""
+    return {r[0]: r[1] for r in conn.execute(
+        "select nspname, coalesce(nspacl::text, '') from pg_namespace "
+        "where nspname !~ '^pg_temp_' and nspname !~ '^pg_toast_temp_'").fetchall()}
+
+
 def expected_baseline_changes(exp: dict[str, Any]) -> dict[str, dict[str, list[Any]]]:
     """What 001-006 plus the CLI history may change, in the terms of the connect snapshot, derived from the rehearsed
     expectation: public relations, functions and policies (plus the three storage policies), the CLI's history table
@@ -546,6 +559,7 @@ def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
         return
     before = connect_snapshot(conn)
     ev.data["snapshot_digest_before"] = dbcheck.snapshot_digest(before)
+    schemas_before = schema_acls(conn)
     work = staged_project(with_007=False)
     try:
         sets, listing = staged_set_checks(work)
@@ -590,13 +604,20 @@ def phase_baseline(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
     after = connect_snapshot(conn)
     changes = snapshot_changes(before, after)
     ev.data.update(snapshot_digest_after=dbcheck.snapshot_digest(after), changes=changes)
+    schemas_after = schema_acls(conn)
+    changed = sorted(k for k in schemas_before if schemas_before[k] != schemas_after.get(k))
+    added = {k: v for k, v in schemas_after.items() if k not in schemas_before}
+    ev.data["schemas_added"] = added
     if resume:
         say("  note: resume run: the before/after comparison covers only the files pushed in this run")
+        check("schema privileges unchanged everywhere", not changed, ", ".join(changed))
     else:
         check("whole-database comparison: only the rehearsed baseline objects, the CLI history table and the three "
               "buckets were added; roles, extensions, default privileges, event triggers, publications, other "
               "schemas, storage objects and auth users unchanged", changes == expected_baseline_changes(expected_baseline()),
               json.dumps({k: len(v["added"]) for k, v in changes.items()}))
+        check("schema privileges unchanged everywhere; the only new schema is the CLI's supabase_migrations, with no "
+              "grants", not changed and added == {"supabase_migrations": ""}, f"changed={changed} added={sorted(added)}")
 
 
 # What the bootstrap may change, in the terms of the connect snapshot: exactly one table and its two indexes in the

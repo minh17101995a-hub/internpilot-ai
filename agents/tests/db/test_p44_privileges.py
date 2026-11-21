@@ -233,3 +233,17 @@ def test_009_refuses_when_an_api_role_inherits_privileges_from_another_role(pg_d
         c.execute("grant pg_read_all_data to authenticated")
         with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState, match="POSTCHECK"):
             c.execute(P009.read_text(encoding="utf-8"))
+
+
+def test_grant_snapshots_ignore_default_privileges_of_other_roles(pg_dsn):
+    """Supabase's supabase_admin has default privileges in public for its own objects; they are not the migrations'
+    to snapshot or restore (postgres could not alter them), so acl_snapshot() covers postgres's defaults only."""
+    with fresh(pg_dsn, "2026") as c, c.transaction(force_rollback=True):
+        before = P.acl_snapshot(c)
+        c.execute("do $r$ begin create role p44_other_admin nologin; exception when duplicate_object then null; end $r$")
+        c.execute("alter default privileges for role p44_other_admin in schema public grant all on tables to anon")
+        assert P.acl_snapshot(c) == before
+        wider = P.acl_snapshot(c, default_roles=("postgres", "p44_other_admin"))
+        assert any(r[0] == "default:r" and r[1] == "p44_other_admin" for r in wider)
+        c.execute("alter default privileges for role p44_other_admin in schema public revoke all on tables from anon")
+        c.execute("drop role p44_other_admin")
