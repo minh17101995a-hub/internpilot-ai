@@ -122,8 +122,9 @@ SELECT on the two key columns plus the existing UPDATE on the evaluation columns
 | Post-checks (`phase_validate_007`) | history 001–007; S1 minus 007 = S0 | history 001–006 + 009 + 007, with 007's digest pinned; S1 minus 007 objects = S0b; grants on 001–006 objects = the rehearsed result of 009; `verify_007_privileges`; only the reviewed exposure; whole-database comparison: only 007's objects added, default privileges unchanged; nothing outside `public` changed; `pipeline_transitions` = state machine; existing records unchanged |
 | Read-only authorization | the probes compare with the 009 matrix only | extend `readonly_probe_checks` to the 007 tables, expecting the 009 matrix plus 007's: `authenticated` SELECT on the six tables; `service_role` UPDATE on the 11 columns and SELECT `(owner_id, job_id)`; `anon` nothing. Function rights come from the catalogue (calls are not probed on staging) |
 | "No data" check (G-C3 state checks, reused) | every public table must hold 0 rows | allow exactly the reference rows of `pipeline_transitions` (51 today, generated from the state machine); every other table still empty |
-| Rollback rehearsal (`phase_rehearse_rollback`, plan section 6.7) | R2 runs in a rolled-back transaction, compared with S0. `--execute-rehearsal` commits R2, then R3 re-applies 007 by direct SQL outside the CLI history. The plan's optional owner-run R5 uses `supabase migration repair --status reverted` | R2 only in a rolled-back transaction, compared with S0b while open. Drop the committed path (R2 + R3) and R5 on staging. A committed undo is a roll-forward only: `007_rollback` pushed as a new migration with a later version, and history keeps both. No migration repair |
-| Re-apply check (plan section 6.6) | planned as a committed second run of 007 over a direct connection; no phase implements it | only in a rolled-back transaction (catalogue = S1 while open), or dropped: 007's re-runnability is covered offline |
+| Rollback rehearsal (`phase_rehearse_rollback`, plan section 6.7) | R2 runs in a rolled-back transaction, compared with S0. `--execute-rehearsal` commits R2, then R3 re-applies 007 by direct SQL outside the CLI history. The plan's optional owner-run R5 uses `supabase migration repair --status reverted` | R2 only in a rolled-back transaction, compared with S0b while open, and on staging only on its own approval (section 5). Drop the committed path (R2 + R3) and R5 on staging. A committed undo is a roll-forward only: `007_rollback` pushed as a new migration with a later version, and history keeps both. No migration repair |
+| Re-apply check (plan section 6.6) | planned as a committed second run of 007 over a direct connection; no phase implements it | dropped on staging (007's re-runnability is covered offline), or only in a rolled-back transaction on its own approval (catalogue = S1 while open) |
+| Hosted-mode test rehearsal (plan section 6.2) | the 15 pipeline tests apply 007 inside rolled-back transactions on staging before the push | not part of the read-only dry run: it would run 007's DDL, GRANT and REVOKE on staging, even if rolled back (the rule set for the G-C3 dry run). Covered offline on four profiles and by the spot check |
 | Rehearsals | `gc0_rehearsal.py` checks only that preflight-007 passes on the pre-009 baseline; the sequence rehearsal applies 007 as a superuser | rerun every G-D command with the pinned CLI on the staging-like cluster after baseline + 009, with a non-superuser `postgres` owning the objects, as on staging |
 
 ## 5. G-D gate procedure (after approval of this plan, the tooling and a dry run)
@@ -145,7 +146,10 @@ SELECT on the two key columns plus the existing UPDATE on the evaluation columns
    - S1 minus 007 = S0b; only 007's objects added; nothing outside `public` changed;
    - marker unchanged; no data apart from the 51 transition rows;
    - read-only authorization probes as each API role.
-4. **Rollback rehearsal:** R1 export, then R2 in a rolled-back transaction (catalogue = S0b while open).
+4. **Rollback rehearsal:** R1 export (read-only).
+   - R2 in a rolled-back transaction (catalogue = S0b while open) runs the compensating script's DROP statements on
+     staging, so it needs its own approval even though nothing is committed. Otherwise it stays offline, where it is
+     already covered.
    - R4 (refusal while an owner-confirmed submission exists) needs data. It stays covered offline, or in G-E with
      synthetic users under its own approval.
 5. **Stop after G-D.** 008 needs its own decision afterwards (version later than 007's).
@@ -160,6 +164,8 @@ rollback.
 - [ ] Accept the deployment rule: 007 gets a version later than 009's at approval; 008 later still.
 - [ ] Accept dropping, on staging, the committed rollback path and the plan's R5 (`migration repair`) in favour of a
   roll-forward undo.
+- [ ] Decide whether R2 (and the re-apply check) may run on staging inside rolled-back transactions after the apply,
+  or stay offline. The hosted-mode test rehearsal before the push is dropped either way.
 - [ ] Approve the section 4 tooling changes and their offline rehearsal (no hosted contact).
 - [ ] Then approve one read-only G-D dry run on staging.
 - [ ] Later and separately: "EXECUTE 007 ON STAGING".
