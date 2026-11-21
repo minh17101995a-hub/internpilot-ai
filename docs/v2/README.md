@@ -20,6 +20,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [13_P44_GATE_C0_PREPARATION.md](13_P44_GATE_C0_PREPARATION.md) | P4.4 Gate C0: marker bootstrap and rollback, baseline 001-006 plan, CLI TLS verdict, least-privilege matrix and proposal 009, offline rehearsal, G-C1/G-C2 commands |
 | [14_P44_GATE_C1_BOOTSTRAP_REPORT.md](14_P44_GATE_C1_BOOTSTRAP_REPORT.md) | P4.4 Gate C1: staging marker bootstrap executed (bootstrap id, 44/44 checks, marker-only change), undo, G-C2 readiness |
 | [15_P44_GATE_C2_BASELINE_REPORT.md](15_P44_GATE_C2_BASELINE_REPORT.md) | P4.4 Gate C2: migrations 001-006 applied to staging (versions and checksums, 59/59 checks, schema and grants equal the rehearsal), remaining exposures and storage limitations |
+| [16_P44_GATE_C3_009_SECURITY_REVIEW.md](16_P44_GATE_C3_009_SECURITY_REVIEW.md) | P4.4 Gate C3: proposal 009 offline security review (exact statements, the 55 exposures, least-privilege matrix, behavioural tests, apply/rollback on a staging-like PostgreSQL 17.12, 007 grant fix plan, recommendation) |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
