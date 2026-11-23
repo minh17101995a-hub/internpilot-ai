@@ -42,6 +42,15 @@ def test_deployment_order_is_baseline_then_009_then_007_and_versions_name_the_or
         assert later.filename > seq[-1].filename and re.fullmatch(r"\d{14}_\d{3}_[a-z0-9_]+\.sql", later.filename)
 
 
+def test_a_007_version_that_sorts_before_009_makes_the_manifest_unsound():
+    m = release.load()
+    early = [e.with_version("20261120000000") if e.id == "007" else e for e in m["sequence"]]   # the G-A file name
+    probs = release.problems({**m, "sequence": early})
+    assert any("not strictly increasing" in x for x in probs)
+    planned_with_version = {**m, "planned": [e.with_version("20270101000000") for e in m["planned"]]}
+    assert any("assigned only on approval" in x for x in release.problems(planned_with_version))
+
+
 def test_the_manifest_says_how_far_staging_is():
     raw = json.loads(release.MANIFEST.read_text(encoding="utf-8"))
     status = {e["id"]: e["status"] for e in raw["sequence"]}

@@ -10,9 +10,9 @@ plus the 24 default-privilege entries measured on staging. Then:
 A. The G-C3 commands of scripts/staging_validate.py, exactly as the owner will run them on staging: connect, marker,
    baseline 001-006 through the CLI, then privileges-009 as a read-only dry run (nothing changes, no GRANT or REVOKE
    runs), --execute-009, and the prepared recovery revert-009 (dry run, then execute).
-B. The complete future sequence 001-006 -> 009 -> 007 -> 008 (007 and 008 with provisional later versions): pushed one
-   proposal at a time into one database and all at once into a fresh one; both end identical, every object has explicit
-   least-privilege grants, and only the reviewed exposure remains.
+B. The complete future sequence 001-006 -> 009 -> 007 -> 008 (007 under the version approved for G-D, 008 under a
+   provisional later one): pushed one proposal at a time into one database and all at once into a fresh one; both end
+   identical, every object has explicit least-privilege grants, and only the reviewed exposure remains.
 C. The ordering rule: a file whose version is earlier than an applied one is refused by the CLI (no --include-all, no
    migration repair).
 
@@ -44,7 +44,7 @@ from internpilot import dbcheck, privileges, privprobe, rehearsal, release
 
 STEPS: list[dict[str, Any]] = []
 EVIDENCE: dict[str, Any] = {}
-PROVISIONAL = {"007": "20261122000000", "008": "20261123000000"}     # rehearsal only: assigned on approval, after 009's
+PROVISIONAL_008 = "20270101000000"     # rehearsal only: 008's version is assigned on its own approval, after 007's
 
 
 def step(name: str, ok: bool, detail: str = "") -> bool:
@@ -189,7 +189,7 @@ def rehearse(pg_bin: Path, out_file: Path | None, write_digests: bool) -> int:
              f"exit {rc}; {e.get('passed')} passed, {e.get('failed')} failed")
 
         # ---- B. the complete future sequence, incremental and fresh ----
-        seq = release.prefix("009") + [release.entry(i).with_version(v) for i, v in PROVISIONAL.items()]
+        seq = release.prefix("007") + [release.entry("008").with_version(PROVISIONAL_008)]
         names = [x.filename for x in seq]
         ok, detail = True, []
         for n in (6, 7, 8, 9):
@@ -201,6 +201,16 @@ def rehearse(pg_bin: Path, out_file: Path | None, write_digests: bool) -> int:
         code, out, pending = push_files(url("fresh"), seq)
         step("fresh database: the complete sequence in one push, in version order", code == 0 and pending == names, f"exit {code}")
         inc, fresh = end_state(url("incremental")), end_state(url("fresh"))
+        v007 = str(release.entry("007").version)
+        d007 = {v: d for v, _, d in inc["history"]}.get(v007)
+        if write_digests and d007:
+            raw = json.loads(release.MANIFEST.read_text(encoding="utf-8"))
+            for x in raw["sequence"]:
+                if x["version"] == v007:
+                    x["cli_statements_sha256"] = d007
+            release.MANIFEST.write_text(json.dumps(raw, indent=1) + "\n", encoding="utf-8")
+        step("the CLI's recorded statements for 007, under its approved version, equal the pinned digest",
+             d007 is not None and release.statement_digests().get(v007) == d007, f"{v007} {str(d007)[:16]}…")
         step("incremental and fresh end identical: catalogue, exact grants, default privileges, history (versions, names, "
              "recorded statements)", inc == fresh)
         with psycopg.connect(url("fresh")) as c:

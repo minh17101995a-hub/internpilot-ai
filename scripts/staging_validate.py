@@ -1120,10 +1120,26 @@ def gd_record_before(conn: Any, ev: Evidence) -> tuple[dict[str, Any], Any, dict
     return before, s0b, r0
 
 
-def gd_files_check(revert_version: str | None = None) -> tuple[bool, Path | None, str]:
+def push_folder_ok(work: Path, entries: list[release.Entry], *, before_push: bool = False) -> bool:
+    """The folder the CLI pushes from: under supabase/migrations exactly `entries`, each byte-identical to its pinned
+    source, and nothing else (no seed, no config). `before_push`: the same check repeated right before the push; by then
+    the CLI's dry run has left its own cache folder supabase/.temp there, which is not part of what is pushed."""
+    rel = [f.relative_to(work) for f in work.rglob("*") if f.is_file()]
+    if before_push:
+        rel = [r for r in rel if r.parts[:2] != ("supabase", ".temp")]
+    files = sorted(str(r) for r in rel)
+    want = [f"supabase/migrations/{e.filename}" for e in entries]
+    same = files == want and all(dbcheck.sha256_file(work / f) == e.sha256 for f, e in zip(want, entries, strict=True))
+    return check(("immediately before the push the folder still holds exactly " if before_push else "the push folder holds exactly ")
+                 + ", ".join(_history_label(e.name) for e in entries)
+                 + " under their deployment names, byte-identical to their pinned sources (no 008, seed or config)",
+                 same, ", ".join(Path(f).name for f in files[-2:]))
+
+
+def gd_files_check(revert_version: str | None = None) -> tuple[bool, Path | None, list[release.Entry]]:
     """The manifest, the pinned sources and the push folder for G-D: the deployed sequence 001-006 + 009, then 007 and,
-    for a revert, 007's rollback under `revert_version`. Returns (ok, push folder, name of the file that must be
-    pending). The folder is a temporary one; supabase/migrations is never changed."""
+    for a revert, 007's rollback under `revert_version`. Returns (ok, push folder, its entries; the last one must be the
+    only pending file). The folder is a temporary one; supabase/migrations is never changed."""
     probs = release.problems()
     ok = check("deployment manifest db/release/sequence.json is sound (order, names, pinned SHA-256 of every source)",
                not probs, "; ".join(probs[:2]))
@@ -1135,15 +1151,11 @@ def gd_files_check(revert_version: str | None = None) -> tuple[bool, Path | None
     ok &= check("the manifest gives 007 a deployment version and pins the statements the CLI records for it (measured offline)",
                 bool(e007.version) and e007.version in release.statement_digests())
     if not ok:
-        return False, None, ""
+        return False, None, []
     entries = [*release.prefix("007"), *([r007.with_version(revert_version)] if revert_version else [])]
     work = release.stage(entries)
-    files = sorted(str(f.relative_to(work)) for f in work.rglob("*") if f.is_file())
-    want = [f"supabase/migrations/{e.filename}" for e in entries]
-    ok &= check("the push folder holds exactly " + ", ".join(_history_label(e.name) for e in entries)
-                + " under their deployment names, byte-identical to their pinned sources (no 008, seed or config)",
-                files == want, ", ".join(Path(f).name for f in files[-2:]))
-    return ok, work, entries[-1].filename
+    ok &= push_folder_ok(work, entries)
+    return ok, work, entries
 
 
 def gd_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str) -> bool:
@@ -1281,7 +1293,7 @@ def phase_preflight_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evid
         say("REFUSED: the database is not the state G-C3 left, or its evidence is missing; nothing was changed")
         return
     gd_record_before(conn, ev)
-    _, work, _ = gd_files_check()
+    work = gd_files_check()[1]
     if work:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1298,12 +1310,13 @@ def phase_migrate_007(conn: Any, target: LocalTarget | StagingTarget, ev: Eviden
     ok = readonly_probe_checks(conn, ev, "authorization_before", target="009")
     ok &= report_all(cli_url_checks(target))
     ok &= cli_version_ok()
-    good, work, name = gd_files_check()
+    good, work, entries = gd_files_check()
     if not (ok and good and work):
         say("REFUSED: a check above failed; nothing was pushed")
         if work:
             shutil.rmtree(work, ignore_errors=True)
         return
+    name = entries[-1].filename
     try:
         code, out = push(target.dsn, work, dry_run=True)
         ev.data["cli_dry_run_output"] = out.strip()[-3000:]
@@ -1320,8 +1333,13 @@ def phase_migrate_007(conn: Any, target: LocalTarget | StagingTarget, ev: Eviden
             return
         outside0 = _as_lists(privprobe.outside_snapshot(conn))
         ev.save_json(G_D_BEFORE_OUTSIDE, outside0)
-        if not gd_entry_checks(conn, target, ev, expected_fp):                             # immediately before the push
-            say("REFUSED: the state changed since the checks above; nothing was pushed")
+        say("## repeated immediately before the push")
+        again = gd_entry_checks(conn, target, ev, expected_fp)
+        again &= report_all(cli_url_checks(target))
+        again &= cli_version_ok()
+        again &= push_folder_ok(work, entries, before_push=True)
+        if not again:
+            say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
             return
         code, out = push(target.dsn, work, dry_run=False)
         ev.data["cli_push_output"] = out.strip()[-4000:]
@@ -1360,10 +1378,11 @@ def export_007_tables(conn: Any, ev: Evidence) -> bool:
 
 def phase_rehearse_rollback(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, *, expected_fp: str,
                             rolled_back_ddl: bool) -> None:
-    """R1 always (read-only). With --rolled-back-ddl also R2 (the compensating script; R4 instead when an owner-confirmed
-    submission exists) and a re-apply of 007, each inside its own transaction that is always rolled back. Nothing is
-    ever committed here: a committed undo is `revert-007`, a roll-forward. On the hosted project even rolled-back DDL
-    needs the owner's separate approval (docs/v2/19, sections 4 and 5)."""
+    """R1 always (read-only). With --rolled-back-ddl also R2 (the compensating script) and a re-apply of 007, each inside
+    its own transaction that is always rolled back. Nothing is ever committed here: a committed undo is `revert-007`, a
+    roll-forward. On the hosted project even rolled-back DDL needs the owner's separate approval (docs/v2/19, sections
+    4 and 5). R4, the rollback's refusal while an owner-confirmed submission exists, needs data; G-D requires an empty
+    pipeline, so R4 stays with the offline test-suite (test_rollback_is_refused_while_an_owner_statement_exists)."""
     say("## rehearse-rollback-007" + (" — R1, then R2 and the re-apply check inside rolled-back transactions" if rolled_back_ddl
                                       else " — R1 only (read-only)"))
     if not rolled_back_ddl and not session_read_only(conn, "this session is read-only (R1 is an export; no DDL runs)"):
@@ -1389,22 +1408,12 @@ def phase_rehearse_rollback(conn: Any, target: LocalTarget | StagingTarget, ev: 
     acl = privileges.acl_snapshot(conn)
     r_before = dbcheck.records_fingerprint(conn)
     hist = history_with_digests(conn)
-    submitted = conn.execute("select count(*) from public.opportunity_pipeline where state = 'SUBMITTED_USER_CONFIRMED'").fetchone()[0]
     try:
         with conn.transaction():
-            if submitted:
-                try:
-                    with conn.transaction():
-                        dbcheck.apply_sql(conn, dbcheck.ROLLBACK_007)
-                    check("R4 rollback refused while an owner-confirmed submission exists", False, "rollback ran")
-                except psycopg.errors.ObjectNotInPrerequisiteState as e:
-                    check("R4 rollback refused while an owner-confirmed submission exists", "ROLLBACK_REFUSED" in str(e),
-                          str(e).splitlines()[0][:80])
-            else:
-                dbcheck.apply_sql(conn, dbcheck.ROLLBACK_007)
-                diff = dbcheck.snapshot_diff(s0b, _as_lists(dbcheck.catalogue_snapshot(conn)))
-                check("R2 while the transaction is open: after the compensating script the inventory equals S0b", not diff, "; ".join(diff[:3]))
-                check("R2 existing records unchanged by the rollback", dbcheck.records_fingerprint(conn) == r_before)
+            dbcheck.apply_sql(conn, dbcheck.ROLLBACK_007)
+            diff = dbcheck.snapshot_diff(s0b, _as_lists(dbcheck.catalogue_snapshot(conn)))
+            check("R2 while the transaction is open: after the compensating script the inventory equals S0b", not diff, "; ".join(diff[:3]))
+            check("R2 existing records unchanged by the rollback", dbcheck.records_fingerprint(conn) == r_before)
             raise _Rollback()
     except _Rollback:
         pass
@@ -1426,8 +1435,9 @@ def phase_rehearse_rollback(conn: Any, target: LocalTarget | StagingTarget, ev: 
 def phase_revert_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str,
                      version: str) -> None:
     """Undo 007 by rolling forward: its compensating script pushed as a new migration with a later version, so the CLI
-    history stays a true record (no migration repair). The script refuses while an owner-confirmed submission is
-    recorded. The six tables are exported (R1) before anything is dropped."""
+    history stays a true record (no migration repair). The six tables are exported (R1) before anything is dropped.
+    The script itself refuses while an owner-confirmed submission is recorded; here the state check already requires an
+    empty pipeline, so that case cannot arise in G-D."""
     say("## revert-007 (undo proposal 007 by a new migration)" + ("" if execute else " — read-only dry run"))
     if not execute and not session_read_only(conn, "dry run: this session is read-only"):
         return
@@ -1442,16 +1452,15 @@ def phase_revert_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evidenc
     rec, source = recorded_009_evidence(ev.dir)
     ok = check("S0b, the inventory immediately before 007, is on file and is the one the G-C3 execute evidence recorded",
                s0b is not None and rec is not None and dbcheck.snapshot_digest(s0b) == rec.get("S0b_digest"), source)
-    submitted = conn.execute("select count(*) from public.opportunity_pipeline where state = 'SUBMITTED_USER_CONFIRMED'").fetchone()[0]
-    ok &= check("no owner-confirmed submission is recorded (the rollback refuses while one exists)", submitted == 0, f"{submitted}")
     ok &= report_all(cli_url_checks(target))
     ok &= cli_version_ok()
-    good, work, name = gd_files_check(revert_version=version)
+    good, work, entries = gd_files_check(revert_version=version)
     if not (ok and good and work):
         say("REFUSED: a check above failed; nothing was pushed")
         if work:
             shutil.rmtree(work, ignore_errors=True)
         return
+    name = entries[-1].filename
     before = connect_snapshot(conn)
     try:
         code, out = push(target.dsn, work, dry_run=True)
@@ -1463,8 +1472,13 @@ def phase_revert_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evidenc
             say("  (read-only dry run only; a separate owner instruction is needed for --execute-revert-007)")
             return
         export_007_tables(conn, ev)
-        if not gd_state_checks(conn, target, ev, expected_fp):                             # immediately before the push
-            say("REFUSED: the state changed since the checks above; nothing was pushed")
+        say("## repeated immediately before the push")
+        again = gd_state_checks(conn, target, ev, expected_fp)
+        again &= report_all(cli_url_checks(target))
+        again &= cli_version_ok()
+        again &= push_folder_ok(work, entries, before_push=True)
+        if not again:
+            say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
             return
         code, out = push(target.dsn, work, dry_run=False)
         ev.data["cli_push_output"] = out.strip()[-4000:]

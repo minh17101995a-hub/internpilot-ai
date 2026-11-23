@@ -311,8 +311,9 @@ def rehearse(pg_bin: Path, out_file: Path | None) -> int:
         work = staged(rehearsal.migration_files())
         code, cout = cli(["db", "push", "--db-url", url, "--workdir", str(work), "--dry-run"])
         step("CLI dry run after the baseline: nothing pending (idempotent)", code == 0 and "would push" not in cout.lower(), f"exit {code}")
-        rc, out, ev = run_validator(["--phase", "preflight-007", *local])
-        step("entry check of the next gate (preflight-007, read-only) passes on the rehearsed baseline", rc == 0)
+        rc, out, ev = run_validator(["--phase", "preflight-007", *local, *g])
+        step("preflight-007 is refused on the bare baseline: since G-C3 the 007 gate starts from 009 (scripts/gd_rehearsal.py)",
+             rc == 1 and "REFUSED" in out)
         with psycopg.connect(url, autocommit=True) as c:
             step("grant model after the baseline is the 2026 picture (no browser SELECT, TRUNCATE for API roles)",
                  privileges.grant_model(c) == "2026", f"{len(exposures)} exposures recorded until 009")
