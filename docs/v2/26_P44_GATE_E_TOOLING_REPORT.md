@@ -237,3 +237,37 @@ section 8.
 
 Then I run `--check-only` and the blocked command check, and report whether G-E is ready for the read-only preflight.
 The preflight itself still needs its own approval.
+
+## 12. Addendum, 23 Nov 2026: the keys are in; offline checks
+
+The owner ran the helper; `staging.env` was rewritten at 17:11:57 local time with mode 600. Then, offline, from the
+export `b7a6597`:
+
+| Check | Result |
+|---|---|
+| `staging_keys.py --check-only` on the real file | 6 of 6: the API URL of this project; a publishable key (46 characters); a secret key (41 characters); mode 600; two different values; database URL, CA certificate, approval and denylist resolve as approved |
+| The three G-E command lines, connections and web requests blocked | 9 of 9 pre-connection checks each, then stopped at the one blocked connection; no web request |
+| Approval, CA certificate, production denylist | unchanged since 20 Nov (modification times) |
+| Temporary files left by the helper | none |
+| `private/` during these checks | unchanged |
+| The evidence the blocked runs wrote, to a scratch folder | no key and no database password in it; removed afterwards |
+
+**Decision: READY FOR THE READ-ONLY G-E PREFLIGHT.** It needs the owner's approval. Two things only the preflight
+can show: that the keys belong to the staging project (its services accept only its own keys), and that new sign-ups
+are off.
+
+**The preflight (owner's Terminal):**
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/internpilot-ai/build/p44-staging-validator/b7a6597/scripts/ge_validate.py --repo-root ~/code/internpilot-ai --staging-env ~/code/internpilot-ai/private/internpilot2/staging/staging.env --expect-ref fhesnztfbkaadowriabk --expect-server-fingerprint 7884723f5017ae0fd7e76de094a4e768c0960378d8ce7d7ced65264f32cfde3f --phase ge-preflight
+```
+
+- **Expected:** 82 checks, 0 failed: the rehearsal's 73 plus the 9 checks made before connecting. Expected, not
+  measured.
+- **What it touches:** a read-only database session. Four calls to the services, each of which only reads or is
+  refused before anything runs: Auth's public settings, the bucket list with the secret key, one function call and
+  one table read without a session.
+- **What it writes:** only evidence files under `private/internpilot2/staging_evidence`: `ge-preflight_<UTC>.json`, and
+  `G-E_snapshot_before.json` the first time.
+- **If new sign-ups are on,** it says so. The owner turns them off in the dashboard and runs it again.
+- **Not part of it:** creating users, uploading documents, writing application or pipeline data, the live project.
