@@ -210,3 +210,35 @@ def test_the_web_app_gets_only_the_browser_safe_settings():
     assert "sb_secret_y" not in json.dumps(env) and "pw@host" not in json.dumps(env)
     assert env["SUBMISSION_MODE"] == "disabled" and env["APP_BASE_URL"] == "http://127.0.0.1:3000"
     assert env["NEXT_TELEMETRY_DISABLED"] == "1"
+
+
+def _jwt(claims: dict) -> str:
+    import base64
+    enc = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    return f"{enc({'alg': 'HS256', 'typ': 'JWT'})}.{enc(claims)}.signature"
+
+
+@pytest.mark.parametrize("key, kind", [
+    ("sb_publishable_abc123", "publishable"),
+    ("sb_secret_abc123", "secret"),
+    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "anon"}), "anon"),
+    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "service_role"}), "service_role"),
+    (_jwt({"iss": "supabase", "ref": "zvgcanotherprojectxx", "role": "service_role"}), "unknown"),   # another project's key
+    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "authenticated"}), "unknown"),  # a user's session token
+    ("eyJ.not-base64!.x", "unknown"),
+    ("", "unknown"),
+])
+def test_api_keys_are_classified_offline_without_showing_them(key, kind):
+    assert ge.key_kind(key, "fhesnztfbkaadowriabk") == kind
+
+
+def test_a_swapped_or_foreign_key_pair_is_refused_before_any_contact():
+    ok = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key="sb_publishable_x", secret_key="sb_secret_y")
+    assert all(c[1] for c in ge.api_key_checks(ok))
+    swapped = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key="sb_secret_y", secret_key="sb_publishable_x")
+    assert [c[1] for c in ge.api_key_checks(swapped)] == [False, False]
+    legacy = SimpleNamespace(project_ref="fhesnztfbkaadowriabk",
+                             publishable_key=_jwt({"ref": "fhesnztfbkaadowriabk", "role": "anon"}),
+                             secret_key=_jwt({"ref": "zvgcanotherprojectxx", "role": "service_role"}))
+    assert [c[1] for c in ge.api_key_checks(legacy)] == [True, False]
+    assert all("sb_" not in c[2] and "eyJ" not in c[2] for c in ge.api_key_checks(swapped) + ge.api_key_checks(legacy))

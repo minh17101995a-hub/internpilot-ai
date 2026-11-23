@@ -8,7 +8,8 @@ Run it from an export of the G-E code commit (build/p44-staging-validator/<commi
 refuses, before starting anything: a tree that is a git checkout rather than an export; any .env* file in the app folder
 (Next.js would load it, and the main checkout's holds the live project's settings); a missing or different Next.js
 install; a staging target that does not resolve (approval, production denylist, the API URL of exactly this project);
-an owner login file outside private/, not mode 600, or not a synthetic example.test user.
+an owner login file outside private/, not mode 600, or not a synthetic example.test user; and API keys that are not
+the kind their names say, so the secret key can never reach the browser.
 
 The app gets only: the staging API URL, the publishable key, OWNER_USER_ID from the login file, APP_BASE_URL on
 127.0.0.1, SUBMISSION_MODE=disabled and NEXT_TELEMETRY_DISABLED=1. It listens on 127.0.0.1 only and is never deployed.
@@ -102,7 +103,7 @@ def main(argv: list[str] | None = None, tree: Path = ROOT) -> int:
     except TargetRefused as e:
         print(f"REFUSED: {e}")
         return 2
-    checks = tree_checks(tree) + [ge.api_url_check(target)]
+    checks = tree_checks(tree) + [ge.api_url_check(target), *ge.api_key_checks(target)]
     more, owner_id = login_checks(Path(a.owner_login).expanduser(), root)
     checks += more
     checks.append(("the port is a user port", 1024 < a.port < 65536, str(a.port)))
