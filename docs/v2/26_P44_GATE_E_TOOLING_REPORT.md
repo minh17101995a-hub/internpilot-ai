@@ -332,3 +332,74 @@ The command of section 12 with `--phase ge-run --execute-ge` in place of `--phas
 
 The write run, synthetic users, uploads, application or pipeline data, the browser part, anything on the live project,
 GitHub push or merge, deployment, email, scheduling and automation.
+
+## 14. Addendum 4, 23 Nov 2026: the write runs on staging (owner-run)
+
+| When (UTC) | Step | Result | Evidence |
+|---|---|---|---|
+| 09:21:30 | `ge-run --execute-ge`, tag `ede09ab0` | **229/229 PASS** | `ge-run_20261123T092222Z.json`; login and files `…_ede09ab0` |
+| 09:39:04 | `ge-run --execute-ge` again, tag `4bcdc49c` | **226/226 PASS**; the three "no data yet" checks do not apply to a later run | `ge-run_20261123T094005Z.json`; login and files `…_4bcdc49c` |
+
+**Decision: G-E WRITE RUN DONE.** The browser part and `ge-status` remain, each on its own approval.
+
+The handover asked for one run; the command was run twice, and both runs passed. The second did what the tool does for
+a later run: new synthetic users, and its user A replaced the first run's A as the app owner.
+
+- **Two sets of synthetic data on staging.** Users, documents, files, replay, decision and heartbeat, all under
+  `example.test` users, kept until G-F (option A).
+- **The app owner is A of the second run.** The browser part uses `ge_owner_login_4bcdc49c.json`. The first run's A is
+  no longer the owner, and the app's owner checks would refuse that login.
+- **No other kind of data.** Both runs are the approved write run.
+
+**Read from the evidence files afterwards:**
+
+- **Check lists.** Run 1 is the rehearsal's 220 checks in the same order plus the 9 checks made before connecting; one
+  check name differs only by the folder name of the browser files. Run 2 is run 1 minus exactly the three "no data yet"
+  checks.
+- **Staging's answers to what the rehearsal could only model**, all as expected:
+
+| What | Staging's answer |
+|---|---|
+| Creating the users through the admin API; signing in | 200 |
+| A signed download URL after its 3 seconds; the public URL of a private bucket | refused (400) |
+| B storing a file in its own folder | refused when the URL is requested (400) |
+| A file one byte over 10,485,760 bytes | refused: 400, with 413 inside ("The object exceeded the maximum allowed size") |
+| A PNG declared for `candidate-originals` | refused: 400, with 415 inside ("mime type image/png is not supported") |
+| PNG and JPEG receipts | accepted |
+| `reject_candidate_document()` with the secret key; without a session | refused for permission: 403 and 401, SQLSTATE 42501 |
+| Deleting the rejected upload's object | deleted; Storage listed exactly that object |
+| Deleting the uploaded document's object | nothing deleted and an empty list, no error: the policy holds, and this is exactly the case the web fix (plan 22, item 6) is for |
+| F1: a service call through the Data API | refused as unauthenticated: **F1 confirmed on Supabase** |
+| The worker | imported the export's code; heartbeat recorded; the queued item drained |
+| The secret key's reads | the two key columns of `opportunity_pipeline`: 200. Of the three relations 009 grants it: `evidence_fact_origin_exceptions` and `evidence_fact_reviews` 200, `confirmed_prior_applications` 403, the unusable view grant accepted in report 16 |
+
+- **On this Mac.** Two login files (mode 600) and two folders of five synthetic files (files 600, folders 700). Nothing
+  else under `private/` is new apart from the two evidence files; `staging.env` is unchanged.
+- **No secret.** Neither key, the database password, either synthetic password nor any session token appears in any
+  of the five G-E evidence files.
+
+### 14.1 The browser part (prepared; needs the owner's approval)
+
+The launcher's offline check passes 11 of 11 with the current owner's login; nothing was started.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/internpilot-ai/build/p44-staging-validator/b7a6597/scripts/staging_web.py --repo-root ~/code/internpilot-ai --staging-env ~/code/internpilot-ai/private/internpilot2/staging/staging.env --expect-ref fhesnztfbkaadowriabk --owner-login ~/code/internpilot-ai/private/internpilot2/staging/ge_owner_login_4bcdc49c.json
+```
+
+It starts the app on `127.0.0.1:3000` with only the browser-safe settings; the first page takes a while to compile.
+Sign in at `http://127.0.0.1:3000/login` with the email and password in that login file, then:
+
+1. The dashboard, profile, pipeline and activity pages load. The pipeline shows the 9 synthetic opportunities, one of
+   them rejected by the owner.
+2. Upload `valid.pdf` from `ge_files_4bcdc49c/`: the app records it as uploaded.
+3. Download it: a 60-second link.
+4. Upload `broken.pdf`: the app rejects it as malformed and reports the file removed.
+5. The settings page shows submissions disabled and no secret.
+
+Stop the app with Ctrl-C. The uploads add synthetic documents for A; the dev server also writes its own build files
+into the export (`apps/web/.next` and `apps/web/next-env.d.ts`), so the export then differs from its commit by those.
+
+### 14.2 Afterwards: `ge-status` (read-only; needs the owner's approval)
+
+The command of section 12 with `--phase ge-status`. Expected: 78 checks, the rehearsal's 69 plus the 9 made before
+connecting. It records the end state, including the documents the browser part adds; only data may have changed.
