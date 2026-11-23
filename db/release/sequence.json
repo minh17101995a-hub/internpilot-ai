@@ -79,7 +79,7 @@
    "version": "20261123070000",
    "source": "db/proposals/008_upload_verification.proposed.sql",
    "sha256": "6e65e2a48706205dfb51b51948880f89168b1cdf7bdfe2806c6a3e683fe56df3",
-   "status": "next: 008 gate (owner instruction EXECUTE 008 ON STAGING); not applied anywhere",
+   "status": "applied on staging (008 gate, 23 Nov 2026); not applied to the live project",
    "cli_statements_sha256": "26b4ad807e05f7f4a34308165f2ea8b937d882b2a236fcd9267f83b4cd2796c8"
   }
  ],
