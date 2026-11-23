@@ -16,7 +16,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from internpilot import dbcheck
+from internpilot import dbcheck, release
 
 REPO = Path(__file__).resolve().parents[3]
 P008 = REPO / "db" / "proposals" / "008_upload_verification.proposed.sql"
@@ -138,13 +138,15 @@ def test_preflight_on_a_001_006_database(base, tmp_path):
     _, ok, detail = dbcheck.no_007_objects(base)
     assert ok, detail
     assert dbcheck.additive_violations(dbcheck.PROPOSAL_007.read_text()) == []
-    staged = tmp_path / dbcheck.STAGED_007_NAME
+    staged = tmp_path / dbcheck.staged_007_name()
     shutil.copyfile(dbcheck.PROPOSAL_007, staged)
     assert dbcheck.staged_copy_matches(staged)
     staged.write_text(staged.read_text() + "\n-- edited\n")
     assert not dbcheck.staged_copy_matches(staged)                      # any edit to the staged copy is caught
     assert [m.name for m in sorted(dbcheck.MIGRATIONS_DIR.glob("*.sql"))] == list(dbcheck.APPLIED_MIGRATIONS)
-    assert dbcheck.STAGED_007_NAME > dbcheck.APPLIED_MIGRATIONS[-1]     # sorts after 006
+    # the name comes from the release manifest and sorts after every applied migration: 006 and, since G-C3, 009
+    assert dbcheck.staged_007_name() == release.entry("007").filename
+    assert dbcheck.staged_007_name() > release.prefix("009")[-1].filename > dbcheck.APPLIED_MIGRATIONS[-1]
 
 
 def test_the_additive_check_catches_destructive_statements():

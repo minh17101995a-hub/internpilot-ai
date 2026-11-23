@@ -59,7 +59,10 @@ def test_007_privileges_no_longer_depend_on_the_project_defaults(conn):
             assert observed["tables"][t] == (["SELECT"] if role == "authenticated" else []), (role, t, observed["tables"][t])
             assert t not in observed["lock_access_exclusive"], (role, t)
         cols = sorted(tuple(c) for c in observed["columns"] if c[0] in PIPELINE_TABLES)
-        assert cols == (sorted(("opportunity_pipeline", c, "UPDATE") for c in EVALUATION_COLUMNS) if role == "service_role" else []), role
+        # G-D: the probe also tries SELECT column by column, so it now sees the two row keys service_role may read
+        service = sorted([("opportunity_pipeline", c, "UPDATE") for c in EVALUATION_COLUMNS]
+                         + [("opportunity_pipeline", c, "SELECT") for c in ("job_id", "owner_id")])
+        assert cols == (service if role == "service_role" else []), role
         assert observed["sequences"][seq] == [], role
         fns = {f.split("(")[0] for f in observed["functions"]}
         want = {f.split("(")[0] for f in PIPELINE_FUNCTIONS} if role in ("authenticated", "service_role") else set()

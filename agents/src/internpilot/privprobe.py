@@ -5,8 +5,9 @@ statements themselves as the role, each inside a savepoint that is always rolled
 server refuses with "permission denied":
 
     SELECT, INSERT, UPDATE, DELETE   planned with EXPLAIN (privileges are checked when a statement is prepared for
-                                     execution; nothing runs): every column at once, and column by column for INSERT
-                                     and UPDATE where the table-level privilege is missing
+                                     execution; nothing runs): every column at once, and column by column for SELECT,
+                                     INSERT and UPDATE where the table-level privilege is missing (007 gives
+                                     service_role column grants only)
     TRUNCATE                         TRUNCATE (tables)
     REFERENCES                       CREATE TABLE ... FOREIGN KEY ... REFERENCES, in a throwaway schema the role may
                                      create objects in (tables)
@@ -122,9 +123,14 @@ def _columns(conn: Any, schema: str, table: str) -> list[str]:
 READ_ONLY_TABLE_PRIVS = ("SELECT", "INSERT", "UPDATE", "DELETE")
 
 
+COLUMN_PRIVS = ("SELECT", "INSERT", "UPDATE")
+_COLUMN_PROBE = {"SELECT": "explain select {col} from {rel}", "INSERT": "explain insert into {rel} ({col}) values (default)",
+                 "UPDATE": "explain update {rel} set {col} = default"}
+
+
 def read_only_view(result: dict[str, Any]) -> dict[str, Any]:
-    """The part of a probe()/declared()/target_009() result that a read-only probe can observe: SELECT, INSERT, UPDATE
-    and DELETE on relations (EXPLAIN), column INSERT/UPDATE, sequence SELECT and schema USAGE."""
+    """The part of a probe()/declared()/target_009()/target_007() result that a read-only probe can observe: SELECT,
+    INSERT, UPDATE and DELETE on relations (EXPLAIN), column SELECT/INSERT/UPDATE, sequence SELECT and schema USAGE."""
     return {"role": result["role"],
             "tables": {r: [p for p in ps if p in READ_ONLY_TABLE_PRIVS] for r, ps in result["tables"].items()},
             "lock_access_exclusive": [], "columns": result["columns"],
@@ -201,12 +207,11 @@ def probe(conn: Any, role: str, schema: str = "public", *, read_only: bool = Fal
                     got.append("TRIGGER")
                 if pg17 and s.allowed(sql.SQL("reindex table {}").format(q), own=rel, label=f"MAINTAIN on {rel}"):
                     got.append("MAINTAIN")
-                for priv in ("INSERT", "UPDATE"):
+                for priv in COLUMN_PRIVS:
                     if priv in got:
                         continue
                     for c in cols:
-                        stmt = (sql.SQL("explain insert into {} ({}) values (default)") if priv == "INSERT"
-                                else sql.SQL("explain update {} set {} = default")).format(q, sql.Identifier(c))
+                        stmt = sql.SQL(_COLUMN_PROBE[priv]).format(rel=q, col=sql.Identifier(c))
                         if s.allowed(stmt, own=rel, label=f"{priv} ({c}) on {rel}"):
                             out["columns"].append([rel, c, priv])
             if s.allowed(sql.SQL("lock table {} in access exclusive mode").format(q), own=rel, label=f"LOCK on {rel}"):
@@ -269,13 +274,12 @@ def _probe_read_only(conn: Any, role: str, schema: str) -> dict[str, Any]:
             if s.allowed(sql.SQL("explain delete from {}").format(q), own=rel, label=f"DELETE on {rel}"):
                 got.append("DELETE")
             if kind != "v":
-                for priv in ("INSERT", "UPDATE"):
+                for priv in COLUMN_PRIVS:
                     if priv in got or not conn.execute("select has_any_column_privilege(%s, format('%%I.%%I', %s::text, %s::text), %s)",
                                                        (role, schema, rel, priv)).fetchone()[0]:
                         continue
                     for c in cols:
-                        stmt = (sql.SQL("explain insert into {} ({}) values (default)") if priv == "INSERT"
-                                else sql.SQL("explain update {} set {} = default")).format(q, sql.Identifier(c))
+                        stmt = sql.SQL(_COLUMN_PROBE[priv]).format(rel=q, col=sql.Identifier(c))
                         if s.allowed(stmt, own=rel, label=f"{priv} ({c}) on {rel}"):
                             out["columns"].append([rel, c, priv])
             out["tables"][rel] = sorted(got)
@@ -308,7 +312,7 @@ def declared(conn: Any, role: str, schema: str = "public") -> dict[str, Any]:
         if set(entry.get(role, [])) & lock:
             out["lock_access_exclusive"].append(rel)
         if kinds.get(rel) != "v":
-            for priv in ("INSERT", "UPDATE"):
+            for priv in COLUMN_PRIVS:
                 if priv in have:
                     continue
                 for c in _columns(conn, schema, rel):
@@ -347,7 +351,16 @@ def compare(observed: dict[str, Any], expected: dict[str, Any]) -> list[str]:
 
 def target_009(role: str, conn: Any, schema: str = "public") -> dict[str, Any]:
     """Proposal 009's matrix for `role`, in the shape of probe() (TARGET_009 has no LOCK, sequence or CREATE rights)."""
-    t = privileges.TARGET_009
+    return _target(privileges.TARGET_009, role, conn, schema)
+
+
+def target_007(role: str, conn: Any, schema: str = "public") -> dict[str, Any]:
+    """Proposal 009's matrix plus what proposal 007 grants on its own objects (privileges.TARGET_007), in the shape of
+    probe(): still no LOCK, sequence or CREATE right for any role."""
+    return _target(privileges.TARGET_007, role, conn, schema)
+
+
+def _target(t: dict[str, Any], role: str, conn: Any, schema: str) -> dict[str, Any]:
     trig = {sig for sig, _, tr in functions(conn, schema) if tr}
     kinds = dict(relations(conn, schema))
     return {"role": role,

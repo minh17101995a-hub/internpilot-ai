@@ -35,8 +35,16 @@ APPLIED_MIGRATION_SHA256 = {
     "20261028000000_005_fact_review_audit.sql": "d10039040336ce91ca0e6cb613fc629fd4fd41f2ee32acd3f05775c99c1fcd41",
     "20261029000000_006_origin_trust.sql": "0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15",
 }
-# The name 007 gets when it is staged for `supabase db push` (staging only; supabase/migrations is not changed in G-A).
-STAGED_007_NAME = "20261120000000_007_internpilot2_pipeline.sql"
+
+
+def staged_007_name() -> str:
+    """The name 007 gets when it is staged for `supabase db push`: `<version>_007_internpilot2_pipeline.sql`. The version
+    is the one approved for G-D in db/release/sequence.json, later than every applied version (the Supabase CLI refuses a
+    file that sorts before an applied migration), so it is read from the manifest and never fixed here."""
+    from internpilot import release
+
+    return release.entry("007").filename
+
 
 PIPELINE_TABLES = ("pipeline_transitions", "opportunity_pipeline", "opportunity_events", "job_snapshots",
                    "notification_attempts", "candidate_screening_profiles")
@@ -283,6 +291,61 @@ def verify_007_privileges(conn: Any) -> list[Check]:
         ex = {r: bool(_one(conn, "select has_function_privilege(%s, %s, 'execute')", (r, f"public.{f}"))) for r in ("anon", "authenticated")}
         checks.append((f"trigger function {f} not executable by API roles", not any(ex.values()), str(ex)))
     return checks
+
+
+def expected_007_grants() -> list[list[str]]:
+    """The exact grants section 8 of proposal 007 leaves PUBLIC and the API roles on 007's own objects, as
+    [kind, object, grantee, privilege] with function arguments left out: 29 rows, whatever the project's default
+    privileges were (legacy, 2026 or proposal 009)."""
+    rows = [["table", f"public.{t}", "authenticated", "SELECT"] for t in PIPELINE_TABLES]
+    rows += [["column", f"public.opportunity_pipeline.{c}", "service_role", "SELECT"] for c in ("job_id", "owner_id")]
+    rows += [["column", f"public.opportunity_pipeline.{c}", "service_role", "UPDATE"] for c in sorted(EVALUATION_COLUMNS)]
+    rows += [["function", f"public.{f.split('(', 1)[0]}", role, "EXECUTE"]
+             for f in PIPELINE_FUNCTIONS for role in ("authenticated", "service_role")]
+    return sorted(rows)
+
+
+def split_007_acl(acl: Iterable[Iterable[Any]]) -> tuple[list[list[Any]], list[list[str]]]:
+    """An exact-grant snapshot (privileges.acl_snapshot) split in two: the rows on everything 001-006 created, exactly
+    as given, and the rows on 007's own tables, columns, sequences and functions, in the shape of
+    expected_007_grants(). A grant option on a 007 object is kept visible, so it can never compare equal."""
+    funcs = {f.split("(", 1)[0] for f in PIPELINE_FUNCTIONS + TRIGGER_FUNCTIONS}
+    rest: list[list[Any]] = []
+    seven: list[list[str]] = []
+    for row in acl:
+        kind, obj, grantee, priv, grantable = list(row)
+        name = str(obj).split("(", 1)[0]
+        leaf = name.split(".")[1] if "." in name else name
+        mine = ((kind in ("table", "view", "column") and leaf in PIPELINE_TABLES)
+                or (kind == "function" and leaf in funcs)
+                or (kind == "sequence" and any(leaf.startswith(f"{t}_") for t in PIPELINE_TABLES)))
+        if mine:
+            seven.append([str(kind), name, str(grantee), str(priv) + (" WITH GRANT OPTION" if grantable else "")])
+        else:
+            rest.append([kind, obj, grantee, priv, grantable])
+    return rest, sorted(seven)
+
+
+def transition_count() -> int:
+    """How many reference rows 007 inserts into pipeline_transitions (generated from the state machine)."""
+    from internpilot.pipeline.state import TRANSITIONS
+
+    return sum(len(ts) for ts in TRANSITIONS.values())
+
+
+def table_rows(conn: Any) -> dict[str, int]:
+    """Row count of every table in public (names from the catalogue, never from input)."""
+    return {r[0]: int(_one(conn, f'select count(*) from public."{r[0]}"')) for r in _rows(
+        conn, "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1")}
+
+
+def only_reference_rows(conn: Any) -> Check:
+    """After 007 the only rows in public are the reference rows of pipeline_transitions; every other table is empty."""
+    rows, want = table_rows(conn), transition_count()
+    other = sorted(t for t, n in rows.items() if n and t != "pipeline_transitions")
+    return (f"no data apart from the {want} reference rows of pipeline_transitions: every other application table is empty",
+            rows.get("pipeline_transitions") == want and not other,
+            f"pipeline_transitions={rows.get('pipeline_transitions')}" + (f"; rows in {', '.join(other)}" if other else ""))
 
 
 def transitions_match_state_machine(conn: Any) -> Check:

@@ -449,6 +449,16 @@ def test_pytest_hosted_mode_requires_the_typed_ref(repo, monkeypatch):
             conf.resolve_hosted_target()
         assert e.value.returncode == 4 and "REFUSED" in str(e.value.msg)
     monkeypatch.setenv("INTERNPILOT_STAGING_REF", STAG_REF)
+    # G-D: hosted-mode tests run DDL inside rolled-back transactions; the owner's approval is stated for each run
+    for word in (None, "yes", "1"):
+        if word is None:
+            monkeypatch.delenv(conf.ROLLED_BACK_DDL_VAR, raising=False)
+        else:
+            monkeypatch.setenv(conf.ROLLED_BACK_DDL_VAR, word)
+        with pytest.raises(pytest.exit.Exception) as e:
+            conf.resolve_hosted_target()
+        assert e.value.returncode == 4 and "rolled-back" in str(e.value.msg)
+    monkeypatch.setenv(conf.ROLLED_BACK_DDL_VAR, conf.ROLLED_BACK_DDL_APPROVED)
     assert conf.resolve_hosted_target().project_ref == STAG_REF
 
 
@@ -553,7 +563,7 @@ def test_the_push_folder_is_exactly_the_six_pinned_migrations(tmp_path):
     sv = _load_script("staging_validate")
     from internpilot import dbcheck
 
-    work = sv.staged_project(with_007=False)
+    work = sv.staged_project()
     try:
         checks, listing = sv.staged_set_checks(work)
         assert [ok for _, ok, _ in checks] == [True, True] and len(listing) == 6

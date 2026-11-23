@@ -222,6 +222,33 @@ TARGET_009: dict[str, Any] = {
 # answers "false" for a visitor; nothing in the browser calls it signed out, so it is a candidate for later removal).
 ACCEPTED_EXPOSURES_009 = ("anon can execute SECURITY DEFINER is_owner()",)
 
+# ---- proposal 007 on top of 009: what section 8 of the proposal grants explicitly, and nothing else (P4.4 G-D) ----
+# The browser reads the six pipeline tables (row-level security: owner rows; the transitions are reference data).
+# service_role gets column grants only on opportunity_pipeline: SELECT on the two row keys an evaluation update reads
+# and UPDATE on the 11 evaluation columns (design option A, docs/v2/19 section 2). The five pipeline functions are for
+# authenticated and service_role; the two trigger functions and the identity sequence are for nobody.
+PIPELINE_TABLES_007 = ("candidate_screening_profiles", "job_snapshots", "notification_attempts", "opportunity_events",
+                       "opportunity_pipeline", "pipeline_transitions")
+EVALUATION_COLUMNS_007 = ("conditions", "document_attempts", "eligibility", "evaluation_sha256", "hard_conflict", "history_ref",
+                          "inputs_sha256", "jd_changed_since_cv", "jd_read_attempts", "reasons", "score")
+COLUMN_GRANTS_007 = tuple(sorted(
+    [("opportunity_pipeline", c, "service_role", "SELECT") for c in ("job_id", "owner_id")]
+    + [("opportunity_pipeline", c, "service_role", "UPDATE") for c in EVALUATION_COLUMNS_007]))
+PIPELINE_FUNCTIONS_007 = ("pipeline_actor()", "pipeline_event(uuid,text,jsonb,text)", "pipeline_register(uuid)",
+                          "pipeline_transition(uuid,text,jsonb,text)", "save_screening_profile(jsonb,text)")
+TRIGGER_FUNCTIONS_007 = ("notification_attempt_owner_check()", "opportunity_pipeline_guard()")
+TARGET_007: dict[str, Any] = {
+    "tables": {"authenticated": {**TARGET_009["tables"]["authenticated"], **{t: ["SELECT"] for t in PIPELINE_TABLES_007}},
+               "service_role": dict(TARGET_009["tables"]["service_role"])},
+    "columns": [list(c) for c in sorted(COLUMN_GRANTS_009 + COLUMN_GRANTS_007)],
+    "sequences": {},
+    "functions": {"anon": ["is_owner()"],
+                  "authenticated": list(AUTHENTICATED_FUNCTIONS + PIPELINE_FUNCTIONS_007),
+                  "service_role": list(AUTHENTICATED_FUNCTIONS + SERVICE_ONLY_FUNCTIONS + PIPELINE_FUNCTIONS_007)},
+    "schema": {r: ["USAGE"] for r in ROLES},
+    "rls_required": True,
+}
+
 
 # ---- exact grants of the four roles: snapshot and restore (rollback generation) -------------------------------------
 _KIND_SQL = {"table": "table", "view": "table", "sequence": "sequence", "function": "function"}

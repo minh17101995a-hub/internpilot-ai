@@ -8,6 +8,11 @@ INTERNPILOT_STAGING_ENV (an explicit staging env file) and INTERNPILOT_STAGING_R
 `internpilot.targets` before the session starts. A bare INTERNPILOT_HOSTED_DSN, a missing or different ref, a production
 identifier, an unapproved or changed target ends the session with exit code 4 before any test runs. Even then only the
 staging hosts are reachable; every other host stays blocked.
+
+P4.4 G-D: hosted-mode tests run DDL, GRANT and REVOKE on the staging project inside transactions that are rolled back.
+Even rolled back, that is not part of any read-only dry run and needs the owner's own approval for the run
+(docs/v2/19, sections 4 and 5). The approval is stated for each command with INTERNPILOT_STAGING_ROLLED_BACK_DDL;
+without it the session ends with exit code 4 before any test runs.
 """
 
 import ipaddress
@@ -22,6 +27,8 @@ _real_getaddrinfo = socket.getaddrinfo
 _LOCAL = ("127.0.0.1", "::1", "localhost")
 _REPO = Path(__file__).resolve().parents[2]
 STAGING: dict[str, object] = {"target": None, "hosts": set(), "ips": set()}
+ROLLED_BACK_DDL_VAR = "INTERNPILOT_STAGING_ROLLED_BACK_DDL"
+ROLLED_BACK_DDL_APPROVED = "approved-by-owner-for-this-run"
 
 
 def resolve_hosted_target():
@@ -41,6 +48,10 @@ def resolve_hosted_target():
         pytest.exit(f"REFUSED: {e}", returncode=4)
     if legacy and encode_db_url(legacy) != target.dsn:
         pytest.exit("REFUSED: INTERNPILOT_HOSTED_DSN differs from the approved staging target", returncode=4)
+    if os.environ.get(ROLLED_BACK_DDL_VAR) != ROLLED_BACK_DDL_APPROVED:
+        pytest.exit("REFUSED: hosted-mode tests run DDL inside rolled-back transactions on the staging project. That needs "
+                    f"the owner's own approval for this run: set {ROLLED_BACK_DDL_VAR}={ROLLED_BACK_DDL_APPROVED} only then "
+                    "(docs/v2/19_P44_GATE_D_007_REVIEW_PLAN.md, sections 4 and 5)", returncode=4)
     return target
 
 
