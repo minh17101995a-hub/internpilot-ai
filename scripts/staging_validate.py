@@ -1620,9 +1620,11 @@ def g008_record_before(conn: Any, ev: Evidence) -> tuple[dict[str, Any], Any, di
     return before, s1, r0
 
 
-def g008_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str) -> bool:
+def g008_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str, *,
+                      data_allowed: bool = False) -> bool:
     """Everything the 008 gate must find once 008 is committed: identity, history, 008's objects exactly as rehearsed,
-    and that nothing 001-006, 009 or 007 left has moved. Read-only."""
+    and that nothing 001-006, 009 or 007 left has moved. Read-only. `data_allowed` is for G-E only (scripts/ge_validate.py,
+    docs/v2/25): once a recorded G-E run has written synthetic data, the two "no data" checks are left to that tool."""
     ok = identity_checks(conn, target, ev, expected_fp)
     want = [(e.version, e.name) for e in release.prefix("008")]
     hist = history_with_digests(conn)
@@ -1658,6 +1660,8 @@ def g008_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Eviden
                 str(m["schema"]))
     ok &= check("every default-privilege entry is unchanged (24 entries, text for text; postgres's table defaults in public "
                 "keep only the owner)", live_default_acl(conn) == expected_default_acl(True))
+    if data_allowed:
+        return ok
     ok &= check(*dbcheck.only_reference_rows(conn))
     users = conn.execute("select count(*) from auth.users").fetchone()[0]
     objects = conn.execute("select count(*) from storage.objects").fetchone()[0]

@@ -130,7 +130,9 @@ export async function verifyAndMarkUploaded(ctx: OwnerContext, documentId: strin
   const rej = await ctx.supabase.rpc("reject_candidate_document", { p_document_id: documentId, p_reason: result.reason });
   if (rej.error) return { ...result, cleanup: "kept_pending" }; // proposal 008 not applied yet (PGRST202) or refused
   const removed = await ctx.supabase.storage.from(row.bucket_id).remove([row.storage_key]);
-  return { ...result, cleanup: removed.error ? "marked_failed" : "marked_failed_and_removed" };
+  // Storage answers a delete that a policy blocks with no error and an empty list: count what was really removed.
+  const gone = !removed.error && (removed.data ?? []).some((o: { name?: string } | null) => o?.name === row.storage_key);
+  return { ...result, cleanup: gone ? "marked_failed_and_removed" : "marked_failed" };
 }
 
 

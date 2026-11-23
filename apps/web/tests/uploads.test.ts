@@ -163,7 +163,8 @@ describe("JSON body reader", () => {
 /* ---------- confirmation path: the server reads the stored object back ---------- */
 type Row = { id: string; bucket_id: string; storage_key: string; kind: string; content_type: string; size_bytes: number | null; status: string };
 
-function fakeCtx(row: Row | null, stored: Uint8Array | null, opts: { rejectError?: { code: string; message: string } } = {}) {
+function fakeCtx(row: Row | null, stored: Uint8Array | null,
+                 opts: { rejectError?: { code: string; message: string }; removeBlocked?: boolean } = {}) {
   const calls: { rpc: [string, Record<string, unknown>][]; removed: string[][]; read: number } = { rpc: [], removed: [], read: 0 };
   const supabase = {
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) }),
@@ -174,7 +175,8 @@ function fakeCtx(row: Row | null, stored: Uint8Array | null, opts: { rejectError
           const blob = new Blob([Buffer.from(stored)]);
           return { data: { size: blob.size, arrayBuffer: async () => { calls.read += 1; return blob.arrayBuffer(); } }, error: null };
         },
-        remove: async (keys: string[]) => { calls.removed.push(keys); return { data: [], error: null }; },
+        // Storage lists what it deleted; a delete that a policy blocks returns an empty list and no error
+        remove: async (keys: string[]) => { calls.removed.push(keys); return { data: opts.removeBlocked ? [] : keys.map((name) => ({ name })), error: null }; },
       }),
     },
     rpc: async (name: string, args: Record<string, unknown>) => {
@@ -200,6 +202,13 @@ describe("verifyAndMarkUploaded", () => {
     await expect(verifyAndMarkUploaded(ctx, "d1", sha(bad))).resolves.toMatchObject({ ok: false, reason: "bad_signature", cleanup: "marked_failed_and_removed" });
     expect(calls.rpc.map((c) => c[0])).toEqual(["reject_candidate_document"]);
     expect(calls.rpc[0][1]).toEqual({ p_document_id: "d1", p_reason: "bad_signature" });
+    expect(calls.removed).toEqual([["o/d1.pdf"]]);
+  });
+  it("a removal that a storage policy blocks is not reported as done (an empty list, no error)", async () => {
+    const bad = png();
+    const { ctx, calls } = fakeCtx(row({ size_bytes: bad.length }), bad, { removeBlocked: true });
+    await expect(verifyAndMarkUploaded(ctx, "d1", sha(bad))).resolves.toMatchObject({ ok: false, reason: "bad_signature", cleanup: "marked_failed" });
+    expect(calls.rpc.map((c) => c[0])).toEqual(["reject_candidate_document"]);
     expect(calls.removed).toEqual([["o/d1.pdf"]]);
   });
   it("before proposal 008 a rejected upload stays pending (never offered by the app) and nothing is removed", async () => {
