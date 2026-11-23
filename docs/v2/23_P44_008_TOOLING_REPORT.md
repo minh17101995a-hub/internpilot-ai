@@ -6,6 +6,8 @@ deployed. 008 is not applied anywhere.
 
 **Decision: READY FOR THE STAGING READ-ONLY DRY RUN** (plan 22, item 7). That dry run is not approved and was not
 run. Everything that can be checked without the staging configuration passes, on PostgreSQL 17.12 and 16.15.
+*Later the same day the owner approved that dry run. Section 12 is the package for it; the dry run had not been
+run when the section was committed.*
 
 ## 1. What the owner approved (23 Nov 2026)
 
@@ -174,3 +176,74 @@ Python 3.14.6, Supabase CLI 2.122.0 (macOS build, local npx cache, `DO_NOT_TRACK
 
 Any hosted connection, the dry run on staging, 008 on staging, anything on the live project, real data, GitHub push or
 merge, deployment, email, scheduling, automation and applications. `agents/.env` was not read or changed.
+
+## 12. Addendum, 23 Nov 2026: the dry-run package
+
+The owner approved plan 22, item 7: one read-only 008 dry run on staging. Like every hosted step so far it is run by
+the owner, in the owner's Terminal. This section is the package for it. **The dry run had not been run when this was
+committed**, and no hosted connection was opened to prepare it. Execution is not approved.
+
+### 12.1 Export
+
+`build/p44-staging-validator/023c4a2` on the Mac (git-ignored): 464 files, byte-identical to the code commit `023c4a2`,
+content and file modes. Apart from the committed `.env.example`, whose secret keys are empty, it holds no env file and
+no private data.
+
+**Both exports compute the same digests.** Between the Gate D export `734d6c6` and this one, no existing definition
+changed in `dbcheck`, `privprobe`, `privileges`, `bootstrap`, `release` or `targets`: there are only additions. In the
+validator the whole-database snapshot, the inventory and the history reader are unchanged. Compared by syntax tree,
+definition by definition. This matters because the 008 entry checks compare today's digests with the ones the Gate D
+export recorded.
+
+### 12.2 Offline check of the command (connections blocked)
+
+The exact command line of 12.3 was run once from the export with database connections blocked inside the process and
+the CLI limited to `--version`.
+
+| Check | Result |
+|---|---|
+| Code loaded from | the export, validator and `internpilot` package alike |
+| The six pre-connection checks (ref, pooler user, host, port and database, `verify-full` with the approved CA, production denylist) | 6 of 6 pass |
+| Connection attempts | 1, blocked; the run stopped there |
+| Evidence folder | untouched: same files, same modification times |
+| Fingerprint on the command line | equals the one in the committed G-C1 bootstrap evidence |
+| G-C1 and G-D evidence the phase needs | found: `bootstrap-marker_20261120T145652Z.json`, `migrate-007_20261123T064051Z.json` (135 passed, 0 failed, both digests, equal to those in report 21) |
+| `S1_catalogue.json` on file | has the S1 digest of that evidence |
+| Manifest, pinned 008 and rollback, push folder | pass; 9 files, ending with the 007 and 008 deployment files |
+| Pinned CLI as the command starts it | `npx supabase@2.122.0` resolves to 2.122.0 from the local cache |
+
+The pre-connection checks read the staging env file and, for the denylist, the identifiers of the production env files,
+as every hosted command does. Nothing was written to either.
+
+### 12.3 Command (owner's Terminal on the Mac)
+
+```bash
+REPO=~/code/internpilot-ai
+TOOLS=$REPO/build/p44-staging-validator/023c4a2
+PY=$REPO/agents/.venv/bin/python
+ENVF=$REPO/private/internpilot2/staging/staging.env
+REF=fhesnztfbkaadowriabk
+FP=7884723f5017ae0fd7e76de094a4e768c0960378d8ce7d7ced65264f32cfde3f
+export DO_NOT_TRACK=1    # turns the CLI's telemetry off for this shell; delete this line to leave it on
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/staging_validate.py" --repo-root "$REPO" --staging-env "$ENVF" --expect-ref "$REF" --phase migrate-008 --expect-server-fingerprint "$FP"
+```
+
+`REF` and `FP` are those of report 17, section 9.1. No `--execute-008`: without it the session is read-only on the
+server and the CLI only runs `db push --dry-run`.
+
+### 12.4 What to expect
+
+- **82 checks, 0 failed:** the 75 of the rehearsal plus the 7 hosted identity and TLS checks. The same arithmetic gave
+  44 for the 007 dry run, which is what staging showed.
+- The line `(read-only dry run only; the owner's instruction 'EXECUTE 008 ON STAGING' is needed for --execute-008)`.
+- New files in `private/internpilot2/staging_evidence`: `migrate-008_<UTC>.json`, `G-008_snapshot_before.json`,
+  `G-008_plan.json` and `R0b_records.json`. `S1_catalogue.json` is rewritten with the same content. Nothing else there
+  is touched.
+- **What only this run can show.** The five capability checks against the real project: the connecting role may
+  create a policy on `storage.objects` (last read at the baseline), it may update the two limit columns of
+  `storage.buckets`, row-level security is on for `storage.objects` (not read on staging before), the signed-in role
+  may read `candidate_documents`, and the five helper functions exist.
+- **If a check fails** the command prints REFUSED or FAIL and exits non-zero. Nothing is changed on staging either
+  way. The likely causes would be a change on the project since Gate D, for example Supabase maintenance, or a missing
+  capability. Both block for review by design.
+- **READY for execution only if every check passes.** Execution stays a separate instruction: "EXECUTE 008 ON STAGING".
