@@ -20,8 +20,6 @@ A staging target needs STAGING_SUPABASE_URL, STAGING_SECRET_KEY and STAGING_PUBL
 from __future__ import annotations
 
 import argparse
-import base64
-import binascii
 import contextlib
 import hashlib
 import io
@@ -51,6 +49,7 @@ import psycopg
 import staging_validate as sv
 
 from internpilot import dbcheck, ge_files, privileges, privprobe
+from internpilot.api_keys import api_key_checks, api_url_check
 from internpilot.pipeline.db_sync import SyncReport, sync_store
 from internpilot.pipeline.run import Store
 from internpilot.targets import (
@@ -101,8 +100,8 @@ def _decode(raw: bytes, content_type: str) -> Any:
 
 class Api:
     """Supabase's HTTP services for one project: Auth, the Data API (PostgREST) and Storage. The key goes in the
-    `apikey` header. A key in the legacy JWT format is also sent as the bearer token, as Supabase's own clients do; a
-    user's session token takes its place. One attempt per call, a 30-second timeout, no retry."""
+    `apikey` header only (sb_ formats; legacy JWT keys are refused before this is used). A signed-in user's session
+    token is the bearer token. One attempt per call, a 30-second timeout, no retry."""
 
     def __init__(self, base_url: str, publishable: str, secret: str, *, timeout: float = 30.0) -> None:
         self.base, self.publishable, self.secret, self.timeout = base_url.rstrip("/"), publishable, secret, timeout
@@ -110,9 +109,8 @@ class Api:
     def headers(self, key: str, token: str | None) -> dict[str, str]:
         apikey = self.secret if key == "secret" else self.publishable
         h = {"apikey": apikey}
-        bearer = token or (apikey if apikey.startswith("eyJ") else None)
-        if bearer:
-            h["Authorization"] = f"Bearer {bearer}"
+        if token:
+            h["Authorization"] = f"Bearer {token}"
         return h
 
     def call(self, method: str, path: str, body: Any = None, *, key: str = "publishable", token: str | None = None,
@@ -739,42 +737,6 @@ def phase_status(conn: Any, target: LocalTarget | StagingTarget, ev: sv.Evidence
 
 
 # ---- command line --------------------------------------------------------------------------------------------------------
-
-def api_url_check(target: StagingTarget) -> tuple[str, bool, str]:
-    parts = urllib.parse.urlsplit(target.api_url or "")
-    ok = (parts.scheme == "https" and parts.hostname == f"{target.project_ref}.supabase.co" and parts.path in ("", "/")
-          and not parts.query and not parts.port)
-    return ("the API URL is https://<this project>.supabase.co, nothing else", ok, (parts.hostname or "?").replace(target.project_ref, target.project_ref[:4] + "…"))
-
-
-def key_kind(key: str, ref: str) -> str:
-    """What a Supabase API key is, read offline: 'publishable' or 'secret' (the current formats), 'anon' or
-    'service_role' (a legacy JWT key of exactly this project), else 'unknown'. The key itself is never shown."""
-    if key.startswith("sb_publishable_"):
-        return "publishable"
-    if key.startswith("sb_secret_"):
-        return "secret"
-    parts = key.split(".")
-    if len(parts) == 3 and key.startswith("eyJ"):
-        try:
-            claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
-        except (ValueError, binascii.Error):
-            return "unknown"
-        if isinstance(claims, dict) and claims.get("ref") == ref and claims.get("role") in ("anon", "service_role"):
-            return str(claims["role"])
-    return "unknown"
-
-
-def api_key_checks(target: StagingTarget) -> list[tuple[str, bool, str]]:
-    """Offline: each key is the kind its name says, so a swapped pair or another project's legacy key is refused
-    before anything is contacted, and the secret key can never reach the browser through the publishable slot."""
-    pub = key_kind(target.publishable_key or "", target.project_ref)
-    sec = key_kind(target.secret_key or "", target.project_ref)
-    return [("STAGING_PUBLISHABLE_KEY is a publishable key (sb_publishable_..., or this project's legacy anon key)",
-             pub in ("publishable", "anon"), pub),
-            ("STAGING_SECRET_KEY is a secret key (sb_secret_..., or this project's legacy service_role key)",
-             sec in ("secret", "service_role"), sec)]
-
 
 def main(argv: list[str] | None = None, *, api_factory: Callable[[Any], Any] | None = None,
          sleep: Callable[[float], None] = time.sleep) -> int:

@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from internpilot import dbcheck, ge_files, privileges
+from internpilot import api_keys, dbcheck, ge_files, privileges
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -79,14 +79,11 @@ def test_the_api_url_must_be_exactly_this_project_over_https(url, ok):
     assert ge.api_url_check(_target(url))[1] is ok
 
 
-def test_keys_go_in_the_apikey_header_and_only_jwt_shaped_keys_or_sessions_become_bearer_tokens():
-    new = ge.Api("https://x.supabase.co", "sb_publishable_abc", "sb_secret_def")
-    assert new.headers("publishable", None) == {"apikey": "sb_publishable_abc"}
-    assert new.headers("secret", None) == {"apikey": "sb_secret_def"}
-    assert new.headers("publishable", "user.jwt.token") == {"apikey": "sb_publishable_abc", "Authorization": "Bearer user.jwt.token"}
-    legacy = ge.Api("https://x.supabase.co", "eyJanon", "eyJservice")
-    assert legacy.headers("secret", None) == {"apikey": "eyJservice", "Authorization": "Bearer eyJservice"}
-    assert legacy.headers("publishable", "eyJuser") == {"apikey": "eyJanon", "Authorization": "Bearer eyJuser"}
+def test_keys_go_in_the_apikey_header_only_and_only_a_session_is_a_bearer_token():
+    api = ge.Api("https://x.supabase.co", "sb_publishable_abcdefgh", "sb_secret_abcdefgh")
+    assert api.headers("publishable", None) == {"apikey": "sb_publishable_abcdefgh"}
+    assert api.headers("secret", None) == {"apikey": "sb_secret_abcdefgh"}
+    assert api.headers("publishable", "user.jwt.token") == {"apikey": "sb_publishable_abcdefgh", "Authorization": "Bearer user.jwt.token"}
 
 
 def test_refusals_are_recognised_in_the_documented_forms_only():
@@ -212,6 +209,7 @@ def test_the_web_app_gets_only_the_browser_safe_settings():
     assert env["NEXT_TELEMETRY_DISABLED"] == "1"
 
 
+
 def _jwt(claims: dict) -> str:
     import base64
     enc = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
@@ -219,26 +217,50 @@ def _jwt(claims: dict) -> str:
 
 
 @pytest.mark.parametrize("key, kind", [
-    ("sb_publishable_abc123", "publishable"),
-    ("sb_secret_abc123", "secret"),
-    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "anon"}), "anon"),
-    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "service_role"}), "service_role"),
-    (_jwt({"iss": "supabase", "ref": "zvgcanotherprojectxx", "role": "service_role"}), "unknown"),   # another project's key
-    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "authenticated"}), "unknown"),  # a user's session token
-    ("eyJ.not-base64!.x", "unknown"),
+    ("sb_publishable_abc12345", "publishable"),
+    ("sb_secret_abc12345", "secret"),
+    ("sb_secret_abc", "unknown"),                                                                       # too short
+    ("sb_secret_abc 12345", "unknown"),                                                                 # whitespace inside
+    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "anon"}), "legacy"),             # even this project's
+    (_jwt({"iss": "supabase", "ref": "fhesnztfbkaadowriabk", "role": "service_role"}), "legacy"),
     ("", "unknown"),
 ])
-def test_api_keys_are_classified_offline_without_showing_them(key, kind):
-    assert ge.key_kind(key, "fhesnztfbkaadowriabk") == kind
+def test_api_keys_are_classified_offline_and_legacy_keys_are_never_accepted(key, kind):
+    assert api_keys.key_kind(key) == kind
 
 
-def test_a_swapped_or_foreign_key_pair_is_refused_before_any_contact():
-    ok = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key="sb_publishable_x", secret_key="sb_secret_y")
+def test_a_swapped_legacy_or_foreign_key_pair_is_refused_before_any_contact():
+    ok = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key="sb_publishable_xxxxxxxx", secret_key="sb_secret_yyyyyyyy")
     assert all(c[1] for c in ge.api_key_checks(ok))
-    swapped = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key="sb_secret_y", secret_key="sb_publishable_x")
+    swapped = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key="sb_secret_yyyyyyyy", secret_key="sb_publishable_xxxxxxxx")
     assert [c[1] for c in ge.api_key_checks(swapped)] == [False, False]
-    legacy = SimpleNamespace(project_ref="fhesnztfbkaadowriabk",
-                             publishable_key=_jwt({"ref": "fhesnztfbkaadowriabk", "role": "anon"}),
-                             secret_key=_jwt({"ref": "zvgcanotherprojectxx", "role": "service_role"}))
-    assert [c[1] for c in ge.api_key_checks(legacy)] == [True, False]
+    legacy = SimpleNamespace(project_ref="fhesnztfbkaadowriabk", publishable_key=_jwt({"ref": "fhesnztfbkaadowriabk", "role": "anon"}),
+                             secret_key=_jwt({"ref": "fhesnztfbkaadowriabk", "role": "service_role"}))
+    assert [c[1] for c in ge.api_key_checks(legacy)] == [False, False]
     assert all("sb_" not in c[2] and "eyJ" not in c[2] for c in ge.api_key_checks(swapped) + ge.api_key_checks(legacy))
+    assert "would reach the browser" in " ".join(api_keys.pair_problems("sb_secret_yyyyyyyy", "sb_publishable_xxxxxxxx"))
+    assert api_keys.pair_problems("sb_publishable_xxxxxxxx", "sb_secret_yyyyyyyy") == []
+
+
+def test_no_secret_can_reach_the_browser_bundle():
+    """Next.js puts into the browser bundle only NEXT_PUBLIC_ variables and next.config's `env`. The web source reads
+    two public settings; secret names appear only in its forbidden lists; next.config maps nothing; the launcher gives
+    the app no secret, and refuses a secret-format value in a public variable."""
+    import re as _re
+    names: set[str] = set()
+    for f in (REPO / "apps/web/src").rglob("*.ts*"):
+        text = f.read_text(encoding="utf-8")
+        names |= set(_re.findall(r"process\.env\.([A-Z0-9_]+)", text))
+        for line in text.splitlines():
+            if _re.search(r"SUPABASE_SECRET_KEY|SERVICE_ROLE|SUPABASE_DATABASE_URL", line):
+                assert "FORBIDDEN" in line, f"{f.name}: {line.strip()[:80]}"
+    assert {n for n in names if n.startswith("NEXT_PUBLIC_")} == {"NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"}
+    assert names <= {"NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NODE_ENV", "SUBMISSION_MODE", "VERCEL_GIT_COMMIT_SHA"}
+    config = (REPO / "apps/web/next.config.ts").read_text(encoding="utf-8")
+    assert "env:" not in config and "process.env" not in config
+    t = SimpleNamespace(api_url="https://fhesnztfbkaadowriabk.supabase.co", publishable_key="sb_publishable_xxxxxxxx",
+                        secret_key="sb_secret_yyyyyyyy")
+    env = web.web_env(t, "11111111-1111-4111-8111-111111111111", 3000)  # type: ignore[arg-type]
+    assert all(ok for _, ok, _ in web.env_checks(env, t))  # type: ignore[arg-type]
+    leaked = {**env, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_secret_yyyyyyyy"}
+    assert [ok for _, ok, _ in web.env_checks(leaked, t)] == [False, False]  # type: ignore[arg-type]

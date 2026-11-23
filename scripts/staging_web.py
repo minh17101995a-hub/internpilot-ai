@@ -9,7 +9,7 @@ refuses, before starting anything: a tree that is a git checkout rather than an 
 (Next.js would load it, and the main checkout's holds the live project's settings); a missing or different Next.js
 install; a staging target that does not resolve (approval, production denylist, the API URL of exactly this project);
 an owner login file outside private/, not mode 600, or not a synthetic example.test user; and API keys that are not
-the kind their names say, so the secret key can never reach the browser.
+the kind their names say (sb_ formats only), so the secret key can never reach the browser.
 
 The app gets only: the staging API URL, the publishable key, OWNER_USER_ID from the login file, APP_BASE_URL on
 127.0.0.1, SUBMISSION_MODE=disabled and NEXT_TELEMETRY_DISABLED=1. It listens on 127.0.0.1 only and is never deployed.
@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents" / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from internpilot.api_keys import api_key_checks, api_url_check, key_kind
 from internpilot.targets import StagingTarget, TargetRefused, checked_repo_root, resolve_staging
 
 WEB = ROOT / "apps" / "web"
@@ -86,9 +87,17 @@ def web_env(target: StagingTarget, owner_id: str, port: int) -> dict[str, str]:
             "NEXT_TELEMETRY_DISABLED": "1"}
 
 
-def main(argv: list[str] | None = None, tree: Path = ROOT) -> int:
-    import ge_validate as ge
+def env_checks(env: dict[str, str], target: StagingTarget) -> list[tuple[str, bool, str]]:
+    """The secret key stays server-side: it is not among the values the app process gets, and no NEXT_PUBLIC_ value
+    (the only kind Next.js puts into the browser bundle) is a secret key."""
+    public = {k: v for k, v in env.items() if k.startswith("NEXT_PUBLIC_")}
+    return [("the secret key is not among the values the app process gets", bool(target.secret_key)
+             and target.secret_key not in env.values(), f"{len(env)} variables"),
+            ("no NEXT_PUBLIC_ value is a secret key (only these reach the browser bundle)",
+             all(key_kind(v) != "secret" for v in public.values()), ", ".join(sorted(public)))]
 
+
+def main(argv: list[str] | None = None, tree: Path = ROOT) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo-root", required=True, help="the checkout whose private/ folder holds the staging files")
     ap.add_argument("--staging-env", required=True)
@@ -103,10 +112,11 @@ def main(argv: list[str] | None = None, tree: Path = ROOT) -> int:
     except TargetRefused as e:
         print(f"REFUSED: {e}")
         return 2
-    checks = tree_checks(tree) + [ge.api_url_check(target), *ge.api_key_checks(target)]
+    checks = tree_checks(tree) + [api_url_check(target), *api_key_checks(target)]
     more, owner_id = login_checks(Path(a.owner_login).expanduser(), root)
     checks += more
     checks.append(("the port is a user port", 1024 < a.port < 65536, str(a.port)))
+    checks += env_checks(web_env(target, owner_id or "", a.port), target)
     for name, ok, detail in checks:
         print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""))
     if not all(ok for _, ok, _ in checks) or owner_id is None:
