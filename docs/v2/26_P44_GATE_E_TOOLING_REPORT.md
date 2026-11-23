@@ -438,3 +438,35 @@ PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/i
   the app owner is A of the latest run.
 - **What it records:** the end state (users, stored files per bucket, documents per status, rows per table) in
   `ge-status_<UTC>.json`. Nothing is written on staging.
+
+## 16. Addendum 6, 23 Nov 2026: `ge-status` passed; the browser test is not confirmed
+
+| When (UTC) | Step | Result | Evidence |
+|---|---|---|---|
+| 09:54:29 | `ge-status` | **78/78 PASS** (read-only) | `ge-status_20261123T095458Z.json` |
+
+- **What `ge-status` confirms.**
+  - Its 78 checks are the rehearsal's 69 in the same order, plus the 9 made before connecting.
+  - No schema change since 008, and nothing outside `public` changed. Compared with the snapshot taken before the
+    first G-E run, the whole database differs only in the counts of auth users (0 to 4) and stored files (0 to 6).
+  - Every user is a synthetic `example.test` user, and the app owner is A of the second run.
+  - No secret appears in its evidence.
+- **What it shows about the browser test.** Section 15 expected 3 uploaded, 3 failed and 8 pending documents, and
+  3 stored CV files. The database holds 2, 2 and 8, and 2. Every table holds exactly twice what one rehearsed write run
+  creates (12 documents, 20 audit events), so nothing from the browser test reached staging.
+  - Registering an upload in the app creates a document row and an audit event even when the upload then fails, and a
+    download logs another. None exists.
+  - The dev server's own files point the same way. Every file it wrote dates from the second it started
+    (09:44:22 UTC), and its list of compiled pages is empty (`app-paths-manifest.json` is `{}`). Opening any page,
+    `/login` included, would have compiled that page.
+- **Decision: the browser part is NOT CONFIRMED,** and section 15's owner-reported result is not taken as evidence.
+  Everything scripted in G-E is done and verified: the preflight, the write run and `ge-status`.
+- **Open question for the owner:** which app or address was used for the five checks. If it was anything other than
+  `http://127.0.0.1:3000` started by the launcher, the synthetic files may have gone somewhere other than staging. Only
+  the owner can check that; the tools here never contact the live project.
+- **Ways to close it:**
+  - repeat the browser test as written in section 14.1, then run `ge-status` again, expecting one more uploaded and one
+    more failed document, one more stored CV file, and new audit events; or
+  - close G-E with the browser part recorded as not done.
+
+  Either needs the owner's decision.
