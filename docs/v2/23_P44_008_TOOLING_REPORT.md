@@ -6,8 +6,9 @@ deployed. 008 is not applied anywhere.
 
 **Decision: READY FOR THE STAGING READ-ONLY DRY RUN** (plan 22, item 7). That dry run is not approved and was not
 run. Everything that can be checked without the staging configuration passes, on PostgreSQL 17.12 and 16.15.
-*Later the same day the owner approved that dry run. Section 12 is the package for it; the dry run had not been
-run when the section was committed.*
+*Later the same day the owner approved that dry run (section 12, the package) and ran it: 82 of 82, nothing
+changed (section 13). The decision is now 008 EXECUTION READY, with one open point in 13.1. Execution is not
+approved.*
 
 ## 1. What the owner approved (23 Nov 2026)
 
@@ -247,3 +248,97 @@ server and the CLI only runs `db push --dry-run`.
   way. The likely causes would be a change on the project since Gate D, for example Supabase maintenance, or a missing
   capability. Both block for review by design.
 - **READY for execution only if every check passes.** Execution stays a separate instruction: "EXECUTE 008 ON STAGING".
+
+## 13. Addendum 2, 23 Nov 2026: the read-only dry run on staging (owner-run)
+
+| When (UTC) | Step | Code | Result | Evidence |
+|---|---|---|---|---|
+| 23 Nov 07:30:14 | `migrate-008`, read-only dry run | `023c4a2`, from the export | **82/82 PASS; nothing changed** | `migrate-008_20261123T073046Z.json`, `G-008_snapshot_before.json`, `G-008_plan.json`, `R0b_records.json`; `S1_catalogue.json` rewritten with the same content |
+
+**Decision: 008 EXECUTION READY**, with the open point of 13.1. Every check of the dry run passed. Applying 008 to
+staging still needs the owner's separate instruction **"EXECUTE 008 ON STAGING"**. 008 is not applied anywhere.
+
+The owner ran the command of section 12.3 on the Mac. The points below were read from the evidence files afterwards,
+not from terminal output.
+
+- **Target.** The Singapore session pooler, port 5432, `verify-full` with the approved CA, not a production
+  identifier. The marker is the one G-C1 committed (bootstrap id `03aafecf…`), and the server fingerprint is the
+  expected one.
+- **Read-only.** The server reported `transaction_read_only=on` for the session before anything else ran.
+- **The state is exactly what Gate D left.**
+  - History is 001-006, 009, 007, and the statements recorded for all 8 equal the pinned digests.
+  - The whole-database digest (`5385283fd5e2…`) and the inventory digest S1 (`ab0f925785a3…`) equal the G-D execute
+    evidence.
+  - Exact grants are 009's plus the 29 of 007; only the reviewed exposure remains; all 24 default-privilege entries
+    are as expected.
+  - No 008 object exists and the three buckets carry no limits. No data: the 51 reference rows only, 0 users, 0 objects.
+- **Capabilities, read on the real project.**
+  - Policies on `storage.objects`: allowed. The table belongs to `supabase_storage_admin`, `postgres` is not a member
+    of that role, and Supabase's policy grants list `storage.objects` for it. This is the route the baseline's three
+    policies took.
+  - The two limit columns of `storage.buckets`: `postgres` may update them.
+  - Row-level security is on for `storage.objects`, as the delete policy needs. It is also on for `storage.buckets`.
+  - The signed-in role may read `candidate_documents`, and the five helper functions exist.
+- **Authorization**, by EXPLAIN only, as `anon`, `authenticated` and `service_role`: equal to the 009 + 007 matrix.
+- **CLI.** The pinned 2.122.0; a connection string without password and with `verify-full`; its dry run lists exactly
+  `20261123070000_008_upload_verification.sql`.
+- **Nothing changed.** The whole-database snapshot, the inventory, the exact grants and the bucket rows are identical
+  before and after.
+- **The check list is the predicted one:** the rehearsal's 75 checks in the same order, plus the 7 hosted identity
+  and TLS checks.
+- **The files on disk are consistent.** The digests recomputed from `S1_catalogue.json` and
+  `G-008_snapshot_before.json` equal those in the evidence. Staging's S1 file equals the rehearsal's S1 file row for
+  row. The record fingerprints equal those taken before 007. The plan on file equals the export's plan.
+- **No execution happened.** The evidence holds no push output, and the two files only an execute run writes
+  (`S2_catalogue.json`, `G-008_outside_before.json`) do not exist.
+
+Not recorded in the evidence, so not verified: whether the run kept `DO_NOT_TRACK=1`.
+
+**The export after the run.** My own recomputation loaded the export's code and left nine bytecode cache files in the
+export folder: Python's isolated mode ignores the setting that prevents them. The owner's run had finished before
+that. The files were removed and the export was compared with the commit again: 464 files, byte-identical.
+
+### 13.1 One open point: triggers on `storage.buckets`
+
+- **What the dry run does not cover.** It checks that `postgres` may update the limit columns. It does not read the
+  triggers on Supabase's storage tables, and the snapshots do not record them.
+- **What staging has.** Its storage schema includes the functions `protect_bucket_control_columns()`,
+  `enforce_versioning_status_transition()` and `enforce_bucket_lifecycle_service_role()`. They are in the recorded
+  snapshot by name and hash only, not by body.
+- **What the public source says.** In Supabase's open storage repository these belong to triggers on
+  `storage.buckets`. The update triggers found there fire only when a statement sets the lifecycle columns, the
+  versioning status or the bucket name. 008 sets only `file_size_limit` and `allowed_mime_types`. Read on 23 Nov 2026 through a web lookup: 9 of the
+  81 migration files (0037, 0068, 0074, 0075, 0079 among them). **Not verified on staging itself**, whose storage
+  version may differ.
+- **Row-level security on `storage.buckets` is on**, so the update relies on `postgres` bypassing it. The recorded
+  role attributes say it does (`rolbypassrls` true), and the baseline inserted these three rows the same way.
+- **If the update were refused or matched no row,** the push fails or 008's own post-check raises. Either way the
+  single transaction rolls back, nothing is applied, and the validator confirms that and stops.
+- **Option before executing.** A read-only check that lists the triggers on the two storage tables can be added to
+  the dry run. It needs a code change, the offline tests, a new export and one more owner-run dry run.
+
+### 13.2 Execution (prepared; not run; only after "EXECUTE 008 ON STAGING")
+
+The command of section 12.3 with ` --execute-008` appended to its last line.
+
+1. Every check of the dry run again. Identity, state, capability, CLI and push-folder checks are repeated immediately
+   before the push.
+2. `supabase db push --yes` applies the single 008 file in one transaction, with its post-check inside; the CLI writes
+   the history row in the same transaction.
+3. Second dry run: nothing pending.
+4. The post-checks of section 3. Expected: 218 checks, the rehearsal's 210 plus 8 hosted ones. Expected, not measured.
+
+New evidence: `migrate-008_<UTC>.json`, `G-008_outside_before.json` and `S2_catalogue.json`.
+
+- **An error before commit:** nothing is applied. The validator confirms that, prints STOP and keeps the evidence.
+- **An error after commit:** stop and keep the evidence. The owner decides between `--phase revert-008 --revert-version
+  <UTC later than 20261123070000>` (dry run first, then `--execute-revert-008` on a separate instruction) and recreating
+  the disposable project. No automatic retry, reset or rollback.
+- **Afterwards:** `--phase validate-008` repeats the post-checks read-only at any time. The 007 commands refuse from
+  then on, and must not be run from the export `734d6c6` (section 5). Stop after 008: G-E and the live project are
+  separate decisions.
+
+### 13.3 Not authorised and not done
+
+008 on staging until the owner's instruction, anything on the live project, real data, the web change, GitHub push or
+merge, deployment, email, scheduling, automation and applications.
