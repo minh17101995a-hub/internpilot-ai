@@ -23,6 +23,12 @@
                                                  # that needs the owner's separate approval
     ... --phase revert-007 --expect-server-fingerprint <sha256> --revert-version <UTC> [--execute-revert-007]
                                                  # undo 007 by a NEW migration (roll forward); separate instruction
+    ... --phase preflight-008 --expect-server-fingerprint <sha256>             # 008 gate entry state (READ ONLY, no CLI)
+    ... --phase migrate-008 --expect-server-fingerprint <sha256> [--execute-008]
+                                                 # READ-ONLY dry run; the push only on "EXECUTE 008 ON STAGING"
+    ... --phase validate-008 --expect-server-fingerprint <sha256>              # the post-checks again (READ ONLY)
+    ... --phase revert-008 --expect-server-fingerprint <sha256> --revert-version <UTC> [--execute-revert-008]
+                                                 # undo 008 by a NEW migration; it is undone before 007
 
 Offline rehearsal (P4.4 G-A): `--local-dsn "host=127.0.0.1 port=<p> user=postgres dbname=<db>"` instead of
 --staging-env runs the same phases against a throwaway PostgreSQL on this machine (Supabase stub schemas applied).
@@ -35,7 +41,7 @@ Safety (internpilot.targets): the target comes only from --staging-env (STAGING_
 production denylist) or --local-dsn (this machine only, confirmed on the connection). The production env files are
 never read for credentials. Before any write the database must prove what it is: empty before the baseline, carrying
 the staging marker after it. The Supabase CLI is pinned. Proposals are staged in a temporary project folder under the
-deployment names of db/release/sequence.json (001-006, then 009, then 007); supabase/migrations is never changed. Never `db reset`, `migration repair`, `--include-all` or a force option. Output and evidence never
+deployment names of db/release/sequence.json (001-006, then 009, 007, 008); supabase/migrations is never changed. Never `db reset`, `migration repair`, `--include-all` or a force option. Output and evidence never
 contain passwords, keys or connection strings.
 """
 
@@ -868,6 +874,7 @@ def gc3_files_check(push_entries: list[release.Entry]) -> tuple[bool, Path | Non
 PROBE_TARGETS: dict[str, tuple[Any, str]] = {
     "009": (privprobe.target_009, "proposal 009's matrix"),
     "007": (privprobe.target_007, "proposal 009's matrix plus proposal 007's"),
+    "008": (privprobe.target_008, "proposal 009's matrix plus 007's and 008's"),
 }
 
 
@@ -1132,35 +1139,33 @@ def push_folder_ok(work: Path, entries: list[release.Entry], *, before_push: boo
     same = files == want and all(dbcheck.sha256_file(work / f) == e.sha256 for f, e in zip(want, entries, strict=True))
     return check(("immediately before the push the folder still holds exactly " if before_push else "the push folder holds exactly ")
                  + ", ".join(_history_label(e.name) for e in entries)
-                 + " under their deployment names, byte-identical to their pinned sources (no 008, seed or config)",
+                 + " under their deployment names, byte-identical to their pinned sources (no later proposal, seed or config)",
                  same, ", ".join(Path(f).name for f in files[-2:]))
 
 
-def gd_files_check(revert_version: str | None = None) -> tuple[bool, Path | None, list[release.Entry]]:
-    """The manifest, the pinned sources and the push folder for G-D: the deployed sequence 001-006 + 009, then 007 and,
-    for a revert, 007's rollback under `revert_version`. Returns (ok, push folder, its entries; the last one must be the
-    only pending file). The folder is a temporary one; supabase/migrations is never changed."""
+def files_check(proposal: str, revert_version: str | None = None) -> tuple[bool, Path | None, list[release.Entry]]:
+    """The manifest, the pinned sources and the push folder for one proposal's gate ('007' or '008'): the sequence up
+    to and including it and, for a revert, its rollback under `revert_version`. Returns (ok, push folder, its entries;
+    the last one must be the only pending file). The folder is a temporary one; supabase/migrations is never changed."""
     probs = release.problems()
     ok = check("deployment manifest db/release/sequence.json is sound (order, names, pinned SHA-256 of every source)",
                not probs, "; ".join(probs[:2]))
-    e007, r007 = release.entry("007"), release.entry("007_rollback")
-    ok &= check(f"proposal 007 is the pinned file: {e007.source} SHA-256 {e007.sha256[:16]}…",
-                dbcheck.sha256_file(e007.path()) == e007.sha256)
-    ok &= check(f"its rollback is the pinned file: {r007.source} SHA-256 {r007.sha256[:16]}…",
-                dbcheck.sha256_file(r007.path()) == r007.sha256)
-    ok &= check("the manifest gives 007 a deployment version and pins the statements the CLI records for it (measured offline)",
-                bool(e007.version) and e007.version in release.statement_digests())
+    e, r = release.entry(proposal), release.entry(f"{proposal}_rollback")
+    ok &= check(f"proposal {proposal} is the pinned file: {e.source} SHA-256 {e.sha256[:16]}…", dbcheck.sha256_file(e.path()) == e.sha256)
+    ok &= check(f"its rollback is the pinned file: {r.source} SHA-256 {r.sha256[:16]}…", dbcheck.sha256_file(r.path()) == r.sha256)
+    ok &= check(f"the manifest gives {proposal} a deployment version and pins the statements the CLI records for it (measured offline)",
+                bool(e.version) and e.version in release.statement_digests())
     if not ok:
         return False, None, []
-    entries = [*release.prefix("007"), *([r007.with_version(revert_version)] if revert_version else [])]
+    entries = [*release.prefix(proposal), *([r.with_version(revert_version)] if revert_version else [])]
     work = release.stage(entries)
     ok &= push_folder_ok(work, entries)
     return ok, work, entries
 
 
-def gd_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str) -> bool:
-    """Everything G-D must find once 007 is committed: identity, history, 007's objects and exact grants, and that
-    nothing 001-006 or 009 left has moved. Read-only; needs no file apart from the G-C1 evidence."""
+def identity_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str) -> bool:
+    """The marker of this project and server, the expected server fingerprint, the marker's provenance from the G-C1
+    evidence, and the isolation of the API roles. Read-only."""
     verify(conn, target, "marked")
     fp = server_fingerprint(conn)
     ok = check("the database carries the staging marker of this project and this server", True, marker_ref_of(target)[:4] + "…")
@@ -1171,12 +1176,23 @@ def gd_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence
                 rec is not None and rec.get("bootstrap_id") == info.get("bootstrap_id"), f"{info.get('bootstrap_id')} ({source})")
     for c in boot.api_role_isolation_checks(conn):
         ok &= check(*c)
-    want = [(e.version, e.name) for e in release.prefix("007")]
+    return ok
+
+
+def gd_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str, *,
+                    extra_history: list[tuple[str, str]] | None = None) -> bool:
+    """Everything G-D must find once 007 is committed: identity, history, 007's objects and exact grants, and that
+    nothing 001-006 or 009 left has moved. Read-only; needs no file apart from the G-C1 evidence. It is also the state
+    the 008 gate starts from and, with `extra_history` (008 and its revert as later history rows), the state a
+    roll-forward revert of 008 must leave."""
+    ok = identity_checks(conn, target, ev, expected_fp)
+    want = [(e.version, e.name) for e in release.prefix("007")] + (extra_history or [])
     hist = history_with_digests(conn)
     ok &= check(f"migration history is exactly {', '.join(_history_label(n) for _, n in want)} (versions and names)",
                 [(v, n) for v, n, _ in hist] == want, str([v for v, _, _ in hist]))
     pinned = release.statement_digests()
-    bad = [v for v, _, d in hist if pinned.get(v) != d]
+    reverts = {e.name for e in release.load()["reverts"]}                      # a revert's version is chosen when needed
+    bad = [v for v, n, d in hist if n not in reverts and pinned.get(v) != d]
     ok &= check("the SQL each applied migration ran is byte-identical to the pinned file (CLI-recorded statements, SHA-256), "
                 "007 included", not bad and len(hist) == len(want), f"mismatch: {bad}" if bad else f"{len(hist)} verified")
     for c in dbcheck.verify_007_schema(conn) + dbcheck.verify_007_privileges(conn) + [dbcheck.transitions_match_state_machine(conn)]:
@@ -1245,8 +1261,9 @@ def gd_post_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence,
     before the push; S0b and the whole-database snapshot must be the ones the G-C3 execute evidence recorded."""
     ok = gd_state_checks(conn, target, ev, expected_fp)
     s1 = _as_lists(dbcheck.catalogue_snapshot(conn))
-    ev.save_json(S1_FILE, s1)
     ev.data["S1_digest"] = dbcheck.snapshot_digest(s1)
+    if ok:                      # only an inventory whose state checks passed is ever put on file under this name
+        ev.save_json(S1_FILE, s1)
     rec, source = recorded_009_evidence(ev.dir)
     if check("S0b, the inventory immediately before 007, is on file and is the one the G-C3 execute evidence recorded",
              s0b is not None and rec is not None and dbcheck.snapshot_digest(s0b) == rec.get("S0b_digest"), source):
@@ -1293,7 +1310,7 @@ def phase_preflight_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evid
         say("REFUSED: the database is not the state G-C3 left, or its evidence is missing; nothing was changed")
         return
     gd_record_before(conn, ev)
-    work = gd_files_check()[1]
+    work = files_check("007")[1]
     if work:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1310,7 +1327,7 @@ def phase_migrate_007(conn: Any, target: LocalTarget | StagingTarget, ev: Eviden
     ok = readonly_probe_checks(conn, ev, "authorization_before", target="009")
     ok &= report_all(cli_url_checks(target))
     ok &= cli_version_ok()
-    good, work, entries = gd_files_check()
+    good, work, entries = files_check("007")
     if not (ok and good and work):
         say("REFUSED: a check above failed; nothing was pushed")
         if work:
@@ -1454,7 +1471,7 @@ def phase_revert_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evidenc
                s0b is not None and rec is not None and dbcheck.snapshot_digest(s0b) == rec.get("S0b_digest"), source)
     ok &= report_all(cli_url_checks(target))
     ok &= cli_version_ok()
-    good, work, entries = gd_files_check(revert_version=version)
+    good, work, entries = files_check("007", revert_version=version)
     if not (ok and good and work):
         say("REFUSED: a check above failed; nothing was pushed")
         if work:
@@ -1502,6 +1519,367 @@ def phase_revert_007(conn: Any, target: LocalTarget | StagingTarget, ev: Evidenc
     readonly_probe_checks(conn, ev, "authorization_after_revert", target="009")
 
 
+# ---- the 008 gate: proposal 008, upload verification, on top of 009 and 007 (docs/v2/22 and 23) ---------------------
+G008_BEFORE_SNAPSHOT = "G-008_snapshot_before.json"    # whole-database snapshot immediately before 008
+G008_BEFORE_OUTSIDE = "G-008_outside_before.json"      # everything outside public, immediately before the push
+G008_PLAN = "G-008_plan.json"
+S2_FILE, R0B_FILE = "S2_catalogue.json", "R0b_records.json"
+
+
+def recorded_007_evidence(ev_dir: Path) -> tuple[dict[str, Any] | None, str]:
+    """The newest passing G-D execute evidence in the evidence folder: migrate-007, pushed, no failed check, with the
+    inventory digest S1 and the whole-database digest it recorded after the commit."""
+    for p in sorted(ev_dir.glob("migrate-007_*.json"), reverse=True):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (d.get("phase") == "migrate-007" and d.get("failed") == 0 and d.get("cli_push_output")
+                and d.get("S1_digest") and d.get("snapshot_digest_after")):
+            return d, p.name
+    return None, "no passing G-D execute evidence found"
+
+
+def g008_capability_checks(conn: Any) -> list[tuple[str, bool, str]]:
+    """What 008 needs from the connecting role and from the project, read-only. 008 is the first migration since the
+    baseline that writes where Supabase owns the tables: a policy on storage.objects and three rows of storage.buckets."""
+    def ok(query: str, *args: Any) -> bool:
+        try:
+            with conn.transaction():
+                row = conn.execute(query, args or None).fetchone()
+                return bool(row and row[0])
+        except psycopg.Error:
+            return False
+
+    may_create, how = boot.storage_policy_capability(conn)
+    rls = {r[0]: bool(r[1]) for r in conn.execute("select relname, relrowsecurity from pg_class where oid in "
+                                                  "(to_regclass('storage.objects'), to_regclass('storage.buckets'))").fetchall()}
+    return [
+        (boot.STORAGE_POLICY_CHECK, may_create, how),
+        ("the connecting role may update the limit columns of storage.buckets (file_size_limit, allowed_mime_types)",
+         ok("select has_column_privilege('storage.buckets', 'file_size_limit', 'UPDATE') "
+            "and has_column_privilege('storage.buckets', 'allowed_mime_types', 'UPDATE')"), ""),
+        ("row-level security is on for storage.objects (the delete policy, like 002's policies, depends on it)",
+         rls.get("objects") is True, f"storage.buckets: {'on' if rls.get('buckets') else 'off'}"),
+        ("the signed-in role may read candidate_documents, which the delete policy reads (granted by 009)",
+         ok("select has_table_privilege('authenticated', 'public.candidate_documents', 'SELECT')"), ""),
+        ("require_owner(), is_owner(), log_audit(), auth.uid() and storage.foldername(text) exist",
+         ok("select to_regprocedure('public.require_owner()') is not null and to_regprocedure('public.is_owner()') is not null "
+            "and to_regprocedure('public.log_audit(uuid,text,text,text,uuid,jsonb,text)') is not null "
+            "and to_regprocedure('auth.uid()') is not null and to_regprocedure('storage.foldername(text)') is not null"), ""),
+    ]
+
+
+def g008_entry_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str) -> bool:
+    """The state 008 was prepared for: exactly what G-D left on this project and server, and a project that can take
+    it. Read-only. Without the G-D execute evidence it refuses; it never records the current state as the reference."""
+    ok = gd_state_checks(conn, target, ev, expected_fp)
+    rec, source = recorded_007_evidence(ev.dir)
+    whole = dbcheck.snapshot_digest(connect_snapshot(conn))
+    s1 = dbcheck.snapshot_digest(_as_lists(dbcheck.catalogue_snapshot(conn)))
+    ok &= check("the G-D execute evidence is in the evidence folder (migrate-007: pushed, every check passed)", rec is not None, source)
+    ok &= check("nothing changed since G-D: the whole-database snapshot equals the one in the G-D execute evidence",
+                rec is not None and rec.get("snapshot_digest_after") == whole, f"{whole[:12]}…")
+    ok &= check("nothing changed since G-D: the schema inventory with its grants equals S1 in the G-D execute evidence",
+                rec is not None and rec.get("S1_digest") == s1, f"{s1[:12]}…")
+    ok &= check(*dbcheck.no_008_objects(conn))
+    e008, last = release.entry("008"), release.prefix("007")[-1]
+    ok &= check(f"008's approved deployment version {e008.version} is later than every applied version ({last.version})",
+                bool(e008.version) and str(e008.version) > str(last.version))
+    for c in g008_capability_checks(conn):
+        ok &= check(*c)
+    return ok
+
+
+def plan_008() -> dict[str, Any]:
+    """What 008 will add, stated without executing it."""
+    e = release.entry("008")
+    return {"deployment_file": e.filename if e.version else None, "source": e.source, "sha256": e.sha256,
+            "function": dbcheck.FUNCTION_008, "policy": ".".join(dbcheck.POLICY_008), "grants": dbcheck.expected_008_grants(),
+            "buckets_after": dbcheck.BUCKETS_AFTER_008, "inventory_rows": {k: len(v) for k, v in dbcheck.expected_008().items()},
+            "outside_public": "one policy on storage.objects and the limits on three storage.buckets rows; nothing else",
+            "unchanged": "every object and grant of 001-006 and 007, every default privilege, all data"}
+
+
+def g008_record_before(conn: Any, ev: Evidence) -> tuple[dict[str, Any], Any, dict[str, list[Any]]]:
+    """Read-only: put on file what the later comparisons need, as it is immediately before 008. The entry checks have
+    just shown that the inventory is S1 as G-D recorded it, so it is saved under that name."""
+    before = connect_snapshot(conn)
+    s1 = _as_lists(dbcheck.catalogue_snapshot(conn))
+    r0 = dbcheck.records_fingerprint(conn)
+    plan = plan_008()
+    ev.save_json(G008_BEFORE_SNAPSHOT, before)
+    ev.save_json(S1_FILE, s1)
+    ev.save_json(R0B_FILE, r0)
+    ev.save_json(G008_PLAN, plan)
+    summary = {"functions": 1, "policies_on_storage_objects": 1, "grants": len(plan["grants"]), "buckets_with_limits": len(plan["buckets_after"]),
+               "inventory_rows": sum(plan["inventory_rows"].values())}
+    ev.data.update(snapshot_digest_before=dbcheck.snapshot_digest(before), S1_digest=dbcheck.snapshot_digest(s1), plan_summary=summary)
+    say(f"  plan (not executed): 008 adds 1 function, 1 delete policy on storage.objects and {summary['grants']} grant, and sets limits on "
+        f"{summary['buckets_with_limits']} bucket rows; nothing existing changes (details: {G008_PLAN})")
+    return before, s1, r0
+
+
+def g008_state_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str) -> bool:
+    """Everything the 008 gate must find once 008 is committed: identity, history, 008's objects exactly as rehearsed,
+    and that nothing 001-006, 009 or 007 left has moved. Read-only."""
+    ok = identity_checks(conn, target, ev, expected_fp)
+    want = [(e.version, e.name) for e in release.prefix("008")]
+    hist = history_with_digests(conn)
+    ok &= check(f"migration history is exactly {', '.join(_history_label(n) for _, n in want)} (versions and names)",
+                [(v, n) for v, n, _ in hist] == want, str([v for v, _, _ in hist]))
+    pinned = release.statement_digests()
+    bad = [v for v, _, d in hist if pinned.get(v) != d]
+    ok &= check("the SQL each applied migration ran is byte-identical to the pinned file (CLI-recorded statements, SHA-256), "
+                "008 included", not bad and len(hist) == len(want), f"mismatch: {bad}" if bad else f"{len(hist)} verified")
+    for c in dbcheck.verify_008(conn):
+        ok &= check(*c)
+    for c in dbcheck.verify_007_schema(conn) + dbcheck.verify_007_privileges(conn) + [dbcheck.transitions_match_state_machine(conn)]:
+        ok &= check(*c)
+    grants = ("table_grants", "column_grants", "function_grants")
+    exp = expected_baseline()
+    rest = dbcheck.without_008(dbcheck.without_007(_as_lists(dbcheck.catalogue_snapshot(conn))))
+    diff = dbcheck.snapshot_diff({k: v for k, v in exp["catalogue"].items() if k not in grants},
+                                 {k: v for k, v in rest.items() if k not in grants})
+    ok &= check("apart from 007's and 008's own objects the schema inventory equals the G-C2 baseline (grants aside)", not diff, "; ".join(diff[:3]))
+    acl_rest, acl_007 = dbcheck.split_007_acl(privileges.acl_snapshot(conn))
+    acl_rest, acl_008 = dbcheck.split_008_acl(acl_rest)
+    ok &= check("exact grants on everything 001-006 created still equal the rehearsed result of 009",
+                _sorted_rows(acl_rest) == _sorted_rows(json.loads(ACL_AFTER_009.read_text(encoding="utf-8"))))
+    ok &= check("exact grants on 007's objects are still the 29 reviewed ones", acl_007 == dbcheck.expected_007_grants(), f"{len(acl_007)} found")
+    ok &= check("exact grants on 008's function: EXECUTE for authenticated, nothing else", acl_008 == dbcheck.expected_008_grants(), str(acl_008))
+    m = privileges.matrix(conn)
+    aud = privileges.audit(m, privileges.TARGET_008)
+    ok &= check("privilege matrix is exactly proposal 009's plus 007's plus 008's (audit empty)", not aud, "; ".join(aud[:3]))
+    ok &= check("only the reviewed exposure remains (anon EXECUTE is_owner())",
+                privileges.exposures(m) == list(privileges.ACCEPTED_EXPOSURES_009), str(privileges.exposures(m))[:160])
+    ok &= check("grant model is still '009' (the browser reads, no API role can TRUNCATE)", privileges.grant_model(conn) == "009")
+    ok &= check("schema public privileges unchanged (USAGE only, Supabase-managed)", m["schema"] == measured_2026()["public_schema_privileges"],
+                str(m["schema"]))
+    ok &= check("every default-privilege entry is unchanged (24 entries, text for text; postgres's table defaults in public "
+                "keep only the owner)", live_default_acl(conn) == expected_default_acl(True))
+    ok &= check(*dbcheck.only_reference_rows(conn))
+    users = conn.execute("select count(*) from auth.users").fetchone()[0]
+    objects = conn.execute("select count(*) from storage.objects").fetchone()[0]
+    ok &= check("no auth users and no storage objects", users == 0 and objects == 0, f"users={users} objects={objects}")
+    return ok
+
+
+def expected_changes_for_008(before: dict[str, Any]) -> dict[str, dict[str, list[Any]]]:
+    """What 008 may change in the terms of the connect snapshot: one more function in public and one more policy, on
+    storage.objects. The bucket limits are not part of that snapshot; they are compared row by row."""
+    want: dict[str, Any] = json.loads(json.dumps(before))
+    fn = {r[0]: int(r[1]) for r in want["functions"]}
+    fn["public"] = fn.get("public", 0) + 1
+    want["functions"] = [[a, n] for a, n in fn.items()]
+    want["policies"] = [*want["policies"], list(dbcheck.POLICY_008)]
+    return snapshot_changes(before, want)
+
+
+def g008_post_checks(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, expected_fp: str, *,
+                     before: dict[str, Any] | None, outside0: dict[str, list[list[Any]]] | None, s1: Any,
+                     r0: dict[str, list[Any]] | None) -> bool:
+    """The 008 post-checks (docs/v2/22, section 5). `before`, `outside0`, `s1` and `r0` were put on file immediately
+    before the push; S1 and the whole-database snapshot must be the ones the G-D execute evidence recorded."""
+    ok = g008_state_checks(conn, target, ev, expected_fp)
+    s2 = _as_lists(dbcheck.catalogue_snapshot(conn))
+    ev.data["S2_digest"] = dbcheck.snapshot_digest(s2)
+    if ok:                      # only an inventory whose state checks passed is ever put on file under this name
+        ev.save_json(S2_FILE, s2)
+    rec, source = recorded_007_evidence(ev.dir)
+    rest, own = dbcheck.split_008(s2)
+    same = rec is not None and dbcheck.snapshot_digest(rest) == rec.get("S1_digest")
+    diff = dbcheck.snapshot_diff(s1, rest) if not same and s1 is not None else []
+    ok &= check("nothing outside 008 changed: S2 minus 008's objects is S1 as the G-D execute evidence recorded it (grants included)",
+                same, "; ".join(diff[:3]) or source)
+    ok &= check("what 008 added to the inventory equals the rehearsed rows: one function, its three grant rows, one policy",
+                own == dbcheck.expected_008(), str({k: len(v) for k, v in own.items()}))
+    after = connect_snapshot(conn)
+    ev.data["snapshot_digest_after"] = dbcheck.snapshot_digest(after)
+    if check("the whole-database snapshot taken immediately before 008 is on file and equals the G-D execute evidence",
+             before is not None and rec is not None and dbcheck.snapshot_digest(before) == rec.get("snapshot_digest_after"), source):
+        assert before is not None
+        changes = snapshot_changes(before, after)
+        ev.data["changes"] = changes
+        ok &= check("whole-database comparison: the only changes are one more function in public and one more policy, on "
+                    "storage.objects; roles, extensions, default privileges, event triggers, publications, other schemas, "
+                    "buckets, objects and users unchanged", changes == expected_changes_for_008(before), json.dumps(changes)[:200])
+    else:
+        ok = False
+    if check("the snapshot of everything outside public, taken immediately before the push, is on file", outside0 is not None,
+             G008_BEFORE_OUTSIDE):
+        assert outside0 is not None
+        want = {**outside0, "policies_outside": [*outside0.get("policies_outside", []), *dbcheck.expected_008()["policies"]]}
+        od = privprobe.snapshot_differences(want, _as_lists(privprobe.outside_snapshot(conn)))
+        ok &= check("outside public the only change is the one reviewed policy on storage.objects (every schema's privileges, "
+                    "Supabase schemas, roles, memberships, other defaults and other policies unchanged)", not od, "; ".join(od[:2]))
+    else:
+        ok = False
+    if check("the record fingerprints taken before 008 are on file", r0 is not None, R0B_FILE):
+        assert r0 is not None
+        r1 = dbcheck.records_fingerprint(conn)
+        changed = [t for t in r0 if list(r0[t]) != list(r1.get(t, []))]
+        ok &= check("existing candidate and application records unchanged", not changed, ", ".join(changed))
+    else:
+        ok = False
+    ok &= readonly_probe_checks(conn, ev, "authorization_after", target="008")
+    return ok
+
+
+def phase_preflight_008(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, *, expected_fp: str) -> None:
+    say("## preflight-008 (entry state of the 008 gate: read-only, the CLI is not started)")
+    if not session_read_only(conn, "this session is read-only (the server refuses any write, DDL included)"):
+        return
+    if not g008_entry_checks(conn, target, ev, expected_fp):
+        say("REFUSED: the database is not the state G-D left, its evidence is missing, or the project cannot take 008; nothing was changed")
+        return
+    g008_record_before(conn, ev)
+    work = files_check("008")[1]
+    if work:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def phase_migrate_008(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str) -> None:
+    say("## migrate-008 (proposal 008, upload verification)" + ("" if execute else " — read-only dry run"))
+    if not execute and not session_read_only(conn, "dry run: this session is read-only (the server refuses any write, DDL included)"):
+        return
+    if not g008_entry_checks(conn, target, ev, expected_fp):
+        say("REFUSED: the database is not the state G-D left, its evidence is missing, or the project cannot take 008; nothing was changed")
+        return
+    before, s1, r0 = g008_record_before(conn, ev)
+    acl = privileges.acl_snapshot(conn)
+    ok = readonly_probe_checks(conn, ev, "authorization_before", target="007")
+    ok &= report_all(cli_url_checks(target))
+    ok &= cli_version_ok()
+    good, work, entries = files_check("008")
+    if not (ok and good and work):
+        say("REFUSED: a check above failed; nothing was pushed")
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+        return
+    name = entries[-1].filename
+    try:
+        code, out = push(target.dsn, work, dry_run=True)
+        ev.data["cli_dry_run_output"] = out.strip()[-3000:]
+        if not check(f"CLI dry run lists exactly one pending migration: {name}", code == 0 and parse_pending(out) == [name],
+                     f"exit {code} pending={parse_pending(out)}"):
+            say("    " + out.strip().replace("\n", "\n    ")[:1500])
+            return
+        if not execute:
+            check("the dry run changed nothing: whole-database snapshot, schema inventory, exact grants and bucket rows as before",
+                  dbcheck.snapshot_digest(connect_snapshot(conn)) == ev.data["snapshot_digest_before"]
+                  and dbcheck.snapshot_digest(_as_lists(dbcheck.catalogue_snapshot(conn))) == ev.data["S1_digest"]
+                  and _sorted_rows(privileges.acl_snapshot(conn)) == _sorted_rows(acl) and dbcheck.buckets(conn) == dbcheck.BUCKETS_BEFORE_008)
+            say("  (read-only dry run only; the owner's instruction 'EXECUTE 008 ON STAGING' is needed for --execute-008)")
+            return
+        outside0 = _as_lists(privprobe.outside_snapshot(conn))
+        ev.save_json(G008_BEFORE_OUTSIDE, outside0)
+        say("## repeated immediately before the push")
+        again = g008_entry_checks(conn, target, ev, expected_fp)
+        again &= report_all(cli_url_checks(target))
+        again &= cli_version_ok()
+        again &= push_folder_ok(work, entries, before_push=True)
+        if not again:
+            say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
+            return
+        code, out = push(target.dsn, work, dry_run=False)
+        ev.data["cli_push_output"] = out.strip()[-4000:]
+        if not check("supabase db push --yes exit 0 (008 with its post-check in one transaction)", code == 0, f"exit {code}"):
+            say("    " + out.strip().replace("\n", "\n    ")[:1500])
+            hist = [v for v, _, _ in history_with_digests(conn)]
+            found = dbcheck.no_008_objects(conn)
+            check("nothing was committed: history still ends at 007, no 008 object exists, the buckets have no limits and the "
+                  "grants are unchanged (the file is one transaction)", hist == [e.version for e in release.prefix("007")] and found[1]
+                  and _sorted_rows(privileges.acl_snapshot(conn)) == _sorted_rows(acl), f"{hist[-1:]} {found[2]}")
+            say("  STOP: preserve this evidence; no automatic retry, reset or rollback (docs/v2/22, section 6)")
+            return
+        code, out = push(target.dsn, work, dry_run=True)
+        check("second dry run: nothing pending", code == 0 and parse_pending(out) == [], f"pending={parse_pending(out)}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("## post-checks (after commit)")
+    g008_post_checks(conn, target, ev, expected_fp, before=before, outside0=outside0, s1=s1, r0=r0)
+
+
+def phase_validate_008(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, *, expected_fp: str) -> None:
+    say("## validate-008 (post-checks of the 008 gate, read-only; compares with the files written immediately before the push)")
+    if not session_read_only(conn, "this session is read-only (validate-008 changes nothing)"):
+        return
+    g008_post_checks(conn, target, ev, expected_fp, before=ev.load_json(G008_BEFORE_SNAPSHOT),
+                     outside0=ev.load_json(G008_BEFORE_OUTSIDE), s1=ev.load_json(S1_FILE), r0=ev.load_json(R0B_FILE))
+
+
+def phase_revert_008(conn: Any, target: LocalTarget | StagingTarget, ev: Evidence, execute: bool, *, expected_fp: str,
+                     version: str) -> None:
+    """Undo 008 by rolling forward: its compensating script pushed as a new migration with a later version, so the CLI
+    history stays a true record (no migration repair). It drops the function and the policy and clears the bucket
+    limits; rows already marked failed stay failed. The state check requires an empty project, as everywhere in this
+    gate. 008 is undone before 007: revert-007 refuses while 008 is applied."""
+    say("## revert-008 (undo proposal 008 by a new migration)" + ("" if execute else " — read-only dry run"))
+    if not execute and not session_read_only(conn, "dry run: this session is read-only"):
+        return
+    last = max((v for v, _, _ in history_with_digests(conn)), default="")
+    if not check(f"--revert-version {version} is a 14-digit UTC version later than every applied one ({last})",
+                 bool(re.fullmatch(r"\d{14}", version)) and version > last):
+        return
+    if not g008_state_checks(conn, target, ev, expected_fp):
+        say("REFUSED: the database is not in the state 008 leaves; nothing was changed")
+        return
+    rec, source = recorded_007_evidence(ev.dir)
+    now = dbcheck.without_008(_as_lists(dbcheck.catalogue_snapshot(conn)))
+    ok = check("minus 008's objects the inventory is S1 as the G-D execute evidence recorded it: the state the revert must restore",
+               rec is not None and dbcheck.snapshot_digest(now) == rec.get("S1_digest"), source)
+    ok &= report_all(cli_url_checks(target))
+    ok &= cli_version_ok()
+    good, work, entries = files_check("008", revert_version=version)
+    if not (ok and good and work):
+        say("REFUSED: a check above failed; nothing was pushed")
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+        return
+    name = entries[-1].filename
+    before = connect_snapshot(conn)
+    try:
+        code, out = push(target.dsn, work, dry_run=True)
+        if not check(f"CLI dry run lists exactly one pending migration: {name}", code == 0 and parse_pending(out) == [name],
+                     f"exit {code} pending={parse_pending(out)}"):
+            return
+        if not execute:
+            check("the dry run changed nothing", dbcheck.snapshot_digest(connect_snapshot(conn)) == dbcheck.snapshot_digest(before)
+                  and dbcheck.buckets(conn) == dbcheck.BUCKETS_AFTER_008)
+            say("  (read-only dry run only; a separate owner instruction is needed for --execute-revert-008)")
+            return
+        say("## repeated immediately before the push")
+        again = g008_state_checks(conn, target, ev, expected_fp)
+        again &= report_all(cli_url_checks(target))
+        again &= cli_version_ok()
+        again &= push_folder_ok(work, entries, before_push=True)
+        if not again:
+            say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
+            return
+        code, out = push(target.dsn, work, dry_run=False)
+        ev.data["cli_push_output"] = out.strip()[-4000:]
+        if not check("supabase db push --yes exit 0 (the revert in one transaction)", code == 0, f"exit {code}"):
+            say("    " + out.strip().replace("\n", "\n    ")[:1500])
+            say("  STOP: preserve this evidence; nothing was committed if the push failed (one transaction)")
+            return
+        code, out = push(target.dsn, work, dry_run=True)
+        check("second dry run: nothing pending", code == 0 and parse_pending(out) == [], f"pending={parse_pending(out)}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("## post-checks (after commit)")
+    e008, r008 = release.entry("008"), release.entry("008_rollback")
+    gd_state_checks(conn, target, ev, expected_fp, extra_history=[(str(e008.version), e008.name), (version, r008.name)])
+    assert rec is not None
+    check(*dbcheck.no_008_objects(conn))
+    after = _as_lists(dbcheck.catalogue_snapshot(conn))
+    check("after the revert the schema inventory with its grants is S1 again (the digest in the G-D execute evidence)",
+          dbcheck.snapshot_digest(after) == rec.get("S1_digest"), "; ".join(dbcheck.snapshot_diff(now, after)[:3]))
+    check("whole-database comparison: back to the snapshot the G-D execute evidence recorded",
+          dbcheck.snapshot_digest(connect_snapshot(conn)) == rec.get("snapshot_digest_after"))
+    readonly_probe_checks(conn, ev, "authorization_after_revert", target="007")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--staging-env", help="explicit staging env file (STAGING_* names), owner-approved")
@@ -1510,7 +1888,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--local-dsn", help="offline rehearsal against a throwaway PostgreSQL on this machine")
     ap.add_argument("--phase", required=True, choices=["connect", "bootstrap-marker", "rollback-marker", "baseline", "privileges-009",
                                                       "revert-009", "preflight-007", "migrate-007", "validate-007",
-                                                      "rehearse-rollback-007", "revert-007"])
+                                                      "rehearse-rollback-007", "revert-007", "preflight-008", "migrate-008",
+                                                      "validate-008", "revert-008"])
     ap.add_argument("--expect-server-fingerprint", help="SHA-256 of the server's system identifier, from the G-B evidence "
                     "(required for every phase except connect)")
     ap.add_argument("--execute-bootstrap", action="store_true", help="create the marker (owner's 'EXECUTE STAGING BOOTSTRAP')")
@@ -1520,11 +1899,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--resume-baseline", action="store_true", help="finish a push that stopped part-way (remaining files only)")
     ap.add_argument("--execute-009", action="store_true", help="push 009 (owner's 'EXECUTE STAGING PRIVILEGE HARDENING')")
     ap.add_argument("--execute-revert-009", action="store_true", help="push the 009 rollback as a new migration (separate instruction)")
-    ap.add_argument("--revert-version", help="14-digit UTC version for the revert migration (revert-009, revert-007)")
+    ap.add_argument("--revert-version", help="14-digit UTC version for the revert migration (revert-009, revert-007, revert-008)")
     ap.add_argument("--execute-007", action="store_true", help="push 007 (owner's 'EXECUTE 007 ON STAGING')")
     ap.add_argument("--rolled-back-ddl", action="store_true", help="rehearse-rollback-007: also run the compensating script and "
                     "a re-apply of 007, each inside a transaction that is always rolled back (on staging: the owner's separate approval)")
     ap.add_argument("--execute-revert-007", action="store_true", help="push the 007 rollback as a new migration (separate instruction)")
+    ap.add_argument("--execute-008", action="store_true", help="push 008 (owner's 'EXECUTE 008 ON STAGING')")
+    ap.add_argument("--execute-revert-008", action="store_true", help="push the 008 rollback as a new migration (separate instruction)")
     ap.add_argument("--evidence-dir", help="default: <repo root>/private/internpilot2/staging_evidence")
     a = ap.parse_args(argv)
     RESULTS.clear(); LINES.clear(); SECRETS.clear()
@@ -1537,12 +1918,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     say(f"target: {target.label()}")
     fp_phases = ("bootstrap-marker", "rollback-marker", "baseline", "privileges-009", "revert-009", "preflight-007",
-                 "migrate-007", "validate-007", "rehearse-rollback-007", "revert-007")
+                 "migrate-007", "validate-007", "rehearse-rollback-007", "revert-007", "preflight-008", "migrate-008",
+                 "validate-008", "revert-008")
     fp = (a.expect_server_fingerprint or "").strip().lower()
     if a.phase in fp_phases and not re.fullmatch(r"[0-9a-f]{64}", fp):
         say("REFUSED: --expect-server-fingerprint <64 hex characters> is required for this phase (G-B evidence)")
         return 2
-    if a.phase in ("revert-009", "revert-007") and not a.revert_version:
+    if a.phase in ("revert-009", "revert-007", "revert-008") and not a.revert_version:
         say("REFUSED: --revert-version <14-digit UTC version, later than every applied migration> is required")
         return 2
     if a.phase == "rollback-marker" and not a.bootstrap_id:
@@ -1551,8 +1933,9 @@ def main(argv: list[str] | None = None) -> int:
     misplaced = [f for f, ph in (("--execute-bootstrap", ("bootstrap-marker",)), ("--execute-rollback", ("rollback-marker",)),
                                  ("--execute-baseline", ("baseline",)), ("--resume-baseline", ("baseline",)),
                                  ("--execute-009", ("privileges-009",)), ("--execute-revert-009", ("revert-009",)),
-                                 ("--revert-version", ("revert-009", "revert-007")), ("--execute-007", ("migrate-007",)),
-                                 ("--rolled-back-ddl", ("rehearse-rollback-007",)), ("--execute-revert-007", ("revert-007",)))
+                                 ("--revert-version", ("revert-009", "revert-007", "revert-008")), ("--execute-007", ("migrate-007",)),
+                                 ("--rolled-back-ddl", ("rehearse-rollback-007",)), ("--execute-revert-007", ("revert-007",)),
+                                 ("--execute-008", ("migrate-008",)), ("--execute-revert-008", ("revert-008",)))
                  if getattr(a, f[2:].replace("-", "_")) and a.phase not in ph]
     if misplaced:
         say(f"REFUSED: {', '.join(misplaced)} does not belong to --phase {a.phase}")
@@ -1616,6 +1999,14 @@ def main(argv: list[str] | None = None) -> int:
                 phase_rehearse_rollback(conn, target, ev, expected_fp=fp, rolled_back_ddl=a.rolled_back_ddl)
             elif a.phase == "revert-007":
                 phase_revert_007(conn, target, ev, a.execute_revert_007, expected_fp=fp, version=a.revert_version)
+            elif a.phase == "preflight-008":
+                phase_preflight_008(conn, target, ev, expected_fp=fp)
+            elif a.phase == "migrate-008":
+                phase_migrate_008(conn, target, ev, a.execute_008, expected_fp=fp)
+            elif a.phase == "validate-008":
+                phase_validate_008(conn, target, ev, expected_fp=fp)
+            elif a.phase == "revert-008":
+                phase_revert_008(conn, target, ev, a.execute_revert_008, expected_fp=fp, version=a.revert_version)
     except TargetRefused as e:
         say(f"REFUSED: {e}")
         ev.data["refused"] = str(e)

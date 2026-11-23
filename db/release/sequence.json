@@ -1,5 +1,5 @@
 {
- "about": "InternPilot deployment sequence (P4.4 G-C3, G-D). Proposal ids (NNN_slug) are stable names; the 14-digit UTC version is the deployment order, assigned when a proposal is approved and always later than every version already deployed. Deployment file name: <version>_<name>.sql; the Supabase CLI history row is (version, name). Files are staged byte-identical from 'source' into a temporary push folder; supabase/migrations keeps 001-006 until the production decision. Never 'db push --include-all', never 'migration repair' to reorder. See docs/v2/17. 'sequence' is the approved order: entries are applied one gate at a time, and 'status' says how far staging is. A revert is a new migration with a later version, chosen when it is needed.",
+ "about": "InternPilot deployment sequence (P4.4 G-C3, G-D, 008). Proposal ids (NNN_slug) are stable names; the 14-digit UTC version is the deployment order, assigned when a proposal is approved and always later than every version already deployed. Deployment file name: <version>_<name>.sql; the Supabase CLI history row is (version, name). Files are staged byte-identical from 'source' into a temporary push folder; supabase/migrations keeps 001-006 until the production decision. Never 'db push --include-all', never 'migration repair' to reorder. See docs/v2/17. 'sequence' is the approved order: entries are applied one gate at a time, and 'status' says how far staging is. A revert is a new migration with a later version, chosen when it is needed.",
  "sequence": [
   {
    "id": "001",
@@ -72,18 +72,18 @@
    "sha256": "c98959387730fea352886f36fdd135630356a98c5a55bbdbc17f404f8e239ab8",
    "status": "applied on staging (G-D, 23 Nov 2026); not applied to the live project",
    "cli_statements_sha256": "a39a7839e13e66ef878c2edadc4fdb84eb7f5dbbfe9f7534c0a213e1c3d135b4"
-  }
- ],
- "planned": [
+  },
   {
    "id": "008",
    "name": "008_upload_verification",
+   "version": "20261123070000",
    "source": "db/proposals/008_upload_verification.proposed.sql",
    "sha256": "6e65e2a48706205dfb51b51948880f89168b1cdf7bdfe2806c6a3e683fe56df3",
-   "after": "007",
-   "status": "separate decision; version assigned on approval, later than 007's"
+   "status": "next: 008 gate (owner instruction EXECUTE 008 ON STAGING); not applied anywhere",
+   "cli_statements_sha256": "26b4ad807e05f7f4a34308165f2ea8b937d882b2a236fcd9267f83b4cd2796c8"
   }
  ],
+ "planned": [],
  "reverts": [
   {
    "id": "009_rollback",
@@ -100,6 +100,14 @@
    "sha256": "c1a60c914002443c20310df82602928ec8a71d41f794804f0737b1bd3d74946c",
    "reverts": "007",
    "status": "only if 007 must be undone on staging: pushed as a new migration with a later version (roll forward); it refuses while an owner-confirmed submission is recorded"
+  },
+  {
+   "id": "008_rollback",
+   "name": "008_rollback",
+   "source": "db/proposals/008_rollback.proposed.sql",
+   "sha256": "f1dfd94c92ff17cb5e145ec84cf93f59e02b6f0b761626332855b03d8aa9b450",
+   "reverts": "008",
+   "status": "only if 008 must be undone on staging: pushed as a new migration with a later version (roll forward); rows already marked failed stay failed"
   }
  ]
 }

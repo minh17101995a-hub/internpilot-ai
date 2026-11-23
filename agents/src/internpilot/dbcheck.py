@@ -8,6 +8,7 @@ the caller uses deliberately (inside a transaction it controls).
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterable
 from pathlib import Path
@@ -324,6 +325,127 @@ def split_007_acl(acl: Iterable[Iterable[Any]]) -> tuple[list[list[Any]], list[l
         else:
             rest.append([kind, obj, grantee, priv, grantable])
     return rest, sorted(seven)
+
+
+# ---- proposal 008: upload verification (docs/v2/22) -----------------------------------------------------------------
+PROPOSAL_008 = REPO / "db" / "proposals" / "008_upload_verification.proposed.sql"
+ROLLBACK_008 = REPO / "db" / "proposals" / "008_rollback.proposed.sql"
+FUNCTION_008 = "reject_candidate_document(uuid,text)"
+POLICY_008 = ("storage", "objects", "owner_delete_unverified_objects")
+UPLOAD_LIMIT_BYTES = 10485760
+_PDF, _DOCX = "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+BUCKETS_SQL = "select id, public, file_size_limit, allowed_mime_types from storage.buckets order by id"
+BUCKETS_BEFORE_008 = [["application-receipts", False, None, None], ["candidate-originals", False, None, None],
+                      ["tailored-resumes", False, None, None]]
+BUCKETS_AFTER_008 = [["application-receipts", False, UPLOAD_LIMIT_BYTES, [_PDF, _DOCX, "image/png", "image/jpeg"]],
+                     ["candidate-originals", False, UPLOAD_LIMIT_BYTES, [_PDF, _DOCX]],
+                     ["tailored-resumes", False, UPLOAD_LIMIT_BYTES, [_PDF, _DOCX]]]
+# What 008 adds to the schema inventory, recorded from the offline rehearsal (scripts/g008_rehearsal.py
+# --write-expected): its function row (body digest, SECURITY DEFINER, search path), the function's grant rows and its
+# policy on storage.objects with the definition as PostgreSQL stores it. A test keeps the file current.
+EXPECTED_008 = REPO / "agents" / "src" / "internpilot" / "data" / "inventory_008_2026.json"
+
+
+def staged_008_name() -> str:
+    """`<version>_008_upload_verification.sql`, the version approved for the 008 gate in db/release/sequence.json."""
+    from internpilot import release
+
+    return release.entry("008").filename
+
+
+def buckets(conn: Any) -> list[list[Any]]:
+    """The storage buckets with their limits (three rows on a project with 002 applied)."""
+    return [list(r) for r in _rows(conn, BUCKETS_SQL)]
+
+
+def split_008(snap: dict[str, list[Any]]) -> tuple[dict[str, list[Any]], dict[str, list[Any]]]:
+    """A schema inventory split in two: everything except 008's objects, and 008's own rows (its function, the
+    function's grant rows, its policy on storage.objects)."""
+    name = FUNCTION_008.split("(", 1)[0]
+
+    def mine(kind: str, row: Any) -> bool:
+        if kind in ("functions", "function_grants"):
+            return str(row[0]).split("(", 1)[0] == name
+        return kind == "policies" and tuple(row[:3]) == POLICY_008
+
+    rest = {k: [r for r in rows if not mine(k, r)] for k, rows in snap.items()}
+    own = {k: [r for r in rows if mine(k, r)] for k, rows in snap.items()}
+    return rest, {k: v for k, v in own.items() if v}
+
+
+def without_008(snap: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    return split_008(snap)[0]
+
+
+def expected_008() -> dict[str, list[Any]]:
+    data: dict[str, list[Any]] = json.loads(EXPECTED_008.read_text(encoding="utf-8"))
+    return data
+
+
+def expected_008_grants() -> list[list[str]]:
+    """The one grant 008 leaves PUBLIC and the API roles: EXECUTE on its function for the signed-in owner's role."""
+    return [["function", f"public.{FUNCTION_008.split('(', 1)[0]}", "authenticated", "EXECUTE"]]
+
+
+def split_008_acl(acl: Iterable[Iterable[Any]]) -> tuple[list[list[Any]], list[list[str]]]:
+    """An exact-grant snapshot split in two: the rows on everything else, exactly as given, and the rows on 008's
+    function in the shape of expected_008_grants() (a grant option stays visible)."""
+    want = f"public.{FUNCTION_008.split('(', 1)[0]}"
+    rest: list[list[Any]] = []
+    eight: list[list[str]] = []
+    for row in acl:
+        kind, obj, grantee, priv, grantable = list(row)
+        if kind == "function" and str(obj).split("(", 1)[0] == want:
+            eight.append([str(kind), want, str(grantee), str(priv) + (" WITH GRANT OPTION" if grantable else "")])
+        else:
+            rest.append([kind, obj, grantee, priv, grantable])
+    return rest, sorted(eight)
+
+
+def objects_present_008(conn: Any) -> dict[str, bool]:
+    return {
+        f"function {FUNCTION_008}": bool(_one(conn, "select to_regprocedure(%s) is not null", (f"public.{FUNCTION_008}",))),
+        f"policy {POLICY_008[2]} on storage.objects": bool(_one(
+            conn, "select exists (select 1 from pg_policies where schemaname = %s and tablename = %s and policyname = %s)", POLICY_008)),
+        "bucket limits": buckets(conn) != BUCKETS_BEFORE_008,
+    }
+
+
+def no_008_objects(conn: Any) -> Check:
+    found = [k for k, v in objects_present_008(conn).items() if v]
+    return ("proposal 008 is not applied: no function, no delete policy, the three private buckets without limits",
+            not found, ", ".join(found))
+
+
+def verify_008(conn: Any) -> list[Check]:
+    """What 008 must leave: its function as reviewed and callable by the signed-in owner's role only, its delete policy
+    with the rehearsed definition, and the three bucket rows with the reviewed limits. Read-only."""
+    checks: list[Check] = []
+    exp = expected_008()
+    own = split_008(json.loads(json.dumps(catalogue_snapshot(conn), default=str)))[1]
+    row = _rows(conn, """select p.prosecdef, coalesce(array_to_string(p.proconfig, ','), ''), pg_get_userbyid(p.proowner),
+                                pg_get_userbyid((select relowner from pg_class where oid = 'public.app_owner'::regclass))
+                           from pg_proc p where p.oid = to_regprocedure(%s)""", (f"public.{FUNCTION_008}",))
+    ok = bool(row) and row[0][0] is True and row[0][1] == "search_path=public, pg_temp" and row[0][2] == row[0][3]
+    checks.append((f"{FUNCTION_008} exists, is SECURITY DEFINER with search_path=public, pg_temp and belongs to the table owner",
+                   ok, str(list(row[0])) if row else "missing"))
+    checks.append(("its body is the reviewed one (same source digest as the rehearsal)", own.get("functions") == exp["functions"],
+                   str([r[1] for r in own.get("functions", [])])[:60]))
+    ex = {r: bool(_one(conn, "select has_function_privilege(%s, %s, 'execute')", (r, f"public.{FUNCTION_008}"))) if row else None
+          for r in ("public", "anon", "authenticated", "service_role")}
+    checks.append((f"execute {FUNCTION_008}: authenticated only", ex == {"public": False, "anon": False, "authenticated": True,
+                                                                         "service_role": False}, str(ex)))
+    pol = own.get("policies", [])
+    checks.append((f"policy {POLICY_008[2]} exists on storage.objects: DELETE, authenticated only",
+                   len(pol) == 1 and list(pol[0][3:5]) == ["DELETE", "authenticated"], str([p[3:5] for p in pol])))
+    checks.append(("the policy's definition equals the rehearsed one (owner's folder, two buckets, pending or failed rows only)",
+                   pol == exp["policies"], ""))
+    deleting = [r[0] for r in _rows(conn, "select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' "
+                                          "and cmd in ('DELETE', 'ALL') order by 1")]
+    checks.append(("it is the only policy that lets anyone delete from storage.objects", deleting == [POLICY_008[2]], str(deleting)))
+    checks.append(("the three private buckets carry the reviewed limits (10,485,760 bytes; PDF and DOCX; PNG and JPEG for receipts)",
+                   buckets(conn) == BUCKETS_AFTER_008, str([b[:3] for b in buckets(conn)])))
+    return checks
 
 
 def transition_count() -> int:

@@ -249,6 +249,13 @@ TARGET_007: dict[str, Any] = {
     "rls_required": True,
 }
 
+# ---- proposal 008 on top of 009 and 007: one more function, for the signed-in owner's role only (docs/v2/22) ----
+FUNCTION_008 = "reject_candidate_document(uuid,text)"
+TARGET_008: dict[str, Any] = {
+    **TARGET_007,
+    "functions": {**TARGET_007["functions"], "authenticated": [*TARGET_007["functions"]["authenticated"], FUNCTION_008]},
+}
+
 
 # ---- exact grants of the four roles: snapshot and restore (rollback generation) -------------------------------------
 _KIND_SQL = {"table": "table", "view": "table", "sequence": "sequence", "function": "function"}
