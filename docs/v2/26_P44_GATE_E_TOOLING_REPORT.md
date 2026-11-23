@@ -501,3 +501,26 @@ started.
    a local check that contacts nothing.
 5. Stop the app with Ctrl-C, then run `ge-status` again. Expected on top of section 16: one more uploaded and one more
    failed document, one more stored CV file, and new audit events (registrations, the rejection, the download).
+
+## 18. Addendum 8, 23 Nov 2026: the repeat left no trace either
+
+The owner approved the repeat of section 17 and then reported the five checks done with the app still running. At
+10:06 to 10:07 UTC, from file times and process lists only:
+
+- **No app server is running on this Mac.** No Node.js or Next.js process holds a port; the listening ports belong to
+  the AirPlay receiver, Ollama and a system service.
+- **The launcher has not started since the export was cleaned at 10:04 UTC.** Starting it always creates the export's
+  dev-server folder (section 17), and there is none.
+- **No other copy ran.** The only Next.js build folder in the repository is the main checkout's, last changed on
+  31 Oct; no file in any build folder has changed since 09:30 UTC.
+- **The app's Terminal panel has no shell,** so there was no output to read there.
+
+**Decision: the browser part is NOT DONE.** `ge-status` was not run again: with no browser activity there is nothing new
+for it to measure. Everything scripted in G-E is done and verified (sections 13, 14 and 16).
+
+**Ways to finish:**
+
+- run the launcher in the app's Terminal panel, so that its request lines can be read there, then do the five checks
+  and `ge-status` as in section 17; or
+- close G-E with the browser part recorded as not done. The web upload, download and rejection flow then stays untested
+  end to end until a later gate.
