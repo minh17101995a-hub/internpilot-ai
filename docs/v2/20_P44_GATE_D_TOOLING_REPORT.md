@@ -181,9 +181,17 @@ committed code `734d6c6`.
   With data (G-E) the phases refuse, including `revert-007`, and need a deliberate change first.
 - **After a roll-forward revert G-D does not restart by itself.** History then shows 007 and its revert, and
   `preflight-007` refuses. Re-applying needs a decision: a new version for 007, or a recreated project.
-- **The pinned CLI checks for updates on every run** (its output says a newer version exists). The CLI makes that
-  request itself, to its vendor. The tooling gives the CLI only the database URL to connect to, and the password
-  through `PGPASSWORD`. This is the same on the owner's hosted runs.
+- **The pinned CLI talks to its vendor on its own.** Found during this work, not changed by it:
+  - It checks for updates on every run (its output says a newer version exists).
+  - Its usage telemetry is on by default. It keeps `~/.supabase/telemetry.json` (a device id, a session id,
+    `enabled: true`), and the same file exists in the owner's home since the hosted runs of 21 Nov. What it reports is
+    the CLI's own behaviour and was not inspected here.
+  - The tooling gives the CLI only the database URL and, through `PGPASSWORD`, the password. But
+    `targets.supabase_cli_env()` removes every `SUPABASE_*` variable, so `SUPABASE_TELEMETRY_DISABLED` set in a shell
+    never reaches the CLI. `DO_NOT_TRACK`, which the binary also recognises, would pass through.
+  - The offline runs for this report ran with telemetry on, under a throwaway device id in a scratch home.
+  - **Open decision before the next hosted run:** turn telemetry off, either with `supabase telemetry disable` in the
+    owner's home or by setting `DO_NOT_TRACK=1` in `supabase_cli_env()`. Neither was done.
 - **Carried over from report 19, unchanged:** the worker still connects as the table owner, so column grants do not
   bind it; `is_service_context()` reads the legacy claim; R4 needs data and stays with the offline tests; the plan's
   G-E matrix predates the G-C3 revision; 008 is separate.
