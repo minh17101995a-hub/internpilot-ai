@@ -524,3 +524,16 @@ for it to measure. Everything scripted in G-E is done and verified (sections 13,
   and `ge-status` as in section 17; or
 - close G-E with the browser part recorded as not done. The web upload, download and rejection flow then stays untested
   end to end until a later gate.
+
+## 19. Addendum 9, 23 Nov 2026: a second `ge-status` confirms it from staging
+
+| When (UTC) | Step | Result | Evidence |
+|---|---|---|---|
+| 10:05:54 | `ge-status`, run by the owner after the repeat | **78/78 PASS** (read-only) | `ge-status_20261123T100621Z.json` |
+
+Between the two status runs (09:54 and 10:06) not one count changed: the same 4 users, the same 6 stored files, the
+same 12 documents (2 uploaded, 2 failed, 8 pending), and the same rows in every table. Staging itself therefore confirms
+section 18: the repeat did not reach it.
+
+Next, at the owner's choice: the launcher runs in the app's Terminal panel (tab "G-E browser test", opened at
+10:08 UTC in the repository folder, nothing typed in it), so its request lines can be read there.
