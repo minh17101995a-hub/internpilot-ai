@@ -70,7 +70,7 @@
    "version": "20261123050000",
    "source": "db/proposals/007_internpilot2_pipeline.proposed.sql",
    "sha256": "c98959387730fea352886f36fdd135630356a98c5a55bbdbc17f404f8e239ab8",
-   "status": "next: G-D (owner instruction EXECUTE 007 ON STAGING); not applied anywhere",
+   "status": "applied on staging (G-D, 23 Nov 2026); not applied to the live project",
    "cli_statements_sha256": "a39a7839e13e66ef878c2edadc4fdb84eb7f5dbbfe9f7534c0a213e1c3d135b4"
   }
  ],

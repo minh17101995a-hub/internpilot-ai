@@ -54,8 +54,9 @@ def test_a_007_version_that_sorts_before_009_makes_the_manifest_unsound():
 def test_the_manifest_says_how_far_staging_is():
     raw = json.loads(release.MANIFEST.read_text(encoding="utf-8"))
     status = {e["id"]: e["status"] for e in raw["sequence"]}
-    assert all(status[i].startswith("applied on staging") for i in ("001", "002", "003", "004", "005", "006", "009"))
-    assert status["007"].startswith("next: G-D") and "EXECUTE 007 ON STAGING" in status["007"]
+    assert all(status[i].startswith("applied on staging") for i in ("001", "002", "003", "004", "005", "006", "009", "007"))
+    assert "G-D" in status["007"] and "not applied to the live project" in status["007"]    # staging only (docs/v2/21)
+    assert [e["id"] for e in raw["planned"]] == ["008"]                                      # 008 is still a proposal
     assert {e["id"]: e["reverts"] for e in raw["reverts"]} == {"009_rollback": "009", "007_rollback": "007"}
 
 
