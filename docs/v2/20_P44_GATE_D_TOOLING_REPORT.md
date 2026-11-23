@@ -9,6 +9,8 @@ read by the tools: the working copy holds none. Nothing was pushed, merged or de
 anywhere.
 
 **Decision: TOOLING DONE AND TESTED OFFLINE ON POSTGRESQL 16.15. NOT YET READY FOR THE STAGING DRY RUN.**
+*Superseded later the same day by the addendum in section 11: the PostgreSQL 17 rehearsal ran and passed, and the
+decision is now READY FOR THE STAGING READ-ONLY DRY RUN, which is still not approved.*
 
 - **What is missing for READY:** the staging-like rehearsal on PostgreSQL 17. This Mac has PostgreSQL 16.15 only, and
   the rehearsals compare with measurements taken on PostgreSQL 17 (section 6).
@@ -222,3 +224,81 @@ committed code `734d6c6`.
 
 Any hosted connection, the dry run on staging, 007 or 008 on staging, anything on the live project, real data, GitHub
 push or merge, deployment, email, scheduling, automation and applications. `agents/.env` was not read or changed.
+
+## 11. Addendum, 23 Nov 2026, later the same day: the PostgreSQL 17 rehearsal
+
+The owner approved installing PostgreSQL 17 and the PDF library on this Mac. Both were installed, and every offline
+run was repeated. The code did not change: the code commit is still `734d6c6`. Sections 1 to 10 are kept as written.
+
+**Decision: READY FOR THE STAGING READ-ONLY DRY RUN** (report 19, item 6). Everything that can be checked without the
+staging configuration passes. That dry run is still not approved and was not run, and no hosted connection was
+opened. Two preparatory steps wait for the owner's approval of item 6 (section 11.5).
+
+### 11.1 Installed on this Mac
+
+| What | Source | Detail |
+|---|---|---|
+| PostgreSQL 17.12 | Homebrew bottle `postgresql@17` | A separate keg (81 MB) at `/opt/homebrew/opt/postgresql@17`. No service started; `postgres` on the PATH is still 16.15 |
+| Side effects of that install | Homebrew | Newer `krb5` 1.22.3, `lz4` 1.11.1 and `ca-certificates` 2026-11-05 next to the older versions; an unused default data directory `/opt/homebrew/var/postgresql@17` (39 MB). PostgreSQL 16.15 still runs (tests below) |
+| `pdfplumber` 0.11.11 | PyPI wheels | With `pdfminer.six`, `Pillow`, `pypdfium2`, `cryptography`, `cffi`, `charset-normalizer` and `pycparser`, into the checkout's git-ignored `agents/.venv`. `pip check` reports no broken requirement |
+
+To undo: `brew uninstall postgresql@17`, delete `/opt/homebrew/var/postgresql@17`, and `pip uninstall` the eight packages.
+
+### 11.2 Rehearsals on PostgreSQL 17.12 (pinned CLI 2.122.0, macOS build)
+
+| Rehearsal | Result |
+|---|---|
+| `gd_rehearsal.py`, staging-like, no flag | **31 of 31** with `en_US.UTF-8`; **31 of 31** with `C.UTF-8` |
+| `gc3_sequence_rehearsal.py` | 21 of 21: the 20 of report 17 plus the new 007 digest step |
+| `gc0_rehearsal.py` | 32 of 32, with the changed step: `preflight-007` is refused on the bare baseline |
+| `gc3_rehearsal.py` (unchanged) | 32 of 32 with `en_US.UTF-8`; 32 of 32 with `C.UTF-8` |
+
+- **The staging-like run uses nothing adapted.** The measurements from staging are used as recorded, and connect,
+  marker, baseline and `privileges-009 --execute-009` run through the real commands as a non-superuser `postgres`.
+- **It reproduces staging's own evidence.** Compared with the evidence files of G-C2 and G-C3 from staging:
+  - the inventory digest after the baseline is the same (S0, `6193f7466a08…`);
+  - the inventory digest after 009 is the same (S0b, `8d9161a7d15a…`);
+  - the 009 plan summary and the whole-database change set are identical;
+  - `privileges-009 --execute-009` ran 76 checks here and 83 on staging, and the 7 extra are exactly the hosted
+    identity and TLS checks. No check ran here that did not run on staging.
+- **Check counts per G-D command** are those of section 4. On staging every command adds the hosted identity checks,
+  so the dry run should show 44 checks (37 + 7), as G-C3's showed 40 (33 + 7). Expected, not measured.
+- **Sequence.** Incremental pushes listed exactly the next file each time (001-006, 009, 007, 008); a fresh database
+  given all files at once ends identical; a 007 file versioned before 009 is refused by the CLI.
+
+### 11.3 Tests after the installs
+
+"Before" is the unchanged code at `2d10cd6`, run the same way on the same machine.
+
+| Suite | Before | Now |
+|---|---|---|
+| Worker tests without a database | 607 passed, 16 skipped | 627 passed, 16 skipped |
+| Database 17.12, 2026 defaults + 009 (staging's profile) | 290 passed, 2 skipped | 303 passed, 2 skipped |
+| Database 17.12, legacy defaults | 287 passed, 5 skipped | 291 passed, 14 skipped |
+| Database 17.12, legacy defaults + 009 | 290 passed, 2 skipped | 303 passed, 2 skipped |
+| Database 17.12, 2026 defaults without 009 | 268 passed, 4 skipped, 20 failed | 272 passed, 13 skipped, 20 failed |
+| Database 16.15 (pinned), 2026 defaults + 009 | not rerun | 298 passed, 7 skipped |
+| Database 16.15 (pinned), legacy defaults | not rerun | 286 passed, 19 skipped |
+
+- **Nothing fails that did not fail before.** The only failures are on the pre-009 profile: the same 20 tests before and after, compared name by
+  name. They are the reads and writes the 2026 defaults block, the reason for 009. Staging has 009 since G-C3.
+- **Skips.** 15 worker tests need node and LibreOffice to render a CV, which this Mac's working copy does not have.
+  One needs the owner's private fixtures, which the working copy does not hold on purpose. The database skips are
+  tests for another profile.
+- The totals differ from report 17's 622 passed and 1 skipped only by those 15 rendering tests and the 20 new tests.
+
+### 11.4 Still not done
+
+- **No hosted connection**, so the hosted branches of the commands have not run since G-C3.
+- **No export and no offline run against the staging configuration.** Report 17 exported its code commit and ran the
+  dry-run command once with connections blocked, to prove the pre-connection checks. That reads the staging env file,
+  so it was left for the step the owner approves next.
+- **The CLI telemetry decision** of section 8 is still open, and the tooling is unchanged. Every rehearsal in 11.2 ran
+  with `DO_NOT_TRACK=1` in the environment, which the tooling passes on to the CLI. The command block for the dry run
+  will carry that variable as its own line, so the owner decides at the Terminal by keeping or deleting it.
+
+### 11.5 Next gate
+
+The owner's approval of report 19, item 6: one read-only G-D dry run on staging. On that approval: export `734d6c6` to
+`build/p44-staging-validator/`, run the dry-run command once with connections blocked, then hand over the command
+block for the owner's Terminal. "EXECUTE 007 ON STAGING" stays a separate, later instruction.
