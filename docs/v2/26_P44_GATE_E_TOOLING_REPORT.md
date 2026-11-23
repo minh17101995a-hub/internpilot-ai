@@ -470,3 +470,34 @@ PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/i
   - close G-E with the browser part recorded as not done.
 
   Either needs the owner's decision.
+
+## 17. Addendum 7, 23 Nov 2026: what the browser evidence means, and a verifiable repeat
+
+The owner answered section 16's question: the checks were done at `http://127.0.0.1:3000`, the app the launcher
+started.
+
+- **The disk inference was tested.** The dev server's files from the owner's run were copied to the scratchpad first.
+  Then the same export's app was started locally on port 3100, with dummy settings that point nowhere
+  (`example.invalid`), and `/login` was opened once with `curl`:
+  - the server answered `GET /login 200`;
+  - its page list went from `{}` to `{"/login/page": "app/login/page.js"}`;
+  - 90 compiled files appeared on disk.
+
+  Opening a page therefore leaves files on disk. In the owner's run the page list stayed `{}` and no compiled page
+  existed, so no page request reached the launcher's server.
+- **Two independent facts, one conclusion.** No page request reached that server, and no upload, rejection or
+  download reached staging. The gap with the owner's report cannot be explained from here. The browser part stays
+  **not confirmed**.
+- **The export is clean again.** The test's `.next` and `next-env.d.ts` were removed, and the export matches commit
+  `b7a6597` (installed packages aside).
+
+**A verifiable repeat (needs the owner's approval).**
+
+1. Start the launcher with the command of section 14.1, and wait for `✓ Ready` in its Terminal.
+2. Type `http://127.0.0.1:3000/login` into the address bar, sign in, and work through the five checks of section 14.1.
+3. Watch the launcher's Terminal: each page and action prints a line such as `GET /login 200 in 2.3s`. These lines hold
+   routes and timings only.
+4. Leave the app running and say so. The compiled page list on disk then shows which pages were opened; reading it is
+   a local check that contacts nothing.
+5. Stop the app with Ctrl-C, then run `ge-status` again. Expected on top of section 16: one more uploaded and one more
+   failed document, one more stored CV file, and new audit events (registrations, the rejection, the download).
