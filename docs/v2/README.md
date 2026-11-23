@@ -30,7 +30,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [23_P44_008_TOOLING_REPORT.md](23_P44_008_TOOLING_REPORT.md) | P4.4 tooling for proposal 008 (offline): its deployment version and digest, the four 008 commands, the recorded inventory rows, a flaw found and fixed, tests and rehearsals on PostgreSQL 17, what cannot be rehearsed; addenda: the dry-run package and the owner-run read-only dry run on staging (82 of 82, nothing changed), one open point on storage triggers |
 | [24_P44_008_COMPLETION_REPORT.md](24_P44_008_COMPLETION_REPORT.md) | P4.4: proposal 008 applied to staging (dry run 82/82, execute 218/218, what was added, what did not change, agreement with the rehearsal), recovery, open items |
 | [25_P44_GATE_E_REVIEW_PLAN.md](25_P44_GATE_E_REVIEW_PLAN.md) | P4.4 plan for Gate E (behaviour on staging with synthetic users): starting point, findings on the existing tools, the corrected access matrix, design options, tooling changes, gate procedure, risks, owner checklist |
-| [26_P44_GATE_E_TOOLING_REPORT.md](26_P44_GATE_E_TOOLING_REPORT.md) | P4.4 tooling for Gate E (offline): the three G-E commands, the emulator and its limits, the rehearsal, the web launcher and fix, test results, the missing API keys, the export and package install, next steps |
+| [26_P44_GATE_E_TOOLING_REPORT.md](26_P44_GATE_E_TOOLING_REPORT.md) | P4.4 tooling for Gate E (offline): the three G-E commands, the emulator and its limits, the rehearsal, the web launcher and fix, test results, the missing API keys, the export and package install, next steps; addendum: the hidden-input key helper and the owner's key step |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
@@ -41,4 +41,5 @@ Code map: `agents/src/internpilot/screening` (language gate, requirement checks,
 G-C0: `agents/src/internpilot/bootstrap.py`, `privileges.py`, `rehearsal.py`, `scripts/gc0_rehearsal.py`,
 `db/proposals/009_*`; G-C3: `release.py`, `privprobe.py`, `db/release/sequence.json`, `scripts/gc3_rehearsal.py`,
 `scripts/gc3_sequence_rehearsal.py`; G-D: `scripts/gd_rehearsal.py`; 008 gate: `scripts/g008_rehearsal.py`; G-E:
-`scripts/ge_validate.py`, `scripts/ge_rehearsal.py` (with `scripts/ge_emulator.py`) and `scripts/staging_web.py`.
+`scripts/ge_validate.py`, `scripts/ge_rehearsal.py` (with `scripts/ge_emulator.py`), `scripts/staging_web.py` and
+`scripts/staging_keys.py`.

@@ -190,3 +190,50 @@ Any hosted connection, creating users, any write on staging, the browser part, a
 data, GitHub push or merge, deployment, email, scheduling, automation and applications. `agents/.env` and `private/`
 were not read or changed by these steps; the offline command check read the staging env file to resolve the target, as
 every hosted command does, and changed nothing.
+
+## 11. Addendum, 23 Nov 2026: the key helper
+
+The owner accepted this report and asked for a safe way to add the two keys, under seven requirements. Code commit
+`b7a6597`. Export `build/p44-staging-validator/b7a6597`: byte-identical to the commit, its web packages installed
+again with `npm ci` (477), web type check clean, 102 web tests passed. The export `05661cc` was never used and was
+deleted; its commit stays. **Use the export `b7a6597` for every G-E command from now on**, including the command of
+section 8.
+
+| Requirement | How it is met |
+|---|---|
+| 1. Hidden input into the existing git-ignored `staging.env` | `scripts/staging_keys.py` asks for both keys with hidden input, from a terminal only: it refuses a pipe and never falls back to echoed input |
+| 2. Everything else preserved | Before writing, the existing configuration must resolve: database URL, CA certificate, approval, production denylist and password. Only the two key lines change. The new file is read back and compared, line by line and setting by setting, before it replaces the old one. Afterwards the approval, CA certificate and denylist files are compared byte for byte |
+| 3. Mode 600 | The new file is created with mode 600 and replaces the old one atomically; the mode is set again and verified |
+| 4. Keys never printed or stored elsewhere | The output shows each key's kind and length only. No log, no evidence file, no key in the source. Tests check every output and every refusal message |
+| 5. Prefixes; legacy keys and a swapped pair refused | `sb_publishable_` and `sb_secret_` only. A legacy JWT key, a swapped pair or two identical values are refused, and nothing is written. The same rule now applies in `ge_validate.py` and the web launcher, from one module: `agents/src/internpilot/api_keys.py` |
+| 6. The secret key stays server-side | Next.js puts into the browser bundle only `NEXT_PUBLIC_` variables and what `next.config` maps. The web source reads two public settings and names secrets only in its forbidden lists, and `next.config.ts` maps nothing; a test now checks both. The launcher gives the app only the public settings, and refuses to start if the secret key is among them or a `NEXT_PUBLIC_` value has the secret format |
+| 7. Offline checks only | `--check-only` writes nothing and contacts nothing |
+
+- **Before any key is typed:** if keys are already set, the helper asks first whether to replace them.
+- **Keys go only in the `apikey` header** when `ge_validate.py` calls Supabase. Only a signed-in user's session is sent
+  as a bearer token.
+- **Tests:** 694 passed, 16 skipped without a database. 12 of them are new, for the helper, on a fictional repository.
+  The G-E rehearsal passes 20 of 20 again. Two deliberately broken rules made tests fail, and were restored: a secret
+  key accepted as publishable, and the file left at mode 644.
+- **On the real `staging.env`, nothing written:** `--check-only` reports `missing in the staging env file:
+  STAGING_SECRET_KEY, STAGING_PUBLISHABLE_KEY`. The three G-E command lines, with connections and web requests
+  blocked, refuse the same way before contacting anything. Nothing under `private/` changed.
+- **What offline checks cannot show.** Keys in the new formats name no project, so no offline check can prove a key
+  belongs to the staging project. The read-only preflight proves it, because staging's services accept only its own
+  keys.
+
+**Owner step.**
+
+1. In the dashboard of the staging project, the one whose ref starts `fhes`, open the API keys. Copy the publishable
+   key. For the secret key, a new secret key created only for this tool is better: it can be revoked on its own after
+   G-E.
+2. In your own Terminal, run:
+   ```bash
+   PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/internpilot-ai/build/p44-staging-validator/b7a6597/scripts/staging_keys.py --repo-root ~/code/internpilot-ai --expect-ref fhesnztfbkaadowriabk
+   ```
+3. Paste each key when asked; nothing is shown. Afterwards, copy something harmless so the clipboard no longer holds
+   the secret key.
+4. It ends with `done: both keys are in the staging env file; nothing was contacted`.
+
+Then I run `--check-only` and the blocked command check, and report whether G-E is ready for the read-only preflight.
+The preflight itself still needs its own approval.

@@ -210,6 +210,8 @@ offline). Nothing here touches the live project.
     files under `private/internpilot2/staging/` with mode 600 for the browser part. A later run uses new users and
     replaces only an owner that an earlier recorded G-E run created.
   - `ge-status`: read-only record of the end state; only data may have changed.
+  `scripts/staging_keys.py` puts the two API keys into the staging env file with hidden input (sb_ formats only; legacy
+  keys and a swapped pair refused; mode 600; every other setting verified unchanged); `--check-only` writes nothing.
   Once G-E data exists the 007 and 008 phases refuse, by design. `scripts/staging_web.py` starts the web app from an
   export (after `npm ci` there) on 127.0.0.1 with only the browser-safe settings. `scripts/ge_rehearsal.py` runs
   every G-E phase offline against `scripts/ge_emulator.py`, which runs each request inside a local database as
