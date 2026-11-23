@@ -403,3 +403,38 @@ into the export (`apps/web/.next` and `apps/web/next-env.d.ts`), so the export t
 
 The command of section 12 with `--phase ge-status`. Expected: 78 checks, the rehearsal's 69 plus the 9 made before
 connecting. It records the end state, including the documents the browser part adds; only data may have changed.
+
+## 15. Addendum 5, 23 Nov 2026: the browser test (owner-run)
+
+The owner started the app with the command of section 14.1, signed in as A of the second run (`4bcdc49c`), and
+reported **all five checks passed**: the pages load, with the pipeline showing the 9 synthetic jobs; `valid.pdf` was
+recorded as uploaded; it downloaded; `broken.pdf` was rejected as malformed and reported removed; the settings page
+shows submissions disabled and no secret.
+
+- **Owner-attested.** The browser test writes no evidence file, and I cannot see the browser. `ge-status` confirms the
+  database side.
+- **What `ge-status` should then find,** if the checklist was followed exactly:
+  - documents: 3 uploaded, 3 failed, 8 pending, across both runs and the browser test;
+  - stored files: 3 in `candidate-originals`, 4 in `application-receipts`;
+  - 4 auth users, all under `example.test`.
+- **The app was still running** when this was recorded: port 3000 listening, three processes. Stopping it is the
+  owner's Ctrl-C.
+- **What the dev server wrote** into the export: `apps/web/.next` and `apps/web/next-env.d.ts`, 41 files, 5.6 MB. None
+  contains the secret key, the database password or A's password. The publishable key appears in one, which is
+  expected: it is public by design.
+- **The scan is partial; the guarantee is not.** In development mode Next.js serves the browser code from memory, and
+  only 3 static files reached the disk. What makes the browser bundle safe is structural: the app process received
+  nine settings and not the secret key (section 14.1, 11 of 11), and a process cannot inline a value it never had.
+
+### 15.1 `ge-status` (prepared; read-only; needs the owner's approval)
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/internpilot-ai/build/p44-staging-validator/b7a6597/scripts/ge_validate.py --repo-root ~/code/internpilot-ai --staging-env ~/code/internpilot-ai/private/internpilot2/staging/staging.env --expect-ref fhesnztfbkaadowriabk --expect-server-fingerprint 7884723f5017ae0fd7e76de094a4e768c0960378d8ce7d7ced65264f32cfde3f --phase ge-status
+```
+
+- **Expected: 78 checks,** the rehearsal's 69 plus the 9 checks made before connecting. Expected, not measured.
+- **What it checks:** a read-only session; no schema change since 008, and nothing outside `public` changed; the
+  whole database changed only in the counts of users and stored files; every user is a synthetic `example.test` user;
+  the app owner is A of the latest run.
+- **What it records:** the end state (users, stored files per bucket, documents per status, rows per table) in
+  `ge-status_<UTC>.json`. Nothing is written on staging.
