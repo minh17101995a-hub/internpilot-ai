@@ -142,8 +142,8 @@ applied to staging), `16_P44_GATE_C3_009_SECURITY_REVIEW.md` (proposal 009 revie
 `18_P44_GATE_C3_COMPLETION_REPORT.md` (009 applied to staging), `19_P44_GATE_D_007_REVIEW_PLAN.md` (the 007 gate
 plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
 `21_P44_GATE_D_COMPLETION_REPORT.md` (007 applied to staging), `22_P44_008_REVIEW_PLAN.md` (the 008 plan) and
-`23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline) and `24_P44_008_COMPLETION_REPORT.md` (008 applied to
-staging). Nothing here touches the live project.
+`23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline), `24_P44_008_COMPLETION_REPORT.md` (008 applied to
+staging) and `25_P44_GATE_E_REVIEW_PLAN.md` (the G-E plan). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
