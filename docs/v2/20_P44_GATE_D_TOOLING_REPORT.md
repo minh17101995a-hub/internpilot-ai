@@ -422,3 +422,8 @@ New evidence: `migrate-007_<UTC>.json`, `G-D_outside_before_007.json` and `S1_ca
 
 007 on staging until the owner's instruction, 008, anything on the live project, real data, GitHub push or merge,
 deployment, email, scheduling, automation and applications.
+
+## 14. Pointer, 23 Nov 2026: execution
+
+The owner gave the instruction "EXECUTE 007 ON STAGING" and ran the command of section 13.1 at 06:40 UTC: 135 of 135
+checks, as expected there. The run, what it added and what did not change are in `21_P44_GATE_D_COMPLETION_REPORT.md`.

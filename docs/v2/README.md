@@ -25,6 +25,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [18_P44_GATE_C3_COMPLETION_REPORT.md](18_P44_GATE_C3_COMPLETION_REPORT.md) | P4.4 Gate C3: migration 009 applied to staging (83/83 checks, grants 310 to 86, exposures 55 to 1, nothing else changed), privilege state, recovery, remaining risks |
 | [19_P44_GATE_D_007_REVIEW_PLAN.md](19_P44_GATE_D_007_REVIEW_PLAN.md) | P4.4 Gate D plan: migration 007 as revised (explicit grants, service_role fix), compatibility with 009, deployment version, tooling changes, gate procedure, owner checklist |
 | [20_P44_GATE_D_TOOLING_REPORT.md](20_P44_GATE_D_TOOLING_REPORT.md) | P4.4 Gate D tooling (offline): 007's deployment version and statement digest, the hardened 007 phases, roll-forward revert, tests, smoke rehearsal on PostgreSQL 16, what still needs PostgreSQL 17 |
+| [21_P44_GATE_D_COMPLETION_REPORT.md](21_P44_GATE_D_COMPLETION_REPORT.md) | P4.4 Gate D: migration 007 applied to staging (dry run 44/44, execute 135/135, what was added, what did not change, agreement with the rehearsal), recovery, open items |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),

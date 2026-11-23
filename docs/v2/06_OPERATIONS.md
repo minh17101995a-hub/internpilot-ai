@@ -140,7 +140,8 @@ Records: `11_P44_GATE_A_REPORT.md` (offline hardening), `12_P44_GATE_B_REPORT.md
 applied to staging), `16_P44_GATE_C3_009_SECURITY_REVIEW.md` (proposal 009 reviewed offline),
 `17_P44_GATE_C3_EXECUTION_PACKAGE.md` (deployment sequence and the 009 execution package),
 `18_P44_GATE_C3_COMPLETION_REPORT.md` (009 applied to staging), `19_P44_GATE_D_007_REVIEW_PLAN.md` (the 007 gate
-plan) and `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling, offline). Nothing here touches the live project.
+plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run) and
+`21_P44_GATE_D_COMPLETION_REPORT.md` (007 applied to staging). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
@@ -169,7 +170,9 @@ plan) and `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling, offline). Not
   once the catalogue matches the recorded state. The Supabase CLI is pinned (`supabase@2.122.0`) and receives the
   database password through `PGPASSWORD` only, never as a command-line argument. `--phase connect` writes nothing:
   one READ ONLY transaction, rolled back, with a before/after catalogue comparison.
-- **Migration 007 (G-D, docs/v2/19 and 20).** The 007 phases start from what G-C3 left and refuse anything else:
+- **Migration 007 (G-D, docs/v2/19 to 21).** Applied to staging on 23 Nov 2026; not applied to the live project. Since
+  then `preflight-007` and `migrate-007` refuse on staging by design, and `validate-007` is the phase to run again.
+  The 007 phases start from what G-C3 left and refuse anything else:
   history 001-006 + 009 with the pinned statement digests, and the whole-database and inventory digests recorded in
   the G-C3 execute evidence, which must be in the evidence folder. The push folder is 001-006 + 009 + 007, staged from
   `db/release/sequence.json` under the deployment names; 007's version there is later than 009's.
