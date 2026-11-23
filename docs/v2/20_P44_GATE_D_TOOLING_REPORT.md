@@ -302,3 +302,61 @@ To undo: `brew uninstall postgresql@17`, delete `/opt/homebrew/var/postgresql@17
 The owner's approval of report 19, item 6: one read-only G-D dry run on staging. On that approval: export `734d6c6` to
 `build/p44-staging-validator/`, run the dry-run command once with connections blocked, then hand over the command
 block for the owner's Terminal. "EXECUTE 007 ON STAGING" stays a separate, later instruction.
+
+## 12. Addendum 2, 23 Nov 2026: the dry-run package
+
+The owner approved report 19, item 6: one read-only G-D dry run on staging. Like every hosted step so far it is run by
+the owner, in the owner's Terminal. This section is the package for it. **The dry run had not been run when this was
+committed**, and no hosted connection was opened to prepare it.
+
+### 12.1 Export
+
+`build/p44-staging-validator/734d6c6` on the Mac (git-ignored): 458 files, byte-identical to the code commit `734d6c6`,
+content and file modes. It holds no env file and no private data.
+
+### 12.2 Offline check of the command (connections blocked)
+
+The exact command line of 12.3 was run once from the export with database connections blocked inside the process and
+the CLI limited to `--version`.
+
+| Check | Result |
+|---|---|
+| Code loaded from | the export, validator and `internpilot` package alike |
+| The six pre-connection checks (ref, pooler user, host, port and database, `verify-full` with the approved CA, production denylist) | 6 of 6 pass |
+| Connection attempts | 1, blocked; the run stopped there |
+| Evidence folder | untouched: same files, same modification times |
+| Fingerprint on the command line | equals the one in the committed G-C1 bootstrap evidence |
+| G-C1 and G-C3 evidence the phase needs | found: `bootstrap-marker_20261120T145652Z.json`, `privileges-009_20261121T095633Z.json` (0 failed, both digests) |
+| Manifest, pinned 007 and rollback, push folder | pass; the folder ends with the 009 and 007 deployment files |
+| Pinned CLI as the command starts it | `npx supabase@2.122.0` resolves to 2.122.0 from the local cache |
+
+The pre-connection checks read the staging env file and, for the denylist, the identifiers of the production env files,
+as every hosted command does. Nothing was written to either.
+
+### 12.3 Command (owner's Terminal on the Mac)
+
+```bash
+REPO=~/code/internpilot-ai
+TOOLS=$REPO/build/p44-staging-validator/734d6c6
+PY=$REPO/agents/.venv/bin/python
+ENVF=$REPO/private/internpilot2/staging/staging.env
+REF=fhesnztfbkaadowriabk
+FP=7884723f5017ae0fd7e76de094a4e768c0960378d8ce7d7ced65264f32cfde3f
+export DO_NOT_TRACK=1    # turns the CLI's telemetry off for this shell; delete this line to leave it on
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/staging_validate.py" --repo-root "$REPO" --staging-env "$ENVF" --expect-ref "$REF" --phase migrate-007 --expect-server-fingerprint "$FP"
+```
+
+`REF` and `FP` are those of report 17, section 9.1. No `--execute-007`: without it the session is read-only on the
+server and the CLI only runs `db push --dry-run`.
+
+### 12.4 What to expect
+
+- **44 checks, 0 failed:** the 37 of the rehearsal plus the 7 hosted identity and TLS checks.
+- The line `(read-only dry run only; the owner's instruction 'EXECUTE 007 ON STAGING' is needed for --execute-007)`.
+- New files in `private/internpilot2/staging_evidence`: `migrate-007_<UTC>.json`, `S0b_catalogue.json`,
+  `R0_records.json`, `G-D_snapshot_before_007.json` and `G-D_plan_007.json`. `S0_catalogue.json` from G-C2 is not
+  touched.
+- **If a check fails** the command prints REFUSED or FAIL and exits non-zero. Nothing is changed on staging either
+  way. The most likely cause would be a change on the project since G-C3 (for example Supabase maintenance), which
+  blocks for review by design.
+- **READY for execution only if every check passes.** Execution stays a separate instruction: "EXECUTE 007 ON STAGING".
