@@ -1,0 +1,216 @@
+# 20 · P4.4 Gate D: tooling for migration 007 — offline report
+
+23 Nov 2026 · local branch `p44/gate-d-tooling`, created from `p44/staging-validation` at `2d10cd6`. Code commits
+`d4c7e7f` and `734d6c6`; this report is in the following docs commit. The work was done in a separate working copy
+(`build/p44-gate-d-tooling`, git-ignored): the Mac checkout is still on `p3/eligibility-scoring` with its untracked files.
+
+Offline only. No hosted connection was opened, to staging or to the live project, and no env file or private data was
+read by the tools: the working copy holds none. Nothing was pushed, merged or deployed. 007 and 008 are not applied
+anywhere.
+
+**Decision: TOOLING DONE AND TESTED OFFLINE ON POSTGRESQL 16.15. NOT YET READY FOR THE STAGING DRY RUN.**
+
+- **What is missing for READY:** the staging-like rehearsal on PostgreSQL 17. This Mac has PostgreSQL 16.15 only, and
+  the rehearsals compare with measurements taken on PostgreSQL 17 (section 6).
+- **What was run instead:** every G-D command, through the pinned CLI, on a PostgreSQL 16.15 cluster built like staging
+  (section 5). It passed, and its starting inventory is digest-identical to staging's. It is a smoke test of the
+  tooling, not the staging-like proof.
+- The read-only dry run on staging is prepared (section 9) but **not approved and not run**.
+
+## 1. What the owner approved (23 Nov 2026)
+
+Report 19, section 6, items 1 to 5, as the report proposes them:
+
+1. 007 as revised in G-C3, with design option A for the worker role (column grants for `service_role`).
+2. The deployment rule: 007 gets a version later than 009's; 008 later still.
+3. On staging, no committed rollback path and no `migration repair`: a committed undo is a roll-forward.
+4. The rollback rehearsal (R2) and the re-apply check stay offline. The tooling can run them on staging inside
+   rolled-back transactions, but only with a flag that needs its own approval.
+5. The section 4 tooling changes and their offline rehearsal.
+
+**Not approved:** item 6 (one read-only G-D dry run on staging), item 7 ("EXECUTE 007 ON STAGING"), 008, anything on the
+live project, GitHub push, deployment, email, scheduling and automation.
+
+## 2. Deployment version and pins (`db/release/sequence.json`)
+
+| Entry | Before | Now |
+|---|---|---|
+| 009 | status "next: G-C3 (…)" (stale since 21 Nov) | "applied on staging (G-C3, 21 Nov 2026)" |
+| 007 | `planned`, no version | in `sequence` after 009: **`20261123050000_007_internpilot2_pipeline.sql`**; status "next: G-D (owner instruction EXECUTE 007 ON STAGING); not applied anywhere" |
+| 007 file SHA-256 | `c98959387730…` | unchanged (the SQL was not edited) |
+| 007 CLI statement digest | none | `a39a7839e13e66ef878c2edadc4fdb84eb7f5dbbfe9f7534c0a213e1c3d135b4` |
+| 008 | `planned`, after 007 | unchanged |
+| 007_rollback | not in the manifest | pinned in `reverts` (`c1a60c914002…`), no version: chosen when needed |
+
+- **Version.** `20261123050000` is 23 Nov 2026 05:00 UTC, the hour of the approval, as 009's was chosen. It is later
+  than every applied version (`20261121090000`). It is one field in the manifest: changing it before the dry run
+  changes nothing else, because the statement digest does not depend on the version.
+- **Statement digest.** Measured by pushing 001-006, then 009, then 007 with the pinned CLI 2.122.0 (macOS build) into
+  a throwaway PostgreSQL 16.15. In the same run the seven digests already pinned (measured in G-C3 with the Linux
+  build on PostgreSQL 17) came out identical, so the digest depends on neither the platform nor the server version.
+- **Ordering.** Each CLI dry run listed exactly the next file: 001-006, then 009, then 007.
+
+## 3. Tooling changes, row by row (report 19, section 4)
+
+| Row | State | Where |
+|---|---|---|
+| 007 file name | From the manifest (`dbcheck.staged_007_name()`); the fixed G-A name is gone | `dbcheck.py`, `sequence.json` |
+| Push folder | 001-006 + 009 + 007 through `release.stage`, byte-identical to the pinned sources | `gd_files_check` |
+| Identity and CLI checks | Every 007 phase needs `--expect-server-fingerprint`; marker provenance from the G-C1 evidence; API-role isolation; CLI connection-string checks; pinned CLI. All repeated immediately before a push | `gd_entry_checks`, `gd_state_checks`, `main` |
+| Dry-run session | Server-enforced read-only for `preflight-007`, `migrate-007` without the flag, `validate-007`, `rehearse-rollback-007` without the flag, and the `revert-007` dry run | `session_read_only` |
+| Entry state | History exactly 001-006 + 009 with pinned digests; the G-C3 state checks; whole-database and S0b digests equal the G-C3 execute evidence; refuses when that evidence is missing and never records the current state instead; then saves `S0b_catalogue.json` | `gd_entry_checks`, `gd_record_before` |
+| Post-checks | History 001-006 + 009 + 007 with 007's digest; 007's objects; exact grants (29 on 007's objects, 009's result on the rest); audit against `TARGET_007`; only the reviewed exposure; S1 minus 007 = S0b; whole-database comparison; nothing outside `public`; default privileges; transitions = state machine; records | `gd_state_checks`, `gd_post_checks` |
+| Read-only authorization | The probe also tries SELECT column by column; expected = 009 matrix plus 007's (`privprobe.target_007`) | `privprobe.py`, `privileges.TARGET_007` |
+| "No data" check | Exactly the 51 reference rows of `pipeline_transitions`; every other table empty; no users, no objects | `dbcheck.only_reference_rows` |
+| Rollback rehearsal | R1 export always. R2 only with `--rolled-back-ddl`, inside a transaction that is always rolled back, compared with S0b while open. `--execute-rehearsal` and the committed path are removed. Committed undo: `revert-007`, a new migration. No `migration repair` | `phase_rehearse_rollback`, `phase_revert_007` |
+| Re-apply check | Same flag, same rule: a second run of 007 inside a rolled-back transaction, inventory = S1 while open | `phase_rehearse_rollback` |
+| Hosted-mode test rehearsal | Not part of any dry run. Hosted-mode pytest now also needs `INTERNPILOT_STAGING_ROLLED_BACK_DDL=approved-by-owner-for-this-run`; without it the session ends before any test | `agents/tests/conftest.py` |
+| Rehearsals | New `scripts/gd_rehearsal.py`: every G-D command with the pinned CLI on a staging-like cluster, non-superuser `postgres`. `gc0_rehearsal.py` and `gc3_sequence_rehearsal.py` updated for the new sequence | `scripts/` |
+
+Also corrected: `--execute-007` with another phase is now refused before connecting (it was accepted and ignored).
+
+## 4. The G-D commands
+
+Every command also takes `--expect-server-fingerprint`. Check counts are from the smoke rehearsal (section 5).
+
+| Command | Session | What it does | Checks |
+|---|---|---|---|
+| `--phase preflight-007` | read-only | Entry state; puts S0b, record fingerprints, the whole-database snapshot and the plan on file; manifest and push folder. The CLI is not started | 30 |
+| `--phase migrate-007` | read-only | The same, authorization as each API role, CLI checks, CLI dry run: exactly the 007 file pending; proves nothing changed | 37 |
+| `--phase migrate-007 --execute-007` | read-write | Only on "EXECUTE 007 ON STAGING". Repeats the checks immediately before the push; one transaction; second dry run empty; all post-checks | 127 |
+| `--phase validate-007` | read-only | The post-checks again, from the files written before the push | 64 |
+| `--phase rehearse-rollback-007` | read-only | R1 export of the six tables | 55 |
+| `… --rolled-back-ddl` | read-write, nothing committed | Also R2 and the re-apply check. On staging: separate approval | 58 |
+| `--phase revert-007 --revert-version <UTC>` | read-only | Dry run of the roll-forward undo: exactly the revert file pending | 64 |
+| `… --execute-revert-007` | read-write | Separate instruction. R1 export, push of `007_rollback` as a new migration, post-checks: back at S0b, history keeps both | 144 |
+
+**An error before commit:** the file is one transaction, so nothing is applied. The validator confirms that history
+still ends at 009, that no 007 object exists and that the grants are unchanged, prints STOP and keeps the evidence.
+**An error after commit:** stop and keep the evidence; the owner chooses between `revert-007` and recreating the
+disposable project. No automatic retry, reset or rollback.
+
+## 5. Offline results on this Mac
+
+Environment: Python 3.14.6, PostgreSQL 16.15 (Homebrew), Supabase CLI 2.122.0 (macOS build, from the local npx cache),
+`env -i` with a scratch HOME. "Before" is the unchanged code at `2d10cd6`, run the same way on the same machine.
+
+| Suite | Before | Now |
+|---|---|---|
+| Worker tests without a database | 474 passed, 1 failed, 8 not collected | 494 passed, 1 failed, 8 not collected |
+| Database tests, 2026 defaults + 009 (staging's profile) | 271 passed, 7 skipped | 284 passed, 7 skipped |
+| Database tests, legacy defaults | 268 passed, 10 skipped | 272 passed, 19 skipped |
+| Database tests, legacy defaults + 009 | not run | 284 passed, 7 skipped |
+| Database tests, 2026 defaults without 009 | 248 passed, 9 skipped, 21 failed | 252 passed, 18 skipped, 21 failed |
+
+Every database run also has 2 modules not collected (section 6). The new skips are the G-D tests that need 009.
+
+- **The remaining failures are not from this change.** The 21 failures on the pre-009 profile are the same 21 tests
+  before and after (compared name by name): the reads and writes the 2026 defaults block, the reason for 009, plus one
+  test that expects PostgreSQL 17's MAINTAIN. The one worker failure and the collection errors come from a missing
+  library (section 6).
+- **New tests.** 20 without a database: manifest order and status, a 007 version that sorts before 009, the G-D push
+  folder, 12 refusals before connecting, the removed flag, the G-C3 evidence lookup, the plan, the privilege target
+  and the grant split. 13 with a database on staging's profile: the 29 grants on every profile, the combined matrix,
+  behaviour per role, the read-only probe, an unwanted grant is reported, the whole-database comparison, the
+  inventory and the reference rows.
+- **Lint and types.** `ruff` clean on every new and changed file, apart from four older findings in two files this
+  change touched (two unused `noqa` comments in `agents/tests/conftest.py`, two import-order findings in
+  `scripts/gc0_rehearsal.py`), all present before.
+  `mypy --strict` on the changed modules and the validator: the same 3 older findings in `staging_validate.py`, none new;
+  `gd_rehearsal.py` has none.
+
+**Smoke rehearsal** (`scripts/gd_rehearsal.py --allow-older-server`, PostgreSQL 16.15): **31 of 31 steps, with `en_US.UTF-8` and with `C.UTF-8`**, on the
+committed code `734d6c6`.
+
+- Cluster: TLS `verify-full`, bootstrap superuser `supabase_admin`, a non-superuser `postgres` that owns the database and
+  runs every command, the 24 measured default-privilege entries (without MAINTAIN, which PostgreSQL 16 lacks).
+- Setup through the real commands: connect, marker (37 checks), baseline 001-006 (52 checks). 009 was pushed through
+  the CLI directly, because the `privileges-009` command compares with files recorded on PostgreSQL 17.
+- **The starting point equals staging's.** The inventory digest after 009 on this cluster is
+  `8d9161a7d15a7a28585379691c781da0db467c73e02454ac14d64caf4bcaf37a`, identical to S0b in the G-C3 execute evidence
+  from staging. The whole-database digest differs, as it must: a real project has Supabase's own schemas and roles.
+- Covered, each with an independent before/after measurement by the script itself:
+  - refusals: no fingerprint, another fingerprint, the G-C3 evidence missing, one extra table since G-C3;
+  - dry run: read-only, exactly the 007 file pending, nothing changed anywhere;
+  - a push made to fail (lock timeout): nothing committed, the validator stops;
+  - execute: every post-check; history ends with 007 under its version, digest equal to the pin;
+  - a repeat of `migrate-007` and `preflight-007` after 007: refused;
+  - `validate-007`: same result from the files; fails visibly when one of them is missing;
+  - behaviour as each API role, statement by statement: exactly the 009 + 007 matrix;
+  - rollback rehearsal with and without the flag: nothing committed, history included;
+  - `revert-007`: refusals, dry run, execute; afterwards inventory, grants, defaults, everything outside `public` and
+    the whole-database digest equal the state before 007, and history shows 007 followed by its revert.
+- **Observation:** the CLI's dry run also succeeds when its own session is read-only by default, so it writes nothing.
+
+## 6. Not done, not verified
+
+- **The staging-like rehearsal on PostgreSQL 17.** `gd_rehearsal.py` without `--allow-older-server` has never run. On
+  PostgreSQL 17 it uses the unmodified measurements and runs the real `privileges-009 --execute-009` command as a
+  non-superuser `postgres`, which no earlier rehearsal did locally.
+- **The three older rehearsals after their edits.** `gc0_rehearsal.py` (one step changed: `preflight-007` must now be
+  refused on the bare baseline) and `gc3_sequence_rehearsal.py` (007 under its real version; new digest step) compile
+  but need PostgreSQL 17 to run. `gc3_rehearsal.py` is unchanged.
+- **Eleven test modules were not collected here**, before or after, because this Mac's Python environment lacks
+  `pdfplumber`: `tests/cli/test_v2_cli.py`, the two in `tests/cv`, `tests/pipeline/test_daily_run.py`,
+  `tests/pipeline/test_discovery_bridge.py`, two in `tests/regression`, two in `tests/screening`,
+  `tests/db/test_p44_target_guard.py` and `tests/db/test_v2_db_sync.py`. One more test fails for the same reason
+  (`test_replay_refuses_unsafe_targets_and_real_data_for_staging`). Of these, only `test_p44_target_guard.py` uses a
+  changed module, and only its unchanged `grant_model()`. The totals above are therefore not comparable with report 17's.
+- **Hosted paths.** The staging branches of the commands (pooler identity, approved CA, pre-connection checks) are the
+  existing G-B/G-C code and were not exercised again: no hosted connection was allowed.
+- **No export.** `build/p44-staging-validator/<commit>` was not created for this code. It belongs to the step that makes
+  the dry run READY.
+
+## 7. Behaviour changes to know
+
+- **Every 007 phase needs the fingerprint and the G-C3 evidence.** `private/internpilot2/staging_evidence` must still hold
+  `privileges-009_20261121T095633Z.json` and the G-C1 bootstrap evidence. Without them the phases refuse.
+- **`--execute-rehearsal` no longer exists.** `rehearse-rollback-007` never commits.
+- **Hosted-mode pytest needs the extra approval variable** (section 3). This also applies to the later G-E tests.
+- **The authorization probe reports column SELECT.** In evidence, `service_role` now shows SELECT on `owner_id` and
+  `job_id` of `opportunity_pipeline` next to its 11 UPDATE columns. One older test expectation was updated for this.
+- **New evidence files** next to the phase evidence: `S0b_catalogue.json`, `S1_catalogue.json`, `R0_records.json`,
+  `R1_export_007_tables.json`, `G-D_plan_007.json`, `G-D_snapshot_before_007.json` and `G-D_outside_before_007.json`.
+  The last one was about 0.5 MB on the local cluster and will be larger on a real project.
+
+## 8. Risks and open items
+
+- **Unrehearsed on PostgreSQL 17** (section 6). Until that run passes, a difference between 16 and 17 could still block
+  the dry run. A blocked dry run changes nothing on staging; it costs a round.
+- **G-D assumes staging holds no data.** Every 007 phase requires an empty pipeline apart from the 51 reference rows.
+  With data (G-E) the phases refuse, including `revert-007`, and need a deliberate change first.
+- **After a roll-forward revert G-D does not restart by itself.** History then shows 007 and its revert, and
+  `preflight-007` refuses. Re-applying needs a decision: a new version for 007, or a recreated project.
+- **The pinned CLI checks for updates on every run** (its output says a newer version exists). The CLI makes that
+  request itself, to its vendor. The tooling gives the CLI only the database URL to connect to, and the password
+  through `PGPASSWORD`. This is the same on the owner's hosted runs.
+- **Carried over from report 19, unchanged:** the worker still connects as the table owner, so column grants do not
+  bind it; `is_service_context()` reads the legacy claim; R4 needs data and stays with the offline tests; the plan's
+  G-E matrix predates the G-C3 revision; 008 is separate.
+
+## 9. Next steps (prepared; none approved)
+
+1. **Run the staging-like rehearsal on PostgreSQL 17**, where it is installed:
+
+   ```bash
+   INTERNPILOT_SUPABASE_CLI=<pinned supabase 2.122.0 binary> \
+     python3 scripts/gd_rehearsal.py --pg-bin <PostgreSQL 17 bin dir> --out <summary.json>
+   INTERNPILOT_SUPABASE_CLI=<same> python3 scripts/gc3_sequence_rehearsal.py --pg-bin <PostgreSQL 17 bin dir>
+   INTERNPILOT_SUPABASE_CLI=<same> python3 scripts/gc0_rehearsal.py --pg-bin <PostgreSQL 17 bin dir>
+   ```
+
+   Also the database tests on 17 for the four profiles, and the full worker suite where `pdfplumber` is installed.
+2. **Then, on the owner's approval of item 6,** export the code commit and run one read-only dry run on staging. It is
+   the report 17 section 9.1 block with the new export path and this last line (`REF` and `FP` as there):
+
+   ```bash
+   PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/staging_validate.py" --repo-root "$REPO" --staging-env "$ENVF" --expect-ref "$REF" --phase migrate-007 --expect-server-fingerprint "$FP"
+   ```
+
+   It writes `migrate-007_<UTC>.json` and the files of section 7. READY for execution only if every check passes.
+3. **Only after "EXECUTE 007 ON STAGING":** the same line with ` --execute-007`. Stop after G-D; 008 is its own decision.
+
+## 10. Not authorised and not done
+
+Any hosted connection, the dry run on staging, 007 or 008 on staging, anything on the live project, real data, GitHub
+push or merge, deployment, email, scheduling, automation and applications. `agents/.env` was not read or changed.

@@ -24,6 +24,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [17_P44_GATE_C3_EXECUTION_PACKAGE.md](17_P44_GATE_C3_EXECUTION_PACKAGE.md) | P4.4 Gate C3: migration ordering and versioning (db/release/sequence.json), 007/008 explicit grants, final 009 matrix, read-only staging preflight, expected grant changes, execute and roll-forward revert, commands |
 | [18_P44_GATE_C3_COMPLETION_REPORT.md](18_P44_GATE_C3_COMPLETION_REPORT.md) | P4.4 Gate C3: migration 009 applied to staging (83/83 checks, grants 310 to 86, exposures 55 to 1, nothing else changed), privilege state, recovery, remaining risks |
 | [19_P44_GATE_D_007_REVIEW_PLAN.md](19_P44_GATE_D_007_REVIEW_PLAN.md) | P4.4 Gate D plan: migration 007 as revised (explicit grants, service_role fix), compatibility with 009, deployment version, tooling changes, gate procedure, owner checklist |
+| [20_P44_GATE_D_TOOLING_REPORT.md](20_P44_GATE_D_TOOLING_REPORT.md) | P4.4 Gate D tooling (offline): 007's deployment version and statement digest, the hardened 007 phases, roll-forward revert, tests, smoke rehearsal on PostgreSQL 16, what still needs PostgreSQL 17 |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
@@ -32,4 +33,5 @@ Code map: `agents/src/internpilot/screening` (language gate, requirement checks,
 `scripts/v2_history_import.py`; P4.4: `agents/src/internpilot/targets.py`, `dbcheck.py`, `scripts/staging_validate.py`,
 `scripts/staging_target.py`, `scripts/v2_db_replay.py`, `apps/web/src/lib/upload-check`, `db/proposals/008_*`;
 G-C0: `agents/src/internpilot/bootstrap.py`, `privileges.py`, `rehearsal.py`, `scripts/gc0_rehearsal.py`,
-`db/proposals/009_*`.
+`db/proposals/009_*`; G-C3: `release.py`, `privprobe.py`, `db/release/sequence.json`, `scripts/gc3_rehearsal.py`,
+`scripts/gc3_sequence_rehearsal.py`; G-D: `scripts/gd_rehearsal.py`.

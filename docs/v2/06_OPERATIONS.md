@@ -139,8 +139,8 @@ Records: `11_P44_GATE_A_REPORT.md` (offline hardening), `12_P44_GATE_B_REPORT.md
 `14_P44_GATE_C1_BOOTSTRAP_REPORT.md` (marker created on staging), `15_P44_GATE_C2_BASELINE_REPORT.md` (001-006
 applied to staging), `16_P44_GATE_C3_009_SECURITY_REVIEW.md` (proposal 009 reviewed offline),
 `17_P44_GATE_C3_EXECUTION_PACKAGE.md` (deployment sequence and the 009 execution package),
-`18_P44_GATE_C3_COMPLETION_REPORT.md` (009 applied to staging) and `19_P44_GATE_D_007_REVIEW_PLAN.md` (the 007 gate
-plan). Nothing here touches the live project.
+`18_P44_GATE_C3_COMPLETION_REPORT.md` (009 applied to staging), `19_P44_GATE_D_007_REVIEW_PLAN.md` (the 007 gate
+plan) and `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling, offline). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
@@ -159,15 +159,29 @@ plan). Nothing here touches the live project.
   `agents/.env` and `apps/web/.env.local` are never staging credentials. The Supabase CLI receives no `SUPABASE_*`,
   `PG*` or `DATABASE_URL` variable from the shell.
 - **Commands.** `scripts/staging_validate.py --staging-env <file> --expect-ref <ref> --phase connect |
-  bootstrap-marker | rollback-marker | baseline | preflight-007 | migrate-007 | validate-007 | rehearse-rollback-007`.
-  `bootstrap-marker`, `rollback-marker` and `baseline` also need `--expect-server-fingerprint <sha256>` (from the G-B
-  evidence). Writes happen only with `--execute-bootstrap`, `--execute-rollback`, `--execute-baseline` or
-  `--execute-007`, each on the owner's own EXECUTE instruction; without them every phase is a dry run. The marker
+  bootstrap-marker | rollback-marker | baseline | privileges-009 | revert-009 | preflight-007 | migrate-007 |
+  validate-007 | rehearse-rollback-007 | revert-007`. Every phase except `connect` also needs
+  `--expect-server-fingerprint <sha256>` (from the G-B evidence). Writes happen only with `--execute-bootstrap`,
+  `--execute-rollback`, `--execute-baseline`, `--execute-009`, `--execute-007` or an `--execute-revert-…` flag, each on
+  the owner's own instruction; without them every phase is a dry run in a session the server keeps read-only. The marker
   bootstrap and its rollback are one transaction each (a dry run is READ ONLY). The baseline needs the marker and an
   otherwise empty project; after a push that stopped part-way, `--resume-baseline` finishes exactly the remaining files
   once the catalogue matches the recorded state. The Supabase CLI is pinned (`supabase@2.122.0`) and receives the
   database password through `PGPASSWORD` only, never as a command-line argument. `--phase connect` writes nothing:
   one READ ONLY transaction, rolled back, with a before/after catalogue comparison.
+- **Migration 007 (G-D, docs/v2/19 and 20).** The 007 phases start from what G-C3 left and refuse anything else:
+  history 001-006 + 009 with the pinned statement digests, and the whole-database and inventory digests recorded in
+  the G-C3 execute evidence, which must be in the evidence folder. The push folder is 001-006 + 009 + 007, staged from
+  `db/release/sequence.json` under the deployment names; 007's version there is later than 009's.
+  - `preflight-007`: the entry state, read-only, without the CLI.
+  - `migrate-007`: the same plus the CLI dry run; with `--execute-007` the push and every post-check.
+  - `validate-007`: the post-checks again, read-only, from the files written immediately before the push.
+  - `rehearse-rollback-007`: an export of the six tables. With `--rolled-back-ddl` it also runs the compensating script
+    and a re-apply of 007, each inside a transaction that is always rolled back. On staging that flag needs the owner's
+    separate approval, because DDL runs even though nothing is committed.
+  - `revert-007 --revert-version <UTC>`: the only committed undo. It pushes `007_rollback` as a new migration, so the
+    history keeps 007 and its revert. There is no committed rollback rehearsal and no `migration repair`.
+  These phases require an empty pipeline (no data on staging). `scripts/gd_rehearsal.py` runs all of them offline.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.
@@ -179,15 +193,19 @@ plan). Nothing here touches the live project.
   same commands, plus the failure, resume, TLS and pre-connection refusal cases. Single phases: `--local-dsn
   "postgresql://postgres@127.0.0.1:<port>/<db>?sslmode=disable"` against a throwaway PostgreSQL with the Supabase stub
   applied (`internpilot.rehearsal.apply_stub`, profile `legacy` or `2026`).
-- **Privileges.** Proposal 009 (`db/proposals/009_least_privilege.proposed.sql`, not applied anywhere) replaces the
-  grants that the default privileges gave 001-006 with one explicit least-privilege matrix; `internpilot.privileges`
-  measures and audits it. Database tests take `INTERNPILOT_STUB_PROFILE=2026` and
+- **Privileges.** Proposal 009 (`db/proposals/009_least_privilege.proposed.sql`; applied to staging in G-C3, not to the
+  live project) replaces the grants that the default privileges gave 001-006 with one explicit least-privilege matrix;
+  `internpilot.privileges` measures and audits it (`TARGET_009`, and `TARGET_007` for 009 plus what proposal 007 grants
+  on its own objects). Database tests take `INTERNPILOT_STUB_PROFILE=2026` and
   `INTERNPILOT_AFTER_MIGRATIONS=db/proposals/009_least_privilege.proposed.sql` to run against either picture.
 - **Other staging tools.** `scripts/hosted_check.py --staging-env <file> --expect-ref <ref>` runs the RLS and storage
   checks (no environment-variable default). `scripts/v2_db_replay.py --state-dir <synthetic state folder> --staging-env
   <file> --expect-ref <ref>` replays a pipeline run. Real data is never replayed to staging.
 - **Database tests against staging.** Set `INTERNPILOT_STAGING_ENV=<file>` and `INTERNPILOT_STAGING_REF=<ref>`. A bare
-  `INTERNPILOT_HOSTED_DSN`, or a missing or different ref, is refused (exit code 4).
+  `INTERNPILOT_HOSTED_DSN`, or a missing or different ref, is refused (exit code 4). These tests run DDL inside
+  rolled-back transactions on the staging project, which is not part of any read-only dry run. Since G-D they also
+  need `INTERNPILOT_STAGING_ROLLED_BACK_DDL=approved-by-owner-for-this-run`, set only with the owner's approval for that
+  run; without it the session ends with exit code 4 before any test.
 - **Uploads.** Before a document counts as uploaded, the server reads the stored file back and checks it: size, type,
   structure and hash. Proposal 008 (not applied) lets the app mark a rejected upload failed and remove it, and adds
   bucket limits.
