@@ -142,7 +142,8 @@ applied to staging), `16_P44_GATE_C3_009_SECURITY_REVIEW.md` (proposal 009 revie
 `18_P44_GATE_C3_COMPLETION_REPORT.md` (009 applied to staging), `19_P44_GATE_D_007_REVIEW_PLAN.md` (the 007 gate
 plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
 `21_P44_GATE_D_COMPLETION_REPORT.md` (007 applied to staging), `22_P44_008_REVIEW_PLAN.md` (the 008 plan) and
-`23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline). Nothing here touches the live project.
+`23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline) and `24_P44_008_COMPLETION_REPORT.md` (008 applied to
+staging). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
@@ -188,7 +189,8 @@ plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
   - `revert-007 --revert-version <UTC>`: the only committed undo. It pushes `007_rollback` as a new migration, so the
     history keeps 007 and its revert. There is no committed rollback rehearsal and no `migration repair`.
   These phases require an empty pipeline (no data on staging). `scripts/gd_rehearsal.py` runs all of them offline.
-- **Proposal 008 (docs/v2/22 and 23).** Not applied anywhere. Its four phases follow the 007 pattern and start from
+- **Proposal 008 (docs/v2/22 to 24).** Applied on staging on 23 Nov 2026; not applied to the live project. Its four
+  phases follow the 007 pattern and start from
   what G-D left: the whole-database and inventory digests recorded in the G-D execute evidence. 008 is the first
   migration since the baseline that writes where Supabase owns the tables, so `preflight-008` and the dry run first
   read the capabilities: creating a policy on `storage.objects`, updating the limit columns of `storage.buckets`, and
@@ -221,6 +223,7 @@ plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
   need `INTERNPILOT_STAGING_ROLLED_BACK_DDL=approved-by-owner-for-this-run`, set only with the owner's approval for that
   run; without it the session ends with exit code 4 before any test.
 - **Uploads.** Before a document counts as uploaded, the server reads the stored file back and checks it: size, type,
-  structure and hash. Proposal 008 (not applied; a test keeps its reasons, size and types equal to the web check's) lets
+  structure and hash. Proposal 008 (applied on staging only; a test keeps its reasons, size and types equal to the web
+  check's) lets
   the app mark a rejected upload failed and remove it, and adds
   bucket limits.

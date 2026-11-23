@@ -342,3 +342,8 @@ New evidence: `migrate-008_<UTC>.json`, `G-008_outside_before.json` and `S2_cata
 
 008 on staging until the owner's instruction, anything on the live project, real data, the web change, GitHub push or
 merge, deployment, email, scheduling, automation and applications.
+
+## 14. Pointer, 23 Nov 2026: execution
+
+The owner gave the instruction "EXECUTE 008 ON STAGING" and ran the command of section 13.2 at 07:49 UTC: 218 of 218
+checks, as expected there. The run, what it added and what did not change are in `24_P44_008_COMPLETION_REPORT.md`.
