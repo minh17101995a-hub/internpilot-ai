@@ -360,3 +360,65 @@ server and the CLI only runs `db push --dry-run`.
   way. The most likely cause would be a change on the project since G-C3 (for example Supabase maintenance), which
   blocks for review by design.
 - **READY for execution only if every check passes.** Execution stays a separate instruction: "EXECUTE 007 ON STAGING".
+
+## 13. Addendum 3, 23 Nov 2026: the read-only dry run on staging (owner-run)
+
+| When (UTC) | Step | Code | Result | Evidence |
+|---|---|---|---|---|
+| 23 Nov 06:33:16 | `migrate-007`, read-only dry run | `734d6c6`, from the export | **44/44 PASS; nothing changed** | `migrate-007_20261123T063343Z.json`, `S0b_catalogue.json`, `R0_records.json`, `G-D_snapshot_before_007.json`, `G-D_plan_007.json` |
+
+**Decision: G-D EXECUTION READY.** Every check of the dry run passed. Applying 007 to staging still needs the owner's
+separate instruction **"EXECUTE 007 ON STAGING"**. 007 and 008 are not applied anywhere.
+
+The owner ran the command of section 12.3 in the owner's Terminal. The points below were read from the evidence file
+afterwards, not from the terminal output.
+
+- **Target.** The Singapore session pooler, port 5432, `verify-full` with the approved CA, not a production
+  identifier. The marker is the one G-C1 committed (bootstrap id `03aafecf…`), and the server fingerprint is the
+  expected one.
+- **Read-only.** The server reported `transaction_read_only=on` for the session before anything else ran.
+- **The state is exactly what G-C3 left.**
+  - History is 001-006 + 009, and the statements recorded for all 7 equal the pinned digests.
+  - The whole-database digest (`ffa493b32dab…`) and the inventory digest S0b (`8d9161a7d15a…`) equal the G-C3 execute
+    evidence.
+  - Exact grants are 009's; only the reviewed exposure remains; all 24 default-privilege entries are as expected.
+  - No 007 object exists; 008 is not applied; no data: 0 rows, 0 users, 0 objects.
+  - This is also the first live read of staging since 21 Nov, and it confirms that 009 is applied there.
+- **Authorization**, by EXPLAIN only, as `anon`, `authenticated` and `service_role`: equal to the 009 matrix.
+- **CLI.** The pinned 2.122.0; a connection string without password and with `verify-full`; its dry run lists exactly
+  `20261123050000_007_internpilot2_pipeline.sql`.
+- **Nothing changed.** The whole-database snapshot, the inventory and the exact grants are identical before and after.
+- **The check list is the predicted one:** the rehearsal's 37 checks plus the 7 hosted identity and TLS checks, in the
+  same order.
+- **The files on disk are consistent.** The digests recomputed from `S0b_catalogue.json` and
+  `G-D_snapshot_before_007.json` equal those in the evidence. Staging's S0b file equals the S0b file of the PostgreSQL
+  17 rehearsal row for row. The record fingerprints cover 21 tables with 0 rows.
+- **No execution happened.** The evidence holds no push output, and the two files only an execute run writes
+  (`S1_catalogue.json`, `G-D_outside_before_007.json`) do not exist.
+
+Not recorded in the evidence, so not verified: whether the run kept `DO_NOT_TRACK=1`.
+
+### 13.1 Execution (prepared; not run; only after "EXECUTE 007 ON STAGING")
+
+The command of section 12.3 with ` --execute-007` appended to its last line.
+
+1. Every check of the dry run again. Identity, state, CLI and push-folder checks are repeated immediately before the
+   push.
+2. `supabase db push --yes` applies the single 007 file in one transaction, with its privilege self-check and its
+   post-check inside; the CLI writes the history row in the same transaction.
+3. Second dry run: nothing pending.
+4. The post-checks of section 4. Expected: 135 checks, the rehearsal's 127 plus 8 hosted ones. Expected, not measured.
+
+New evidence: `migrate-007_<UTC>.json`, `G-D_outside_before_007.json` and `S1_catalogue.json`.
+
+- **An error before commit:** nothing is applied. The validator confirms that, prints STOP and keeps the evidence.
+- **An error after commit:** stop and keep the evidence. The owner decides between `--phase revert-007 --revert-version
+  <UTC later than 20261123050000>` (dry run first, then `--execute-revert-007` on a separate instruction) and recreating
+  the disposable project. No automatic retry, reset or rollback.
+- **Afterwards:** `--phase validate-007` repeats the post-checks read-only at any time. Stop after G-D; 008 is its own
+  decision.
+
+### 13.2 Not authorised and not done
+
+007 on staging until the owner's instruction, 008, anything on the live project, real data, GitHub push or merge,
+deployment, email, scheduling, automation and applications.
