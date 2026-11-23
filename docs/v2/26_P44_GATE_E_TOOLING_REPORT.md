@@ -271,3 +271,64 @@ PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/i
   `G-E_snapshot_before.json` the first time.
 - **If new sign-ups are on,** it says so. The owner turns them off in the dashboard and runs it again.
 - **Not part of it:** creating users, uploading documents, writing application or pipeline data, the live project.
+
+## 13. Addendum 3, 23 Nov 2026: the read-only preflight on staging (owner-run)
+
+| When (UTC) | Step | Result | Evidence |
+|---|---|---|---|
+| 09:14:23 | `ge-preflight` | 81 passed, 1 failed: new sign-ups were on (`disable_signup=False`) | `ge-preflight_20261123T091452Z.json`, `G-E_snapshot_before.json` |
+| between the runs | Owner: new sign-ups turned off in the staging dashboard | | |
+| 09:18:17 | `ge-preflight` | **82/82 PASS; nothing written on staging** | `ge-preflight_20261123T091842Z.json` |
+
+**Decision: G-E EXECUTION READY.** Writing synthetic data needs the owner's separate instruction **"EXECUTE G-E ON
+STAGING"**.
+
+The owner ran the command of section 12. The points below were read from the evidence files afterwards, not from the
+terminal output.
+
+- **Target.** 9 of 9 pre-connection checks, the API URL and both keys included.
+- **Read-only.** The server reported `transaction_read_only=on` for the session.
+- **The state is exactly what 008 left.**
+  - History 001-006, 009, 007, 008, with the pinned digests.
+  - The inventory digest (`85180c7f982a…`) and the whole-database digest (`df5add7c3678…`) equal the 008 execute
+    evidence; nothing outside `public` changed.
+  - No data in either run: 0 auth users, 0 storage objects.
+- **The services, answering for the first time in P4.4.**
+  - Auth accepted the publishable key, and reported sign-ups off in the second run.
+  - Storage accepted the secret key and reported the three private buckets with 008's limits.
+  - Without a session, the Data API refused 008's function and a 007 table for permission (401, SQLSTATE 42501).
+    That means its schema cache knows both.
+  - Both keys therefore belong to this project, which is what no offline check could show (section 11).
+- **The check list is the predicted one:** the rehearsal's 73 checks in the same order, plus the 9 checks made before
+  connecting. The two runs differ in the sign-up check only.
+- **The reference for `ge-status`.** `G-E_snapshot_before.json` was written by the first run; its recomputed digest
+  equals the 008 execute evidence's digest after 008.
+- **No secret** (either key, the database password) appears in any of the three new files.
+- **Finding: sign-ups had been on since G-B.** Report 12, section 8, item 5, recorded them as unconfirmed. No user
+  existed in either run, and they are off now.
+
+### 13.1 The write run (prepared; not run; only after "EXECUTE G-E ON STAGING")
+
+The command of section 12 with `--phase ge-run --execute-ge` in place of `--phase ge-preflight`.
+
+- **Expected: 229 checks**, the rehearsal's 220 plus the 9 checks made before connecting. Expected, not measured.
+- **What it creates on staging** (synthetic only, kept until G-F, docs/v2/25 option A), as rehearsed:
+  - two users under `example.test`, created confirmed by the admin API so that no email is sent, with A as the app
+    owner;
+  - a profile version and one fact;
+  - six documents: one uploaded, one rejected and removed, four pending (two of them receipts, which are stored);
+  - three stored files: the valid PDF and the two receipts;
+  - the synthetic replay: 9 jobs with their snapshots and events, one notification with two dry-run attempts, then one
+    owner decision;
+  - one worker heartbeat and one drained work item, with the audit events these write.
+- **On this Mac:** A's login and five synthetic files in `private/internpilot2/staging/`, with mode 600.
+- **Network:** one upload of about 10 MB, which Storage must refuse.
+- **On any failed check:** it stops and keeps what it created, listed in the evidence. No retry, no cleanup. A second
+  run would use new users.
+- **Afterwards:** the 007 and 008 validator commands refuse, by design, because staging holds data. The browser part
+  needs its own approval, then `ge-status`.
+
+### 13.2 Not authorised and not done
+
+The write run, synthetic users, uploads, application or pipeline data, the browser part, anything on the live project,
+GitHub push or merge, deployment, email, scheduling and automation.
