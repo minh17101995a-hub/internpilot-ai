@@ -1,0 +1,192 @@
+# 26 · P4.4 Gate E: tooling for behaviour on staging — offline report
+
+23 Nov 2026 · local branch `p44/gate-d-tooling`. Code commits `68a0551` and `05661cc`; this report is in the
+following docs commit. Offline only: no hosted connection was opened, no user was created, and nothing was written on
+staging or on the live project. Nothing was pushed, merged or deployed.
+
+**Decision: TOOLING READY; G-E WAITS FOR ONE OWNER STEP.** The staging env file lacks the two API keys that only G-E
+needs (section 6). Once the owner adds them, the next step is the read-only preflight, which needs its own approval.
+
+## 1. What the owner approved (23 Nov 2026)
+
+Plan 25, section 9, as recommended:
+
+1. G-E's scope and the matrix of section 4.
+2. Option A: the synthetic data stays until G-F deletes the project.
+3. Two synthetic users on staging, with user A registered as the app owner there.
+4. Option W1: the web app from an export, with a package install.
+5. Plan 22, item 6: count the removed files.
+6. The section 6 tooling changes, their tests and their offline rehearsal.
+7. The hosted-mode database tests stay out of G-E.
+
+**Not approved:** the read-only preflight, the instruction "EXECUTE G-E ON STAGING", the browser part on staging,
+anything on the live project, GitHub push, deployment, email, scheduling and automation.
+
+## 2. What was built
+
+| Piece | What it does | Where |
+|---|---|---|
+| `ge-preflight` | Read-only: the state 008 left, by both digests in the 008 execute evidence; Auth, Storage and the Data API answering; new sign-ups off; Storage reporting 008's limits; the Data API knowing 007's tables and 008's function | `scripts/ge_validate.py` |
+| `ge-run --execute-ge` | Plan 25, section 4, in order, after repeating the entry checks. Stops at the first failed check, keeps what it created, never retries or cleans up | the same |
+| `ge-status` | Read-only record of the end state: no schema change since 008, nothing outside `public` changed, only the counts of users and stored objects differ, A is the owner | the same |
+| Key check (new) | Offline, before any contact: each API key is the kind its name says, so a swapped pair or another project's legacy key is refused | the same, and the launcher |
+| Synthetic files | PDF, DOCX, PNG and JPEG that pass the web check, a broken PDF, and a PDF of an exact size | `agents/src/internpilot/ge_files.py` |
+| Emulator | Supabase's Auth, Data API and Storage over a local database, for the rehearsal only (section 5) | `scripts/ge_emulator.py` |
+| Rehearsal | Setup through the real commands to 008, then every G-E phase and refusal: 20 steps | `scripts/ge_rehearsal.py` |
+| Web launcher | Starts the app from an export on 127.0.0.1 with only the browser-safe settings | `scripts/staging_web.py` |
+| Validator option | `g008_state_checks(data_allowed=...)`, for G-E only; the 008 commands keep the strict default | `scripts/staging_validate.py` |
+| Web fix (plan 22, item 6) | After a rejection the app reports the file removed only if Storage lists it as deleted | `apps/web/src/lib/db/profile.ts`, a test |
+| Tests | 39 new offline Python test cases and one web test | `agents/tests/test_p44_gate_e.py`, `apps/web/tests/uploads.test.ts` |
+
+**How a write run behaves.**
+
+- **Users.** Two users under `example.test`, created already confirmed through the admin API, so no email is sent.
+  Passwords are random.
+- **Owner.** A is registered as the app owner. A later run uses new users under a new tag, and replaces only an owner
+  that an earlier recorded G-E run created. Any other owner stops the run.
+- **Browser files.** A's login and five synthetic files go to `private/internpilot2/staging/` with mode 600. No password
+  or session token is printed or kept in the evidence; the rehearsal checks this.
+- **Worker.** The run first confirms that the worker imports this tree's code, not the main checkout's installed copy.
+
+## 3. The G-E commands
+
+Each takes `--expect-server-fingerprint` and a staging env file that also holds the API URL and both keys.
+
+| Command | Session | Checks, rehearsal | Expected on staging |
+|---|---|---|---|
+| `--phase ge-preflight` | read-only | 73 | 82 |
+| `--phase ge-run --execute-ge` (first run) | writes synthetic data | 220 | 229 |
+| `--phase ge-status` | read-only | 69 | 78 |
+
+On staging each command adds 9 checks before connecting: the six identity and TLS checks of every hosted command, the
+API URL, and the two keys. The staging numbers are expected, not measured. A second write run has 3 fewer checks,
+because it skips the "no data yet" ones.
+
+## 4. Offline results on this Mac
+
+Python 3.14.6, PostgreSQL 17.12 and 16.15 from Homebrew, `env -i`, a scratch HOME. "Before" is report 23, section 6.
+
+| Suite | Before | Now |
+|---|---|---|
+| Worker tests without a database | 643 passed, 16 skipped | 682 passed, 16 skipped |
+| Database 17.12, 2026 defaults + 009 (staging's profile) | 312 passed, 2 skipped | 312 passed, 2 skipped |
+| Database 17.12, legacy defaults | 295 passed, 19 skipped | 295 passed, 19 skipped |
+| Database 17.12, legacy defaults + 009 | 312 passed, 2 skipped | 312 passed, 2 skipped |
+| Database 17.12, 2026 defaults without 009 | 276 passed, 18 skipped, 20 failed | 276 passed, 18 skipped, 20 failed |
+| Database 16.15 (pinned), 2026 defaults + 009 | 307 passed, 7 skipped | 307 passed, 7 skipped |
+| Database 16.15 (pinned), legacy defaults | 290 passed, 24 skipped | 290 passed, 24 skipped |
+| Web app: type check (`tsc --noEmit`) | not run | clean |
+| Web app: tests (vitest, 12 files) | not run | 102 passed |
+| Web app: lint of the two changed files | not run | clean |
+
+- **Nothing fails that did not fail before.** The only failures are on the pre-009 profile: the same 20 tests, compared
+  name by name. Staging has 009.
+- **Where each ran.** The database profiles and the earlier rehearsals ran on the content of `68a0551`; `05661cc`
+  changes only the G-E script, the launcher and their tests. The worker suite and the G-E rehearsal ran again on
+  `05661cc`. The web checks ran inside the export of `05661cc`, after the install.
+- **Lint and types.** `ruff` clean on every new and changed Python file. `mypy --strict`: no finding in the new files;
+  the same 15 older findings in `staging_validate.py` (3) and `gc0_rehearsal.py` (12).
+
+| Rehearsal on PostgreSQL 17.12 | Result |
+|---|---|
+| `ge_rehearsal.py`, `en_US.UTF-8` | 20 of 20 |
+| `ge_rehearsal.py`, `C.UTF-8` | 20 of 20 |
+| `ge_rehearsal.py`, again after the key check | 20 of 20 |
+| `g008_rehearsal.py` | 28 of 28 |
+| `gd_rehearsal.py` | 31 of 31 |
+| `gc3_sequence_rehearsal.py` | 22 of 22 |
+| `gc0_rehearsal.py` | 32 of 32 |
+| `gc3_rehearsal.py` | 32 of 32 |
+
+**What the G-E rehearsal covers.**
+
+- **Refusals before connecting:** no fingerprint, `ge-run` without `--execute-ge`, the flag on another phase, and a
+  local target without the emulator.
+- **Preflight:** it passes and changes nothing. It is refused when sign-ups are on, after an extra table, without the
+  008 evidence, and with data that no recorded G-E run wrote. That last case writes nothing.
+- **The write run:** every check passes. Independently afterwards:
+  - two users, and A is the owner;
+  - documents: uploaded 1, failed 1, pending 4;
+  - Storage holds the valid PDF and the two receipts; the rejected, oversize and wrong-type files are absent;
+  - 9 replayed opportunities, one owner decision recorded as an owner event, and the heartbeat item succeeded;
+  - no secret in the output or the evidence;
+  - the six browser files have mode 600.
+- **ge-status:** only data changed.
+- **A second write run** replaces the first run's synthetic owner. An owner that no recorded G-E run created is never
+  replaced; the run stops at that check.
+
+## 5. What the rehearsal can and cannot show
+
+- **Real.** The emulator connects as `authenticator` and switches to `anon`, `authenticated` or `service_role` with the
+  claims in `request.jwt.claims`, as Supabase's API does. Grants, row-level security, policies and functions are
+  therefore the database's own. That includes finding F1: a service call through the Data API is refused as
+  unauthenticated, and the rehearsal reproduces it.
+- **Modelled, so confirmed only on staging:**
+  - HTTP status codes and error bodies;
+  - Auth's user and token handling;
+  - signed URLs;
+  - the bucket limits, which the Storage service enforces outside the database.
+- **Tolerances.** The checks accept only documented alternatives. A size refusal may be `413`, or `400` with `413`
+  inside. B's upload may be refused when the URL is requested or when the file is sent, provided nothing is stored.
+  The F1 probe accepts "unauthenticated" or "not found"; neither writes anything.
+
+## 6. Finding: the staging env file has no API keys
+
+The three G-E command lines were run once from the export with database connections and web requests blocked. All
+three stopped before contacting anything:
+
+`REFUSED: missing in the staging env file: STAGING_SECRET_KEY, STAGING_PUBLISHABLE_KEY`
+
+`STAGING_SUPABASE_URL` is present. No gate before G-E needed the keys, and report 11 asked for them at G-B.
+
+**Owner step, before the preflight.**
+
+1. Open the staging project's dashboard. Check that it is the Singapore project whose ref starts `fhes`, not the live
+   project.
+2. Under its API keys, copy the publishable key into `STAGING_PUBLISHABLE_KEY` and a secret key into
+   `STAGING_SECRET_KEY` in `private/internpilot2/staging/staging.env`.
+3. Never paste them into chat. The file stays git-ignored with mode 600.
+
+The secret key bypasses row-level security on the staging project. Only the owner-run `ge_validate.py` uses it: to
+create the two users, to read the bucket settings, and for the checks that it is refused where it should be. The web
+launcher never passes it on, and the new key check refuses a swapped pair before anything is contacted.
+
+## 7. Exports and the package install
+
+- **`build/p44-staging-validator/05661cc`** (git-ignored): 473 files, byte-identical to the commit, plus `node_modules`
+  from the approved `npm ci`. The web type check left one cache file, which was removed; the export was then
+  identical again.
+- **The install:** 477 packages from `registry.npmjs.org`, exactly as the committed lockfile pins them, Next.js 16.4.6.
+  The lockfile marks two packages as having install scripts: `unrs-resolver`, and the optional macOS package
+  `fsevents`. npm's only warning: eslint 9.39.5 is no longer supported.
+- **The first export, `68a0551`,** was superseded by the key check before any use and was deleted. Its commit stays.
+
+## 8. Next steps (prepared; none approved)
+
+1. **Owner:** add the two keys (section 6).
+2. **On approval, the read-only preflight**, from the export in the owner's Terminal:
+   ```bash
+   PYTHONDONTWRITEBYTECODE=1 ~/code/internpilot-ai/agents/.venv/bin/python ~/code/internpilot-ai/build/p44-staging-validator/05661cc/scripts/ge_validate.py --repo-root ~/code/internpilot-ai --staging-env ~/code/internpilot-ai/private/internpilot2/staging/staging.env --expect-ref fhesnztfbkaadowriabk --expect-server-fingerprint 7884723f5017ae0fd7e76de094a4e768c0960378d8ce7d7ced65264f32cfde3f --phase ge-preflight
+   ```
+   Expected: 82 checks, 0 failed. If new sign-ups are on, it says so; the owner turns them off and runs it again.
+3. **Only after "EXECUTE G-E ON STAGING":** the same line with `--phase ge-run --execute-ge`. Expected: 229 checks.
+4. **The browser part**, on its own approval: `scripts/staging_web.py` from the same export, with the login file the
+   run wrote.
+5. **`ge-status`** afterwards, then the completion report. G-F and the live project are separate decisions.
+
+## 9. Risks
+
+- **Staging stops being empty after the write run.** The 007 and 008 commands then refuse, by design (option A).
+- **The service layers are modelled offline.** The first hosted run is their first real test; the preflight comes
+  first for that reason.
+- **The secret key** sits in one git-ignored file and is used only by the owner-run script.
+- **The package install** allowed third-party install scripts, from a pinned lockfile and the public registry, into
+  the export only.
+- **A partial run** leaves synthetic data; its evidence names everything it created.
+
+## 10. Not authorised and not done
+
+Any hosted connection, creating users, any write on staging, the browser part, anything on the live project, real
+data, GitHub push or merge, deployment, email, scheduling, automation and applications. `agents/.env` and `private/`
+were not read or changed by these steps; the offline command check read the staging env file to resolve the target, as
+every hosted command does, and changed nothing.

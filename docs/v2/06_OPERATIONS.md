@@ -143,7 +143,8 @@ applied to staging), `16_P44_GATE_C3_009_SECURITY_REVIEW.md` (proposal 009 revie
 plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
 `21_P44_GATE_D_COMPLETION_REPORT.md` (007 applied to staging), `22_P44_008_REVIEW_PLAN.md` (the 008 plan) and
 `23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline), `24_P44_008_COMPLETION_REPORT.md` (008 applied to
-staging) and `25_P44_GATE_E_REVIEW_PLAN.md` (the G-E plan). Nothing here touches the live project.
+staging), `25_P44_GATE_E_REVIEW_PLAN.md` (the G-E plan) and `26_P44_GATE_E_TOOLING_REPORT.md` (the G-E tooling,
+offline). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
@@ -198,6 +199,21 @@ staging) and `25_P44_GATE_E_REVIEW_PLAN.md` (the G-E plan). Nothing here touches
   rows are compared with the expected limits. Once 008 is applied the 007 phases refuse; an undo goes in order,
   `revert-008` first. `agents/src/internpilot/data/inventory_008_2026.json` holds the rows 008 adds;
   `scripts/g008_rehearsal.py --write-expected` regenerates it and a test fails if it is stale.
+- **G-E, behaviour with synthetic users (docs/v2/25 and 26).** `scripts/ge_validate.py` has three phases, each with
+  `--expect-server-fingerprint` and a staging env file that also holds the API URL and both keys:
+  - `ge-preflight`: read-only. The state 008 left (by the digests in the 008 execute evidence), the services answering,
+    new sign-ups off, Storage reporting 008's limits, and the Data API knowing 007's tables and 008's function.
+  - `ge-run --execute-ge`: only on the owner's instruction "EXECUTE G-E ON STAGING". Two synthetic users under
+    `example.test`, created confirmed through the admin API so no email is sent; user A registered as the app owner;
+    the checks of docs/v2/25, section 4, in order; a `--demo` pipeline replay; one worker heartbeat. It keeps what it
+    creates, stops at the first failed check, never retries or cleans up, and writes A's login and five synthetic
+    files under `private/internpilot2/staging/` with mode 600 for the browser part. A later run uses new users and
+    replaces only an owner that an earlier recorded G-E run created.
+  - `ge-status`: read-only record of the end state; only data may have changed.
+  Once G-E data exists the 007 and 008 phases refuse, by design. `scripts/staging_web.py` starts the web app from an
+  export (after `npm ci` there) on 127.0.0.1 with only the browser-safe settings. `scripts/ge_rehearsal.py` runs
+  every G-E phase offline against `scripts/ge_emulator.py`, which runs each request inside a local database as
+  Supabase's API would; status codes, Auth, signed URLs and the bucket limits are modelled there.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.
