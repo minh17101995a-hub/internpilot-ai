@@ -33,6 +33,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [26_P44_GATE_E_TOOLING_REPORT.md](26_P44_GATE_E_TOOLING_REPORT.md) | P4.4 tooling for Gate E (offline): the three G-E commands, the emulator and its limits, the rehearsal, the web launcher and fix, test results, the missing API keys, the export and package install, next steps; addendum: the hidden-input key helper and the owner's key step |
 | [27_P44_GATE_E_COMPLETION_REPORT.md](27_P44_GATE_E_COMPLETION_REPORT.md) | P4.4 Gate E done: every hosted run (preflight 82/82, write runs 229/229 and 226/226, status 78/78), what it showed, the end state on staging, the browser part and its traces, agreement with the rehearsal, findings, open items |
 | [28_P44_GATE_F_REVIEW_PLAN.md](28_P44_GATE_F_REVIEW_PLAN.md) | P4.4 plan for Gate F (save the evidence, delete the staging project): starting point, findings, what saving the evidence means, design options, tooling, gate procedure, the deletion checklist, risks, owner checklist |
+| [29_P44_GATE_F_TOOLING_REPORT.md](29_P44_GATE_F_TOOLING_REPORT.md) | P4.4 tooling for Gate F (offline): the six commands of `staging_close.py`, their safeguards, the evidence index, test results, the exports, the next steps in order with their commands |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
@@ -44,4 +45,5 @@ G-C0: `agents/src/internpilot/bootstrap.py`, `privileges.py`, `rehearsal.py`, `s
 `db/proposals/009_*`; G-C3: `release.py`, `privprobe.py`, `db/release/sequence.json`, `scripts/gc3_rehearsal.py`,
 `scripts/gc3_sequence_rehearsal.py`; G-D: `scripts/gd_rehearsal.py`; 008 gate: `scripts/g008_rehearsal.py`; G-E:
 `scripts/ge_validate.py`, `scripts/ge_rehearsal.py` (with `scripts/ge_emulator.py`), `scripts/staging_web.py` and
-`scripts/staging_keys.py`.
+`scripts/staging_keys.py`; G-F: `scripts/staging_close.py`. `P44_EVIDENCE_INDEX.json` lists the private staging
+evidence by name, size and SHA-256.

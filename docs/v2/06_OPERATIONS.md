@@ -144,8 +144,9 @@ plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
 `21_P44_GATE_D_COMPLETION_REPORT.md` (007 applied to staging), `22_P44_008_REVIEW_PLAN.md` (the 008 plan) and
 `23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline), `24_P44_008_COMPLETION_REPORT.md` (008 applied to
 staging), `25_P44_GATE_E_REVIEW_PLAN.md` (the G-E plan), `26_P44_GATE_E_TOOLING_REPORT.md` (the G-E tooling and each
-hosted step), `27_P44_GATE_E_COMPLETION_REPORT.md` (G-E done) and `28_P44_GATE_F_REVIEW_PLAN.md` (the G-F plan:
-evidence, then deleting the staging project). Nothing here touches the live project.
+hosted step), `27_P44_GATE_E_COMPLETION_REPORT.md` (G-E done), `28_P44_GATE_F_REVIEW_PLAN.md` (the G-F plan:
+evidence, then deleting the staging project) and `29_P44_GATE_F_TOOLING_REPORT.md` (its tooling). Nothing here
+touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
@@ -218,6 +219,17 @@ evidence, then deleting the staging project). Nothing here touches the live proj
   export (after `npm ci` there) on 127.0.0.1 with only the browser-safe settings. `scripts/ge_rehearsal.py` runs
   every G-E phase offline against `scripts/ge_emulator.py`, which runs each request inside a local database as
   Supabase's API would; status codes, Auth, signed URLs and the bucket limits are modelled there.
+- **G-F, closing the staging project (docs/v2/28 and 29).** `scripts/staging_close.py`, with `--repo-root` and
+  `--expect-ref`. Only `gone` contacts anything, and only the staging endpoints.
+  - `index --out <file>`: names, sizes and SHA-256 of the evidence, for `docs/v2/P44_EVIDENCE_INDEX.json`.
+  - `archive` and `bundle` (owner-run): the private archive and a `git bundle` of the branch, under
+    `private/internpilot2/archive/`. The archive refuses while any file holds a secret and never takes `staging.env`.
+  - `verify`: an archive against the committed index, file by file.
+  - `gone` (owner-run, after the owner deleted the project in the dashboard): passes only when the pooler knows no
+    such project and the API host no longer serves it; it cannot tell deleted from paused.
+  - `retire --execute-retire` (owner-run): removes `staging.env`, the login files and the synthetic file folders,
+    only after a passing `gone` record and a covering archive. Afterwards every staging command refuses.
+  No tool deletes the Supabase project: that is the owner's act in the dashboard (docs/v2/28, section 8).
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.
