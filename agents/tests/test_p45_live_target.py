@@ -112,11 +112,13 @@ def test_only_the_project_on_the_production_denylist_is_accepted(repo):
     live_env(repo, LIVE_PROJECT_REF=STAG_REF, LIVE_DATABASE_URL=STAG_DSN, LIVE_SUPABASE_URL=f"https://{STAG_REF}.supabase.co")
     assert "not on the production denylist" in refused(lt.load_live, env, repo)
     # on the owner's list, but not the connection the worker uses: another region's pooler, then the direct host
-    for dsn in (f"postgresql://postgres.{PROD_REF}:{PROD_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full",
-                f"postgresql://postgres:{PROD_PW}@db.{PROD_REF}.supabase.co:5432/postgres?sslmode=verify-full",
-                f"postgresql://postgres.{PROD_REF}:{PROD_PW}@{PROD_HOST}:5432/other?sslmode=verify-full"):
+    for dsn, fields in ((f"postgresql://postgres.{PROD_REF}:{PROD_PW}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full", "host"),
+                        (f"postgresql://postgres:{PROD_PW}@db.{PROD_REF}.supabase.co:5432/postgres?sslmode=verify-full", "host, user"),
+                        (f"postgresql://postgres.{PROD_REF}:{PROD_PW}@{PROD_HOST}:5432/other?sslmode=verify-full", "database")):
         live_env(repo, LIVE_DATABASE_URL=dsn)
-        assert "not the production connection" in refused(lt.load_live, env, repo)
+        msg = refused(lt.load_live, env, repo)
+        assert "not the production connection" in msg and f"It differs in: {fields} (the values are never shown)" in msg
+        assert not any(value in msg for value in ("southeast-1", "db.", "other?", PROD_HOST))    # which part, never its value
     # a second project listed by hand does not become "live": agents/.env decides which connection is production
     write(repo / t.DENYLIST_FILE, json.dumps({"project_refs": [PROD_REF, STAG_REF], "hosts": []}))
     live_env(repo, LIVE_PROJECT_REF=STAG_REF, LIVE_DATABASE_URL=STAG_DSN, LIVE_SUPABASE_URL=None)
@@ -199,7 +201,9 @@ def test_only_a_publishable_key_and_only_this_projects_api_host(repo):
     live_env(repo)
     assert "LIVE_PUBLISHABLE_KEY" in refused(lt.load_live, env, repo, need_api=True)
     for url in (f"https://{STAG_REF}.supabase.co", f"http://{PROD_REF}.supabase.co", f"https://{PROD_REF}.supabase.co/rest/v1",
-                f"https://{PROD_REF}.supabase.co:8443", f"https://{PROD_REF}.supabase.co?x=1"):
+                f"https://{PROD_REF}.supabase.co:8443", f"https://{PROD_REF}.supabase.co?x=1", f"https://{PROD_REF}.supabase.co#x",
+                f"https://someone@{PROD_REF}.supabase.co", f"https://someone:word@{PROD_REF}.supabase.co",
+                f"https://{PROD_REF}.supabase.co@elsewhere.example.test"):
         live_env(repo, LIVE_SUPABASE_URL=url)
         assert "LIVE_SUPABASE_URL" in refused(lt.load_live, env, repo)
 
@@ -290,6 +294,11 @@ def test_init_writes_the_live_file_from_identifiers_and_a_typed_password(repo, t
     base = ["init", "--repo-root", str(repo), "--ca", str(download)]
     rc, out = run(capsys, [*base, "--confirm-ref", PROD_REF])                          # not a terminal
     assert rc == 2 and "run this in a terminal" in out and not (repo / lt.LIVE_ENV_FILE).exists()
+    link = tmp_path / "Downloads/link-to-ca.crt"
+    link.symlink_to(download)
+    rc, out = run(capsys, ["init", "--repo-root", str(repo), "--ca", str(link), "--confirm-ref", PROD_REF],
+                  ask=lambda _: TYPED_PW, interactive=True)
+    assert rc == 2 and "not a link" in out and not (repo / lt.LIVE_ENV_FILE).exists()
     rc, out = run(capsys, [*base, "--confirm-ref", STAG_REF], ask=lambda _: TYPED_PW, interactive=True)
     assert rc == 2 and "REFUSED" in out and not (repo / lt.LIVE_ENV_FILE).exists()
     rc, out = run(capsys, [*base, "--confirm-ref", PROD_REF], ask=lambda _: "", interactive=True)
@@ -350,21 +359,36 @@ def test_set_key_takes_a_publishable_key_only(repo, capsys):
 
 def test_check_approve_bind_and_retire(repo, capsys):
     root = ["--repo-root", str(repo)]
-    rc, out = run(capsys, ["check", *root])
+    prompts: list[str] = []
+
+    def at_terminal(argv: list[str], typed: str = PROD_REF) -> tuple[int, str]:
+        return run(capsys, argv, interactive=True, confirm=lambda prompt: prompts.append(prompt) or typed)
+
+    # every command is the owner's own: without a terminal nothing is read and nothing is written
+    for argv in (["check", *root], ["approve", *root, "--confirm-ref", PROD_REF], ["bind-fingerprint", *root, "--confirm-ref", PROD_REF],
+                 ["retire", *root, "--confirm-ref", PROD_REF], ["retire", *root, "--confirm-ref", PROD_REF, "--execute-retire"]):
+        rc, out = run(capsys, argv, confirm=lambda _: pytest.fail("no prompt without a terminal"))
+        assert rc == 2 and "run this in a terminal" in out and "live configuration" not in out
+    assert not (repo / lt.LIVE_APPROVAL_FILE).exists() and (repo / lt.LIVE_ENV_FILE).exists()
+
+    rc, out = at_terminal(["check", *root])
     assert rc == 3 and "approved: NO" in out and "live configuration OK" in out and "secret key:         none" in out
-    rc, out = run(capsys, ["approve", *root, "--confirm-ref", STAG_REF])
-    assert rc == 2 and not (repo / lt.LIVE_APPROVAL_FILE).exists()
-    rc, out = run(capsys, ["approve", *root, "--confirm-ref", PROD_REF])
+    rc, out = at_terminal(["approve", *root, "--confirm-ref", STAG_REF])
+    assert rc == 2 and not (repo / lt.LIVE_APPROVAL_FILE).exists() and prompts == []       # refused before any prompt
+    rc, out = at_terminal(["approve", *root, "--confirm-ref", PROD_REF], typed=STAG_REF)   # the argument alone is not enough
+    assert rc == 2 and "typed at the prompt" in out and not (repo / lt.LIVE_APPROVAL_FILE).exists()
+    rc, out = at_terminal(["approve", *root, "--confirm-ref", PROD_REF], typed=f" {PROD_REF.upper()}\n")
     assert rc == 0 and "nothing was contacted" in out
-    rc, out = run(capsys, ["check", *root])
+    assert len(prompts) == 2 and all("prod…" in q and PROD_REF not in q for q in prompts)
+    rc, out = at_terminal(["check", *root])
     assert rc == 0 and "approved: yes" in out and "server fingerprint bound: no" in out and "ready to connect: yes" in out
     os.chmod(repo / lt.LIVE_ENV_FILE, 0o644)
-    rc, out = run(capsys, ["check", *root])
+    rc, out = at_terminal(["check", *root])
     assert rc == 3 and "not 600" in out
     os.chmod(repo / lt.LIVE_ENV_FILE, 0o600)
 
     bind = ["bind-fingerprint", *root, "--confirm-ref", PROD_REF]
-    rc, out = run(capsys, bind)
+    rc, out = at_terminal(bind)
     assert rc == 2 and "no passing read-only live connect check" in out
     target = lt.load_live(repo / lt.LIVE_ENV_FILE, repo)
     good = {"phase": "live-connect", "passed": 14, "failed": 0, "read_only": True, "txid_assigned": None, "tls": True,
@@ -374,24 +398,55 @@ def test_check_approve_bind_and_retire(repo, capsys):
                          ("live-connect_20261201T000003Z.json", {"approved_identity": "0" * 64}),
                          ("live-connect_20261201T000004Z.json", {"txid_assigned": 771}), ("connect_20261201T000005Z.json", {})):
         write(ev / name, json.dumps(good | change))
-    rc, out = run(capsys, bind)
+    rc, out = at_terminal(bind)
     assert rc == 2 and lt.approved_fingerprint(repo) is None        # none of those is a passing check of this target
+    write(repo / "private/elsewhere/live-connect_20261201T000009Z.json", json.dumps(good))
+    rc, out = at_terminal(bind)
+    assert rc == 2 and lt.approved_fingerprint(repo) is None        # a record in another folder is never looked at
     write(ev / "live-connect_20261201T000006Z.json", json.dumps(good))
-    rc, out = run(capsys, bind)
+    rc, out = at_terminal(bind, typed="not-the-ref")
+    assert rc == 2 and "typed at the prompt" in out and lt.approved_fingerprint(repo) is None
+    rc, out = at_terminal(bind)
     assert rc == 0 and lt.approved_fingerprint(repo) == FP and "live-connect_20261201T000006Z.json" in out
-    rc, out = run(capsys, ["check", *root])
+    rc, out = at_terminal(["check", *root])
     assert rc == 0 and "server fingerprint bound: yes" in out
 
     retire = ["retire", *root, "--confirm-ref", PROD_REF]
-    rc, out = run(capsys, ["retire", *root, "--confirm-ref", STAG_REF, "--execute-retire"])
+    rc, out = at_terminal(["retire", *root, "--confirm-ref", STAG_REF, "--execute-retire"])
     assert rc == 2 and (repo / lt.LIVE_ENV_FILE).exists()
-    rc, out = run(capsys, retire)
-    assert rc == 0 and "would remove" in out and (repo / lt.LIVE_ENV_FILE).exists()
-    rc, out = run(capsys, [*retire, "--execute-retire"])
+    asked = len(prompts)
+    rc, out = at_terminal(retire)
+    assert rc == 0 and "would remove" in out and (repo / lt.LIVE_ENV_FILE).exists() and len(prompts) == asked   # a dry run asks nothing
+    rc, out = at_terminal([*retire, "--execute-retire"], typed=STAG_REF)
+    assert rc == 2 and (repo / lt.LIVE_ENV_FILE).exists() and not list(ev.glob("*retired*"))
+    rc, out = at_terminal([*retire, "--execute-retire"])
     assert rc == 0 and not (repo / lt.LIVE_ENV_FILE).exists()
     assert (repo / lt.LIVE_APPROVAL_FILE).exists() and (repo / CA_REL).exists()
-    records = sorted(p.name for p in ev.glob("live-retired_*.json"))
+    records = sorted(q.name for q in ev.glob("live-retired_*.json"))
     assert len(records) == 1 and json.loads((ev / records[0]).read_text())["removed"] == [str(lt.LIVE_ENV_FILE)]
+    assert not list(ev.glob(".*pending"))
     assert "does not exist" in refused(lt.load_live, repo / lt.LIVE_ENV_FILE, repo)
-    rc, out = run(capsys, [*retire, "--execute-retire"])
+    rc, out = at_terminal([*retire, "--execute-retire"])
     assert rc == 0 and "nothing to remove" in out
+
+
+def test_the_evidence_folder_of_the_owner_commands_cannot_be_chosen(repo, capsys):
+    for cmd in ("bind-fingerprint", "retire"):
+        with pytest.raises(SystemExit):                                # argparse: no such option any more
+            cli.main([cmd, "--repo-root", str(repo), "--confirm-ref", PROD_REF, "--evidence-dir", str(repo / "private/elsewhere")],
+                     interactive=True, confirm=lambda _: PROD_REF)
+        capsys.readouterr()
+
+
+def test_a_live_file_that_was_never_approved_can_still_be_retired_and_never_without_its_record(repo, capsys):
+    env, ev = repo / lt.LIVE_ENV_FILE, repo / lt.LIVE_EVIDENCE_DIR
+    assert not (repo / lt.LIVE_APPROVAL_FILE).exists()
+    retire = ["retire", "--repo-root", str(repo), "--execute-retire", "--confirm-ref"]
+    rc, out = run(capsys, [*retire, STAG_REF], interactive=True, confirm=lambda _: STAG_REF)
+    assert rc == 2 and env.exists()
+    write(ev, "a file where the evidence folder should be")           # the record cannot be written
+    rc, out = run(capsys, [*retire, PROD_REF], interactive=True, confirm=lambda _: PROD_REF)
+    assert rc == 2 and "could not be written" in out and env.exists(), "the password file was removed without a record"
+    ev.unlink()
+    rc, out = run(capsys, [*retire, PROD_REF], interactive=True, confirm=lambda _: PROD_REF)
+    assert rc == 0 and not env.exists() and len(list(ev.glob("live-retired_*.json"))) == 1 and not list(ev.glob(".*pending"))

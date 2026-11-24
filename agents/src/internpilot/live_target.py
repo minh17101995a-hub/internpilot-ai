@@ -189,17 +189,23 @@ def load_live(env_file: Path | str | None, root: Path, *, need_api: bool = False
     api_url = env.get("LIVE_SUPABASE_URL")
     if api_url:
         parts = urllib.parse.urlsplit(api_url)
-        if not (parts.scheme == "https" and parts.hostname == f"{ref}.supabase.co" and parts.path in ("", "/")
-                and not parts.query and not parts.port and project_ref_of_url(api_url) == ref):
+        # the whole authority must be the host: no user, no password, no port; and no path, query or fragment
+        if not (parts.scheme == "https" and parts.netloc == f"{ref}.supabase.co" and parts.path in ("", "/")
+                and not parts.query and not parts.fragment and project_ref_of_url(api_url) == ref):
             raise TargetRefused("LIVE_SUPABASE_URL must be https://<this project>.supabase.co and nothing else")
     # The inverse proof: only the project the staging tools refuse.
     deny = production_denylist(root)                   # refuses when the owner's denylist file is missing or empty
     if ref not in explicit_production_refs(root) or deny.denies(ident) is None:
         raise TargetRefused("refusing the live target: its project is not on the production denylist. This tool "
                             "accepts only the project that every staging tool refuses")
-    if ident.fingerprint() != production_identity(root).fingerprint():
-        raise TargetRefused("refusing the live target: its connection (host, port, user or database) is not the "
-                            "production connection named in agents/.env")
+    prod = production_identity(root)
+    if ident.fingerprint() != prod.fingerprint():
+        differs = [name for name, mine, theirs in (("host", ident.host, prod.host), ("port", ident.port, prod.port),
+                                                   ("user", ident.user, prod.user), ("database", ident.dbname, prod.dbname))
+                   if mine != theirs]
+        raise TargetRefused("refusing the live target: its connection is not the production connection named in "
+                            "agents/.env. It differs in: " + (", ".join(differs) or "the kind of connection")
+                            + " (the values are never shown)")
     parts_dsn = {k: ("" if v is None else str(v)) for k, v in conninfo_to_dict(dsn).items()}
     implicit = [k for k in ("port", "user", "dbname") if not parts_dsn.get(k)]
     if implicit:

@@ -27,6 +27,10 @@ stored files, and the stored-object records must still be those of the backup.
 that app's statements from git, at the commit the named checkout is at, and refuse unless every one of them is
 inside the 009 matrix and the checkout has no change under apps/web (scripts/live_app_check.py; plan 31, section 8.1).
 
+Every command on the live project runs only at a terminal, the read-only ones included: started from a pipe, a
+script or any other process without one, it refuses before it reads the live configuration. A hosted step is the
+owner's own; the tool holds that itself.
+
 Without an execute flag a phase runs in a session the server keeps read-only. A write needs three things together:
 the execute flag, --expect-ref typed for this command, and the owner's phrase typed at this tool's own prompt (it
 refuses a pipe). One migration file is pushed as one transaction by the pinned Supabase CLI, with the file's own
@@ -1075,6 +1079,10 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
     sv.LINES.clear()
     sv.SECRETS.clear()
     say(f"# P4.5 live rollout — phase={a.phase} — {datetime.now().astimezone().isoformat(timespec='seconds')}")
+    if a.live_env and not (sys.stdin.isatty() if interactive is None else interactive):
+        say("REFUSED: run this in a terminal: every command on the live project is the owner's own, the read-only ones "
+            "included; nothing was read and no connection was opened")
+        return 2
     fp = (a.expect_server_fingerprint or "").strip().lower()
     try:
         root = checked_repo_root(a.repo_root) if a.repo_root else ROOT

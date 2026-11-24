@@ -50,10 +50,10 @@ def fake_bin(folder: Path, **versions: str) -> Path:
     return folder
 
 
-def run(argv: list[str]) -> tuple[int, str]:
+def run(argv: list[str], **kw) -> tuple[int, str]:
     buf = io.StringIO()
     with redirect_stdout(buf):
-        rc = lb.main(argv)
+        rc = lb.main(argv, **kw)
     out = buf.getvalue()
     assert PW not in out and "postgresql://" not in out
     return rc, out
@@ -316,6 +316,21 @@ def test_a_dump_is_refused_before_connecting_when_anything_is_missing(tmp_path, 
         rc, text = run(argv)
         assert rc == 2 and "REFUSED" in text and word in text, (argv, text)
     assert not no_connection and not Path(out).exists() and not Path(ev).exists()
+
+
+def test_a_backup_of_the_live_project_is_made_and_tested_at_a_terminal_only(tmp_path, no_connection, monkeypatch):
+    monkeypatch.setattr(lb.lr, "resolve_target", lambda *a, **k: pytest.fail("the live configuration was read without a terminal"))
+    monkeypatch.setattr(lb, "checked_repo_root", lambda *a, **k: pytest.fail("the checkout was read without a terminal"))
+    bin17 = fake_bin(tmp_path / "17", pg_dump="17.12", pg_restore="17.12", initdb="17.12", pg_ctl="17.12")
+    dump = ["dump", "--repo-root", str(tmp_path), "--live-env", str(tmp_path / "live.env"), "--expect-ref", "prodprodprodprodprod",
+            "--expect-server-fingerprint", FP, "--pg-bin", str(bin17), "--out", str(tmp_path / "backup")]
+    restore = ["restore-test", "--repo-root", str(tmp_path), "--backup", str(backup_folder(tmp_path / "b", target="live")),
+               "--pg-bin", str(bin17)]
+    for argv in (dump, restore):
+        for kw in ({}, {"interactive": False}):                       # pytest's own stdin is not a terminal either
+            rc, text = run(argv, **kw)
+            assert rc == 2 and "REFUSED: run this in a terminal" in text and "nothing was read" in text
+    assert not no_connection and not (tmp_path / "backup").exists()
 
 
 def backup_folder(root: Path, **changes) -> Path:

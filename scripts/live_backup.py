@@ -8,8 +8,10 @@
         [--files <the folder that holds <bucket>/ sub-folders; default <that folder>/files>] [--no-files]
         [--clear-leftovers]
 
-Both are run by the owner. The dump holds the owner's real data: it is never read, copied or uploaded by anyone
-else, and it never enters git. What may be read afterwards is the record this tool files in the evidence folder:
+Both are run by the owner, and for the live project the tool holds that itself: `dump` with --live-env and
+`restore-test` with --repo-root run only at a terminal, and refuse before they read anything when started from a
+pipe, a script or any other process without one. The dump holds the owner's real data: it is never read, copied or
+uploaded by anyone else, and it never enters git. What may be read afterwards is the record this tool files in the evidence folder:
 counts, digests, sizes, versions, times and exit codes. No name of a stored file, no row value, no password.
 
 `dump` (the only command that contacts the database; it only reads):
@@ -721,7 +723,7 @@ def cmd_restore(a: argparse.Namespace) -> int:
     return 0 if failed == 0 else 1
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, interactive: bool | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
     d = sub.add_parser("dump", help="the backup itself: one read-only transaction and pg_dump with its snapshot")
@@ -748,6 +750,11 @@ def main(argv: list[str] | None = None) -> int:
     sv.RESULTS.clear()
     sv.LINES.clear()
     sv.SECRETS.clear()
+    live = bool(a.live_env) if a.command == "dump" else bool(a.repo_root)
+    if live and not (sys.stdin.isatty() if interactive is None else interactive):
+        say("REFUSED: run this in a terminal: a backup of the live project is made and tested by the owner only; "
+            "nothing was read and no connection was opened")
+        return 2
     return cmd_dump(a) if a.command == "dump" else cmd_restore(a)
 
 

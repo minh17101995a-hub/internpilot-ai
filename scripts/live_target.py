@@ -2,6 +2,10 @@
 """Owner commands for the P4.5 live target (docs/v2/31, section 6). Nothing here connects to a database or to any
 service: every command is local.
 
+Every command runs only at a terminal: started from a pipe, a script or any other process without one, it refuses
+before it reads a file. `approve`, `bind-fingerprint` and `retire --execute-retire` also ask for the project's ref
+at this tool's own prompt, because an argument can be supplied by any process and a prompt at a terminal cannot.
+
     python3 scripts/live_target.py init --repo-root <checkout> --confirm-ref <live ref> --ca <downloaded certificate>
         OWNER ONLY, in a terminal. Writes private/internpilot2/live/live.env (mode 600) with LIVE_* names only. Host,
         port, user and database are taken from the production connection of agents/.env as identifiers; the database
@@ -138,6 +142,13 @@ def summary(target: lt.LiveTarget, root: Path) -> list[str]:
     ]
 
 
+def typed_ref(ref: str, what: str, confirm: Callable[[str], str] | None) -> None:
+    """The owner types the project's ref at this tool's own prompt, in a terminal. Anything else stops the command."""
+    given = (confirm or input)(f"Type the ref of the live project {short(ref)} to {what}: ")
+    if given.strip().lower() != ref:
+        raise Refused("the ref typed at the prompt is not this project's")
+
+
 def passing_connect_evidence(ev_dir: Path, target: lt.LiveTarget) -> tuple[dict[str, Any] | None, str]:
     """The newest passing read-only connect check for exactly this target: every check passed, one READ ONLY
     transaction, no transaction id, over TLS, for the approved identity. Its fingerprint was read from the database."""
@@ -168,9 +179,10 @@ def cmd_init(root: Path, a: argparse.Namespace, ask: Callable[[str], str]) -> li
     env_path = root / lt.LIVE_ENV_FILE
     if env_path.exists() and not a.replace:
         raise Refused(f"{lt.LIVE_ENV_FILE} already exists; pass --replace to write it again")
-    src = Path(a.ca).expanduser().resolve()
-    if src.is_symlink() or not src.is_file():
-        raise Refused("--ca must name the downloaded certificate file")
+    given = Path(a.ca).expanduser()
+    if given.is_symlink() or not given.is_file():           # asked before resolving: afterwards a link is never seen
+        raise Refused("--ca must name the downloaded certificate file itself: a regular file, not a link")
+    src = given.resolve()
     state, sha, _ = ca_file_state(src)
     if state != "ok":
         raise Refused(f"the certificate file is {state}: it must hold PEM certificates only")
@@ -254,24 +266,27 @@ def cmd_check(root: Path, a: argparse.Namespace) -> tuple[int, list[str]]:
     return (0 if ready else 3), lines
 
 
-def cmd_bind(root: Path, a: argparse.Namespace) -> list[str]:
+def cmd_bind(root: Path, a: argparse.Namespace, confirm: Callable[[str], str] | None) -> list[str]:
     target = lt.load_live(root / lt.LIVE_ENV_FILE, root)
     if a.confirm_ref.strip().lower() != target.project_ref:
         raise Refused("--confirm-ref does not match the live env file")
-    ev_dir = Path(a.evidence_dir) if a.evidence_dir else root / lt.LIVE_EVIDENCE_DIR
-    rec, source = passing_connect_evidence(ev_dir, target)
+    rec, source = passing_connect_evidence(root / lt.LIVE_EVIDENCE_DIR, target)     # the live evidence folder, no other
     if rec is None:
         raise Refused(source)
+    typed_ref(target.project_ref, "bind the server fingerprint its own connect check reported", confirm)
     lt.bind_fingerprint(target, root, fingerprint=str(rec["server_fingerprint_sha256"]), source=source, replace=a.replace)
     return [(f"bound: server fingerprint {str(rec['server_fingerprint_sha256'])[:16]}… from {source} is now part of "
              f"{lt.LIVE_APPROVAL_FILE}; nothing was contacted")]
 
 
-def cmd_retire(root: Path, a: argparse.Namespace) -> list[str]:
+def cmd_retire(root: Path, a: argparse.Namespace, confirm: Callable[[str], str] | None) -> list[str]:
     env_path = root / lt.LIVE_ENV_FILE
     approved = lt.read_live_approval(root) or {}
-    if a.confirm_ref.strip().lower() != str(approved.get("project_ref") or ""):
-        raise Refused("--confirm-ref does not match the approved live target")
+    ref = str(approved.get("project_ref") or "")
+    if not ref and env_path.is_file() and not env_path.is_symlink():     # made by init, never approved: still retirable
+        ref = str(read_env_file(env_path).get("LIVE_PROJECT_REF") or "").strip().lower()
+    if not ref or a.confirm_ref.strip().lower() != ref:
+        raise Refused("--confirm-ref does not match the live target (its approval, or the live env file where there is none)")
     live_dir = root / lt.LIVE_DIR
     kept = sorted(p.name for p in live_dir.iterdir() if p.is_file() and p != env_path) if live_dir.is_dir() else []
     if not env_path.exists():
@@ -282,18 +297,30 @@ def cmd_retire(root: Path, a: argparse.Namespace) -> list[str]:
         return [f"would remove: {lt.LIVE_ENV_FILE} (the extra copy of the live database password)",
                 f"would keep: {', '.join(kept) or 'nothing'}; all of {lt.LIVE_EVIDENCE_DIR}",
                 "(dry run; pass --execute-retire when the rollout is closed)"]
-    env_path.unlink()
-    ev_dir = Path(a.evidence_dir) if a.evidence_dir else root / lt.LIVE_EVIDENCE_DIR
-    ev_dir.mkdir(parents=True, exist_ok=True)
+    typed_ref(ref, "remove its password file", confirm)
+    ev_dir = root / lt.LIVE_EVIDENCE_DIR
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    final = ev_dir / f"live-retired_{stamp}.json"
+    pending = final.with_name(f".{final.name}.pending")
     record = {"phase": "live-retire", "at": datetime.now(UTC).isoformat(timespec="seconds"),
               "removed": [str(lt.LIVE_ENV_FILE)], "kept": kept, "note": "names only; no value was read or recorded"}
-    (ev_dir / f"live-retired_{stamp}.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    try:                                                   # the record first: a removal is never left without one
+        ev_dir.mkdir(parents=True, exist_ok=True)
+        pending.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    except OSError:
+        raise Refused("the record of the retirement could not be written, so the live env file was not removed") from None
+    try:
+        env_path.unlink()
+    except OSError:
+        pending.unlink(missing_ok=True)
+        raise Refused("the live env file could not be removed") from None
+    os.replace(pending, final)
     return [f"removed: {lt.LIVE_ENV_FILE}", f"kept: {', '.join(kept) or 'nothing'}",
             f"recorded: live-retired_{stamp}.json; every live command now refuses (the live env file does not exist)"]
 
 
-def main(argv: list[str] | None = None, *, ask: Callable[[str], str] | None = None, interactive: bool | None = None) -> int:
+def main(argv: list[str] | None = None, *, ask: Callable[[str], str] | None = None, interactive: bool | None = None,
+         confirm: Callable[[str], str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--repo-root", required=True, help="the InternPilot checkout whose private/ folder holds the live files")
@@ -312,20 +339,18 @@ def main(argv: list[str] | None = None, *, ask: Callable[[str], str] | None = No
     p.add_argument("--replace", action="store_true", help="replace an approval of a different configuration")
     b = sub.add_parser("bind-fingerprint", parents=[common])
     b.add_argument("--confirm-ref", required=True)
-    b.add_argument("--evidence-dir", help=f"default: <repo root>/{lt.LIVE_EVIDENCE_DIR}")
     b.add_argument("--replace", action="store_true", help="replace a bound fingerprint (a different database cluster)")
     r = sub.add_parser("retire", parents=[common])
     r.add_argument("--confirm-ref", required=True)
     r.add_argument("--execute-retire", action="store_true", help="remove live.env (otherwise a dry run)")
-    r.add_argument("--evidence-dir", help=f"default: <repo root>/{lt.LIVE_EVIDENCE_DIR}")
     a = ap.parse_args(argv)
+    if not (sys.stdin.isatty() if interactive is None else interactive):
+        print("REFUSED: run this in a terminal: every command of the live target is the owner's own, and a password, a key "
+              "or an approval is never taken from a pipe, a file or another process; nothing was read or written")
+        return 2
     try:
         root = checked_repo_root(a.repo_root)
         if a.cmd in ("init", "set-key"):
-            tty = sys.stdin.isatty() if interactive is None else interactive
-            if not tty:
-                print("REFUSED: run this in a terminal; a password or key is never read from a pipe or a file")
-                return 2
             if ask is None:
                 warnings.simplefilter("error", getpass.GetPassWarning)       # never fall back to echoed input
 
@@ -338,12 +363,15 @@ def main(argv: list[str] | None = None, *, ask: Callable[[str], str] | None = No
             return code
         elif a.cmd == "approve":
             target = lt.load_live(root / lt.LIVE_ENV_FILE, root)
+            if a.confirm_ref.strip().lower() != target.project_ref:
+                raise Refused("--confirm-ref does not match the live env file")
+            typed_ref(target.project_ref, "approve it as the live target", confirm)
             path = lt.write_live_approval(target, root, confirm_ref=a.confirm_ref, replace=a.replace)
             lines = [f"approved {target.label()}; recorded in {path.relative_to(root)}; nothing was contacted"]
         elif a.cmd == "bind-fingerprint":
-            lines = cmd_bind(root, a)
+            lines = cmd_bind(root, a, confirm)
         else:
-            lines = cmd_retire(root, a)
+            lines = cmd_retire(root, a, confirm)
     except (Refused, TargetRefused, getpass.GetPassWarning, EOFError, KeyboardInterrupt) as e:
         tail = {"check": "", "init": "; the live env file was not written",
                 "set-key": "; the live env file was not changed"}.get(a.cmd, "; nothing was written")

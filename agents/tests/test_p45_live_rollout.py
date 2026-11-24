@@ -85,6 +85,7 @@ def no_connection(monkeypatch):
 
 
 def run(argv: list[str], **kw) -> tuple[int, str]:
+    kw.setdefault("interactive", True)                    # the owner's terminal; a test that means "no terminal" says so
     buf = io.StringIO()
     with redirect_stdout(buf):
         rc = lr.main(argv, **kw)
@@ -188,11 +189,24 @@ def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo,
     assert not no_connection
 
 
+def test_nothing_on_the_live_project_runs_without_a_terminal_not_even_a_read(repo, no_connection, monkeypatch):
+    monkeypatch.setattr(lr.lt, "resolve_live", lambda *a, **k: pytest.fail("the live configuration was read without a terminal"))
+    for phase in lr.PHASES:
+        rc, out = run([*live(repo), "--phase", phase, "--expect-server-fingerprint", FP, "--reference", "x.json"], interactive=False)
+        assert rc == 2 and "REFUSED: run this in a terminal" in out and "nothing was read" in out, phase
+    rc, out = run(["--live-env", "/no/such/file", "--expect-ref", PROD_REF, "--phase", "connect"], interactive=False)
+    assert rc == 2 and "run this in a terminal" in out and "does not exist" not in out
+    assert not no_connection and not (repo / lt.LIVE_EVIDENCE_DIR).exists()
+    # a rehearsal on this machine is not the live project: it needs no terminal, and is refused for its own reasons
+    rc, out = run(["--local-dsn", "host=127.0.0.1 dbname=x", "--phase", "connect"], interactive=False)
+    assert rc == 2 and "its own --evidence-dir" in out
+
+
 # ---- the owner's phrase ----------------------------------------------------------------------------------------------
 def test_a_write_needs_the_owners_phrase_typed_at_the_prompt(repo, no_connection):
     base = [*live(repo), "--phase", "migrate-009", "--expect-server-fingerprint", FP, "--reference", "x.json",
             "--rollback-sha256", SHA, "--app-checkout", str(repo), "--backup-record", "b.json", "--execute-009"]
-    rc, out = run(base)                                                     # not a terminal
+    rc, out = run(base, interactive=False)                                  # not a terminal
     assert rc == 2 and "run this in a terminal" in out and "no connection was opened" in out
     rc, out = run([*base, "--rehearsal-phrase", lt.INSTRUCTIONS["009"]], interactive=True)
     assert rc == 2 and "belongs to a local rehearsal" in out
