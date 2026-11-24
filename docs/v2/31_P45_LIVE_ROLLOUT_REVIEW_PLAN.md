@@ -574,3 +574,26 @@ The plan states them as rules for the owner and for me. The tooling makes each o
   and no documentation of Supabase was read.
 - **An independent review comes before L2.** The P4.4 session relays the owner's "Yes, review it". No hosted step
   is prepared or handed over until that review is back and its findings are settled.
+
+### 15.5 The owner's eight decisions after the interim review and the documentation reading (24 Nov 2026)
+
+The P4.4 session's interim review raised five points. The reading of Supabase's public documentation raised three
+more. The owner answered "Yes, read it" in the session that builds L1, so item 12 of section 11 is decided there
+too. To the eight recommendations the owner answered "Yes, all eight". All eight are built; report 32, section 14,
+has the details and the results.
+
+| # | What changes against the text above |
+|---|---|
+| 1 | **A record whatever happens.** Every run writes its record, even after Ctrl-C, a closed terminal, a timeout or an error, and every push is preceded by an intent record. A push of unknown outcome stops everything: exit code 3, nothing retried. `validate-NNN` finds out from the history whether it was committed |
+| 2 | **A bounded lock wait.** A push is refused right before it while another session has had a writing transaction open for more than a second, or holds a lock on a table in `public` or on the two storage tables. During the push, a statement of the file that waits more than 30 seconds for a lock is cancelled, and its one transaction rolls back. The migration files are unchanged |
+| 3 | **Correction to 15.4.** The terminal check guards against mistakes; it is not a barrier, since any process can open a pseudo-terminal. That every hosted step is the owner's own stays a rule, not something the code enforces |
+| 4 | **Section 3, "When", is stricter.** The backup must hold exactly the data there is at the push. So after 007, which adds its reference rows, 008 needs a new backup, even on the same day |
+| 5 | **The order at an execution.** The owner's phrase is asked once the run's own checks have passed; the checks are repeated right after it. The tool's own session is read-only during executions too. `--repo-root` is required with `--live-env` |
+| 6 | **The likely picture on the live project changed.** Supabase applied its new default privileges to every existing project on 30 Oct 2026, while objects keep the grants they were made with. The live project is therefore probably a mixed picture, not the "older defaults" of section 2. Only L3 can say. The L4 model now reproduces the grants a project has, and the mixed picture is a rehearsal profile |
+| 7 | **The dump says first what would stop it.** It names any table where row-level security would stop `pg_dump`. The owner can leave out named tables of `auth` and `storage`, recorded as not in the backup. The application's tables, the history, the Auth users and the stored-object and bucket records are never left out |
+| 8 | **L3 shows what L5 will meet.** The inventory lists which tables of `auth` and `storage` the role may read, and where row-level security would stop a dump |
+
+Also from the documentation:
+- **Supabase's own backups exist only on paid plans.** Item 13, the owner's dashboard look, can settle the plan.
+- **A reset of the database password is not part of L2.** Supabase's guides list one as a step, but here it would cut
+  off the worker.

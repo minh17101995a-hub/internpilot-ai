@@ -282,24 +282,38 @@ the owner's Terminal, on its own go-ahead. None is approved yet.
   then for each of 009, 007 and 008: `preflight-NNN`, `migrate-NNN` (a read-only dry run without `--execute-NNN`),
   `validate-NNN`, `revert-NNN`. Every gate phase names `--reference`, the evidence file whose recorded state it must
   find. Structure must equal that record; data is recorded and must not move during a push.
-- **A terminal only.** Every command of `live_target.py`, every `live_rollout.py` phase on the live project (the
-  read-only ones included), `live_backup.py dump` on it and `restore-test` of a live backup refuse before they read
-  anything when started from a pipe, a script or another process. `approve`, `bind-fingerprint` and
-  `retire --execute-retire` also ask for the ref at the tool's own prompt.
-- **What a write needs, all together:** the approved target and its bound server fingerprint; `--expect-ref`; the
-  execute flag; the owner's phrase typed at the tool's own prompt ("EXECUTE 009 ON LIVE", and so on); the reference
-  record; `--backup-record`, the record of that day's backup with a passing restore test; a quiet system. For 009
-  also `--app-checkout` and `--rollback-sha256`. For 008 the backup must hold a current, checked copy of the stored
-  files. Nothing retries, resets or rolls back by itself.
+- **A terminal, as a guard against mistakes.** Every command of `live_target.py`, every `live_rollout.py` phase on the
+  live project (the read-only ones included), `live_backup.py dump` on it and `restore-test` of a live backup refuse
+  before they read anything when started from a pipe or a script that sets up no terminal. `approve`,
+  `bind-fingerprint` and `retire --execute-retire` also ask for the ref at the tool's own prompt. It is not a
+  barrier: any process can open a pseudo-terminal. That hosted steps are the owner's own remains a rule.
+- **What a write needs, all together:** the approved target and its bound server fingerprint; `--repo-root` and
+  `--expect-ref`; the execute flag; the reference record; `--backup-record`, the record of that day's backup, with a
+  passing restore test and exactly the data there is now; a quiet system; no other session's writing transaction
+  older than a second and no other session's lock on a table the migrations touch; the owner's phrase, typed at the
+  tool's own prompt once the run's checks have passed ("EXECUTE 009 ON LIVE", and so on). For 009 also
+  `--app-checkout` and `--rollback-sha256`. For 008 the backup's restore test must have checked the copy of the
+  stored files.
+- **During and after a push.** The tool's own session is read-only; the CLI writes in its own. A statement of the
+  pushed file that waits more than 30 seconds for a lock is cancelled, and its one transaction rolls back. A timeout
+  or Ctrl-C stops the CLI with every process it started. An intent record is filed before every push, and the run's
+  record is written whatever ends it. A push of unknown outcome means STOP and exit code 3: `validate-NNN`, named
+  with either record, finds out from the history; for a revert, the same revert run again as a dry run. Nothing
+  retries, resets or rolls back by itself.
 - **The backup.** `scripts/live_backup.py dump` (one read-only transaction, then `pg_dump` 17 with that transaction's
   snapshot; password in the environment, never an argument) and `restore-test` (offline, a throwaway cluster without
   a network address, removed at the end). The owner downloads the stored files into `files/<bucket>/` of the backup
-  folder; the restore test compares them with the restored dump in counts and digests.
+  folder; the restore test compares them with the restored dump in counts and digests. Before it dumps, `dump` names
+  every table the role may not read and every table where row-level security would stop `pg_dump`.
+  `--exclude-table <auth or storage table>` leaves one out by name; both records then say it is not in the backup.
+  The inventory (`--phase inventory`) already lists both kinds of table.
 - **The web app in use.** `scripts/live_app_check.py --ref <branch> --matrix 009` reads every Data API statement of
   the app from git and compares it with what the signed-in role may do. `migrate-009` runs the same check on the
   checkout the owner names.
 - **Offline rehearsal.** `INTERNPILOT_SUPABASE_CLI=<pinned binary> python3 scripts/live_rehearsal.py --pg-bin
-  <PostgreSQL 17 bin> [--profile legacy|legacy-functions] [--model <a recorded inventory state>]` drives every command
-  above on a throwaway cluster built like a project with the older grants, with synthetic rows and files.
+  <PostgreSQL 17 bin> [--profile legacy|legacy-functions|mixed] [--model <a recorded inventory state>]` drives every
+  command above on a throwaway cluster with synthetic rows and files. `mixed` is the picture the live project most
+  likely has since Supabase's change of 30 Oct 2026: older grants on 001-006, new default privileges. `--model`
+  builds the cluster from a recorded inventory, its grants included (gate L4).
 - **The rollback of 009 on the live project** is generated from that project's own grants during the dry run and
   pinned by its SHA-256. The committed `009_rollback` is for a new 2026 project and is never staged by the live tool.
