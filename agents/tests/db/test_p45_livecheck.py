@@ -12,6 +12,7 @@ the reports describe it). Every test runs in its own transaction, rolled back by
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 import psycopg
@@ -244,15 +245,31 @@ def test_right_before_a_push_a_lasting_writing_transaction_or_a_lock_on_a_table_
         return [n.split(":")[0] for n, ok, _ in checks if not ok]
 
     assert failing(lr.push_preconditions(db)) == []
-    with psycopg.connect(pg_dsn) as other:
+    busy = "no other session of this role is running a statement or sits in an open transaction (nothing left by an earlier push)"
+    with psycopg.connect(pg_dsn) as other:                       # the same role as the tool's: also counts as busy
         other.execute("select pg_current_xact_id()")             # a writing transaction that touches no table at all
         writing = f"no other session has had a writing transaction open for more than {lr.OPEN_TRANSACTION_S} s"
-        assert failing(lr.push_preconditions(db)) == [writing]
+        assert failing(lr.push_preconditions(db)) == [writing, busy.split(":")[0]]
         other.rollback()
         other.execute("lock table public.jobs in access share mode")           # a reader of a table 007 changes
         checks = lr.push_preconditions(db)
         lock = "no other session holds or awaits a lock on a table in public or on storage.objects or storage.buckets"
-        assert failing(checks) == [lock]
-        assert "public.jobs AccessShareLock" in next(d for n, ok, d in checks if not ok)
+        assert failing(checks) == [lock, busy.split(":")[0]]
+        assert "public.jobs AccessShareLock" in next(d for n, ok, d in checks if n == lock)
         other.rollback()
     assert failing(lr.push_preconditions(db)) == []
+
+
+def test_a_busy_session_of_the_same_role_refuses_a_push_and_keeps_an_outcome_from_being_settled(db, pg_dsn):
+    assert lr.busy_sessions(db) == [] and lr.settle(db, 0) == []
+    with psycopg.connect(pg_dsn) as other:                    # the same role, in an open transaction (as a push left behind)
+        other.execute("select 1 from public.jobs limit 1")
+        busy = lr.busy_sessions(db)
+        assert len(busy) == 1 and busy[0][0] == other.info.backend_pid and busy[0][1] == "idle in transaction"
+        failing = [n for n, ok, _ in lr.push_preconditions(db) if not ok]
+        assert ("no other session of this role is running a statement or sits in an open transaction (nothing left by an "
+                "earlier push)") in failing
+        started = time.monotonic()
+        assert lr.settle(db, 1.2) and time.monotonic() - started >= 1                 # still busy after waiting
+        other.rollback()
+    assert lr.settle(db, 5) == []

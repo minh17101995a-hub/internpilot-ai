@@ -35,7 +35,9 @@ A2. the backup of that day (scripts/live_backup.py): the refusals (a folder that
 B. 009: refusals (no reference, a wrong reference, a change since the reference, a worker session, a wrong rollback
    digest, a wrong phrase, no backup record, a backup of another day, a transaction another session left open; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
    git holds, an app that changed after the dry run), the dry run, a lock taken just as the push starts (the tool's
-   watchdog cancels the push; the rehearsal waits 3 s, not 30), the execution, the validation
+   watchdog cancels the push; the rehearsal waits 3 s, not 30), a push stopped while it waits for a lock, by the
+   timeout and by Ctrl-C, with the lock let go only afterwards (the tool ends the push's server session first, so it
+   never commits later), the execution, the validation
 C. 007 and 008 the same way; before 008 a second backup, because the first no longer holds the data after 007; 008
    also refused on a backup without a checked copy of the stored files and when a file was stored after the backup; then what every API role can really do, statement by statement. Runs cut off on
    purpose: 009 the moment its push starts, 008 right after its commit; validate-NNN then finds out what happened,
@@ -196,6 +198,41 @@ def lock_taken_as_push_starts(admin_dsn: str, statement: str) -> Any:
         yield
     finally:
         lr.push = real
+
+
+@contextlib.contextmanager
+def push_stopped_while_waiting(admin_dsn: str, statement: str, how: str) -> Any:
+    """While active, another session takes a lock as the next push that writes starts, and the push is stopped while it
+    waits for it: by the tool's own timeout (6 s here) or by Ctrl-C (after 3 s). The lock is let go only after the run
+    has returned, so that anything the push left on the server would commit then."""
+    real_push, real_timeout, real_limit = lr.push, lr.CLI_TIMEOUT_S, lr.LOCK_WAIT_LIMIT_S
+    blocker = psycopg.connect(admin_dsn)
+
+    def push_into_a_lock(dsn: str, workdir: Path, *, dry_run: bool, **kw: Any) -> tuple[int, str]:
+        if dry_run:
+            return real_push(dsn, workdir, dry_run=dry_run, **kw)
+        blocker.execute(statement)
+        if how == "ctrl-c":
+            watch, started = kw.get("watch"), time.monotonic()
+
+            def ctrl_c_after_3_s() -> None:
+                if watch is not None:
+                    watch()
+                if time.monotonic() - started > 3:
+                    raise KeyboardInterrupt
+
+            kw["watch"] = ctrl_c_after_3_s
+        return real_push(dsn, workdir, dry_run=dry_run, **kw)
+
+    lr.push, lr.LOCK_WAIT_LIMIT_S = push_into_a_lock, 600     # the watchdog must not cancel first
+    if how == "timeout":
+        lr.CLI_TIMEOUT_S = 6
+    try:
+        yield
+    finally:
+        lr.push, lr.CLI_TIMEOUT_S, lr.LOCK_WAIT_LIMIT_S = real_push, real_timeout, real_limit
+        blocker.rollback()
+        blocker.close()
 
 
 @contextlib.contextmanager
@@ -671,6 +708,30 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              "confirms that history, structure and data are as before, and stops", rc == 1 and "STOP: preserve this evidence" in out
              and (e.get("lock_wait_cancelled") or {}).get("cancelled") is True and e.get("outcome") == "not committed"
              and state(owner) == s_base, counts(ev)[:200])
+        with push_stopped_while_waiting(cl.admin(), grant_in_progress, "timeout"):
+            rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
+        time.sleep(3)                                     # the lock has been let go: whatever was left would commit now
+        e = ev or {}
+        step("a push stopped by the tool's timeout while it waits for a lock: its server session is ended before anything is "
+             "judged, the outcome is recorded as not committed, and once the lock is let go 009 still does not land",
+             rc == 1 and e.get("outcome") == "not committed" and bool(e.get("push_sessions_ended")) and state(owner) == s_base,
+             counts(ev)[:200])
+        with push_stopped_while_waiting(cl.admin(), grant_in_progress, "ctrl-c"):
+            rc, out, ev, stopped9 = run([*x9, "--rollback-sha256", sha, *ok9])
+        time.sleep(3)
+        e = ev or {}
+        step("a push stopped by Ctrl-C while it waits for a lock: its server session is ended, the tool says STOP and exits "
+             "with 3, and once the lock is let go 009 still does not land", rc == 3 and bool(e.get("push_sessions_ended"))
+             and e.get("outcome") == "unknown" and state(owner) == s_base, counts(ev)[:200])
+        with psycopg.connect(owner) as other:             # another session of the same role, in an open transaction
+            other.execute("select 1 from public.jobs limit 1")
+            rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", stopped9])
+            other.rollback()
+        step("validate-009 does not settle the outcome while another session of the role is busy: such a session could still "
+             "commit", rc == 1 and (ev or {}).get("outcome") == "unknown" and "Run validate-009 again" in out, counts(ev)[:200])
+        rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", stopped9])
+        step("once that session has ended, validate-009 settles it: NOT committed", rc == 0
+             and str((ev or {}).get("outcome")).startswith("not committed") and state(owner) == s_base, counts(ev))
         good_app = (app / "apps/web/src/lib/db/jobs.ts").read_text()
         app_commit(app, "apps/web/src/lib/db/jobs.ts", good_app + APP_OUTSIDE_009, "after the dry run: a statement 009 closes")
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])

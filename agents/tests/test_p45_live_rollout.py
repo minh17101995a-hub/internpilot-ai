@@ -554,34 +554,94 @@ class _Rows:
 
 
 class _Watched:
-    """A connection that reports sessions waiting for a lock, and records which ones were cancelled."""
+    """A connection that reports sessions waiting for a lock and busy sessions of the role, and records which ones were
+    cancelled or ended."""
 
-    def __init__(self, waiting):
-        self.waiting, self.cancelled = waiting, []
+    def __init__(self, waiting, busy=()):
+        self.waiting, self.busy, self.cancelled, self.terminated = waiting, list(busy), [], []
 
     def execute(self, sql, params=None):
+        if "pg_stat_clear_snapshot" in sql:
+            return _Rows([(None,)])
         if "pg_cancel_backend" in sql:
             self.cancelled.append(params[0])
             return _Rows([(True,)])
-        return _Rows(self.waiting)
+        if "pg_terminate_backend" in sql:
+            self.terminated.append(params[0])
+            self.busy = [b for b in self.busy if b[0] != params[0]]
+            return _Rows([(True,)])
+        if "pg_locks" in sql:
+            return _Rows(self.waiting)
+        return _Rows(self.busy)                           # the busy sessions of the connecting role
+
+
+PUSHED = "-- 1. Remove every privilege\nrevoke all on table public.jobs,\n    public.app_owner from anon;\n"
 
 
 def test_the_watchdog_cancels_only_a_statement_of_the_pushed_file_that_waited_too_long(tmp_path):
     pushed = tmp_path / "20261121090000_009_least_privilege.sql"
-    pushed.write_text("-- 1. Remove every privilege\nrevoke all on table public.jobs,\n    public.app_owner from anon;\n", encoding="utf-8")
+    pushed.write_text(PUSHED, encoding="utf-8")
     ev = sv.Evidence(tmp_path / "ev", "live-migrate-009")
     conn = _Watched([(11, 99.0, "select pg_sleep(1000) -- someone else's statement, waiting as long as it likes"),
                      (12, 5.0, "revoke all on table public.jobs,   public.app_owner from anon;"),
                      (13, 31.0, "revoke all on table public.jobs,\n public.app_owner from anon;"),
                      (14, 99.0, "revoke"), (15, None, "-- 1. Remove every privilege revoke all on table public.jobs,")])
-    watch = lr.lock_watch(conn, pushed, ev, 30)
+    sessions = lr.PushSessions(conn, pushed, ev, 30)
     buf = io.StringIO()
     with redirect_stdout(buf):
-        watch()
-        watch()
+        sessions.watch()
+        sessions.watch()
     assert conn.cancelled == [13], "only the statement of the pushed file that waited longer than the limit is cancelled, once"
     assert ev.data["lock_wait_cancelled"] == {"after_seconds": 31.0, "limit_seconds": 30, "cancelled": True}
     assert "waited 31 s for a lock (limit 30 s)" in buf.getvalue()
+
+
+def test_ending_the_push_ends_its_own_server_sessions_and_nothing_else(tmp_path):
+    pushed = tmp_path / "20261121090000_009_least_privilege.sql"
+    pushed.write_text(PUSHED, encoding="utf-8")
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-009")
+    conn = _Watched([], busy=[(13, "active", "revoke all on table public.jobs, public.app_owner from anon;"),
+                              (30, "idle in transaction", "insert into supabase_migrations.schema_migrations values (1)")])
+    sessions = lr.PushSessions(conn, pushed, ev, 30)
+    with redirect_stdout(io.StringIO()):
+        sessions.watch()                                  # seen while it runs a statement of the file
+    conn.busy = [(13, "active", "revoke all on table public.jobs, public.app_owner from anon;"),
+                 (21, "active", "select count(*) from public.jobs -- the owner, in the dashboard"),
+                 (40, "idle in transaction", "insert into supabase_migrations.schema_migrations values (1)")]
+    sessions.seen.add(40)                                 # the push's session after it moved on to the history row
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        ended = sessions.end()
+    assert ended == [13, 40] and conn.terminated == [13, 40], "only the push's sessions are ended, never someone else's"
+    assert ev.data["push_sessions_ended"] == [13, 40] and "nothing it was sent can commit later" in buf.getvalue()
+    with redirect_stdout(io.StringIO()):
+        assert sessions.end() == []                       # nothing of the push is left
+
+
+def test_a_stopped_cli_has_its_server_work_ended_first_and_its_processes_stopped_whatever_happens(tmp_path, monkeypatch):
+    script, pid_file = _fake_cli(tmp_path)
+    monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])
+    order: list[str] = []
+
+    def on_stop() -> None:
+        order.append("server session ended" if not _gone(_child(pid_file), 0) else "too late")
+
+    code, _ = lr.run_cli(["db", "push"], timeout=1, on_stop=on_stop)
+    assert code == 124 and order == ["server session ended"] and _gone(_child(pid_file))
+
+    (tmp_path / "again").mkdir()
+    script, pid_file = _fake_cli(tmp_path / "again")
+    monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])
+
+    def failing_on_stop() -> None:
+        raise RuntimeError("the database could not be reached")
+
+    def ctrl_c() -> None:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):                # the original interruption is what the caller sees
+        lr.run_cli(["db", "push"], watch=ctrl_c, on_stop=failing_on_stop)
+    assert _gone(_child(pid_file)), "a failing on_stop kept the CLI's processes running"
 
 
 def test_which_runs_write():
