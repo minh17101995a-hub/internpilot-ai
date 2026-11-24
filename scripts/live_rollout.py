@@ -58,7 +58,9 @@ A record is written whatever happens. Immediately before a push the tool files a
 pushed, onto which state); the run's own record is written at its end even after Ctrl-C, a closed terminal, a timeout
 or an error. When a push may or may not have committed, the outcome is "unknown": the tool says STOP and exits with
 code 3, and nothing is ever pushed again blindly. validate-NNN, named with either record, reads the history and says
-whether it was committed; for a revert, the same revert run again without its execute flag does that.
+whether it was committed; for a revert, the same revert run again without its execute flag does that. Neither reads
+"not in the history" as "not committed" while another session of the connecting role is busy: such a session could
+still commit it. Both then say "not settled yet", and are run again once it has ended.
 
 Safety (internpilot.live_target): the target comes only from --live-env (LIVE_* names, owner-approved, and ON the
 production denylist: the inverse of the staging rule) or from --local-dsn (a rehearsal on this machine, confirmed on
@@ -996,7 +998,8 @@ STOP_UNKNOWN = {
     "migrate": ("STOP: the push may or may not have been committed. Do not run it again. The read-only "
                 "validate-{gate} --reference <the record of this run, or its intent record> finds out, and records the state."),
     "revert": ("STOP: the revert may or may not have been committed. Do not run it again with its execute flag. The same "
-               "revert-{gate} command WITHOUT --execute-revert-{gate}, a read-only dry run, finds out whether it was committed."),
+               "revert-{gate} command WITHOUT --execute-revert-{gate}, a read-only dry run, finds out whether it was committed "
+               "(while another session of this role is busy it says 'not settled yet': run it again once that has ended)."),
 }
 
 
@@ -1143,6 +1146,20 @@ def outcome_now(conn: Any, gate: str, before: dict[str, Any]) -> tuple[str, list
     return ("not committed", []) if not diffs else ("neither", diffs)
 
 
+def revert_reading_settled(conn: Any, ev: sv.Evidence, gate: str) -> bool:
+    """For a revert's dry run, which is also how a revert of unknown outcome is settled: a revert that is not in the
+    history counts as not committed only while no other session of the connecting role is busy, since such a session
+    (an earlier run's, which could not be ended) could still commit it. The same rule as validate-NNN."""
+    busy = busy_sessions(conn)
+    if check(f"no other session of this role is still running a statement or sits in an open transaction: what the "
+             f"history says about revert-{gate} is final", not busy, "; ".join(f"pid {p} {st}" for p, st, _ in busy[:3])):
+        return True
+    ev.data["outcome"] = "not settled yet (another session of the connecting role is busy)"
+    say(f"  not settled yet: such a session could still commit an earlier revert-{gate} whose outcome is unknown. Run "
+        "this dry run again once it has ended")
+    return False
+
+
 def phase_validate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argparse.Namespace, fp: str, stamp: str) -> None:
     say(f"## validate-{gate} (the post-checks of {LABEL[gate]} again, read-only; compares with the records of its execution)")
     if not sv.session_read_only(conn, f"this session is read-only (validate-{gate} changes nothing)"):
@@ -1256,6 +1273,8 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
         if found and not any(not r[1] for r in sv.RESULTS):
             ev.data["reference_state"] = reference_record(ev, state, f"live-state_after-revert-{gate}_{stamp}.json",
                                                           f"after-revert-{gate}")
+        return
+    if not execute and not revert_reading_settled(conn, ev, gate):      # an execution checks this right before its push
         return
     diffs = livecheck.state_differences(after, state, parts)
     ok = check(f"the database is exactly in the state {gate} left: nothing was applied on top of it, or it was reverted first",

@@ -669,6 +669,22 @@ def test_when_the_tools_own_connection_is_gone_a_new_one_ends_the_push_or_the_ou
     assert ev3.data["push_sessions_end_failed"] == "TargetRefused"
 
 
+def test_a_revert_dry_run_does_not_read_pending_as_not_committed_while_a_session_of_the_role_is_busy(tmp_path):
+    sv.RESULTS.clear()
+    waiting_revert = (21, "active", 'revoke all on table public.jobs from public, "anon", "authenticated", "service_role";')
+    ev = sv.Evidence(tmp_path / "ev", "live-revert-009")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        assert lr.revert_reading_settled(_Watched([], busy=[waiting_revert]), ev, "009") is False
+    name, ok, detail = sv.RESULTS[-1]
+    assert not ok and "what the history says about revert-009 is final" in name and "pid 21 active" in detail
+    assert ev.data["outcome"].startswith("not settled yet") and "Run this dry run again once it has ended" in buf.getvalue()
+    quiet = sv.Evidence(tmp_path / "quiet", "live-revert-009")
+    with redirect_stdout(io.StringIO()):
+        assert lr.revert_reading_settled(_Watched([]), quiet, "009") is True
+    assert sv.RESULTS[-1][1] is True and "outcome" not in quiet.data, "with nobody busy the history is final"
+
+
 def test_a_stopped_cli_has_its_server_work_ended_first_and_its_processes_stopped_whatever_happens(tmp_path, monkeypatch):
     script, pid_file = _fake_cli(tmp_path)
     monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])

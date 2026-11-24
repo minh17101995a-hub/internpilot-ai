@@ -44,7 +44,8 @@ C. 007 and 008 the same way; before 008 a second backup, because the first no lo
    purpose: 009 the moment its push starts, 008 right after its commit; validate-NNN then finds out what happened,
    also from an intent record alone
 D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before; the revert of 008
-   cut off right after its commit, found out by the same revert run again as a dry run
+   cut off right after its commit, found out by the same revert run again as a dry run; the revert of 009 left waiting
+   with no way to end it, so that its dry run says "not settled yet" until that session has ended
 E. with --profile only: a second cluster built from the first one's own inventory, to prove the model check itself
 """
 
@@ -82,7 +83,7 @@ from psycopg import sql
 
 from internpilot import dbcheck, livecheck, privileges, privprobe, rehearsal, release
 from internpilot import live_target as lt
-from internpilot.targets import SUPABASE_CLI
+from internpilot.targets import SUPABASE_CLI, TargetRefused
 
 STEPS: list[dict[str, Any]] = []
 EVIDENCE: dict[str, Any] = {}
@@ -246,6 +247,62 @@ def push_stopped_while_waiting(admin_dsn: str, statement: str, how: str) -> Any:
         yield
     finally:
         lr.push, lr.CLI_TIMEOUT_S, lr.LOCK_WAIT_LIMIT_S = real_push, real_timeout, real_limit
+        blocker.rollback()
+        blocker.close()
+
+
+@contextlib.contextmanager
+def push_left_waiting(admin_dsn: str, statement: str) -> Any:
+    """While active, the next push that writes is left waiting on the server with nobody able to end it: another session
+    takes a lock as the push starts; once the push waits, the tool's own connection is ended from another session, and
+    no new connection can be opened (as if the network had gone). Yields a function that counts the sessions of postgres
+    that wait for a lock. On leaving, such a session is ended without committing, as if it had failed by itself, and
+    only once it is gone is the lock let go."""
+    real_push, real_fresh, real_limit = lr.push, lr.fresh_connection, lr.LOCK_WAIT_LIMIT_S
+    blocker = psycopg.connect(admin_dsn)
+    armed = [True]
+
+    def waiting_pids() -> list[int]:
+        with psycopg.connect(admin_dsn, autocommit=True) as su:
+            return [int(r[0]) for r in su.execute("select pid from pg_stat_activity where usename = 'postgres' "
+                                                  "and wait_event_type = 'Lock'").fetchall()]
+
+    def push_into_a_lock(dsn: str, workdir: Path, *, dry_run: bool, **kw: Any) -> tuple[int, str]:
+        if dry_run or not armed[0]:
+            return real_push(dsn, workdir, dry_run=dry_run, **kw)
+        armed[0] = False
+        blocker.execute(statement)
+        watch = kw.get("watch")
+
+        def drop_the_tools_connection_once_the_push_waits() -> None:
+            if waiting_pids():
+                with psycopg.connect(admin_dsn, autocommit=True) as su:
+                    su.execute("select pg_terminate_backend(pid) from pg_stat_activity where application_name = %s",
+                               (lr.APP_NAME,))
+            if watch is not None:
+                watch()
+
+        kw["watch"] = drop_the_tools_connection_once_the_push_waits
+        return real_push(dsn, workdir, dry_run=dry_run, **kw)
+
+    def no_way_back(target: Any, fp: str) -> Any:
+        raise TargetRefused("no new connection can be opened (the rehearsal stands in for a network that is gone)")
+
+    lr.push, lr.fresh_connection, lr.LOCK_WAIT_LIMIT_S = push_into_a_lock, no_way_back, 600   # no watchdog cancel first
+    try:
+        yield lambda: len(waiting_pids())
+    finally:
+        lr.push, lr.fresh_connection, lr.LOCK_WAIT_LIMIT_S = real_push, real_fresh, real_limit
+        left = waiting_pids()
+        with psycopg.connect(admin_dsn, autocommit=True) as su:
+            for pid in left:
+                su.execute("select pg_terminate_backend(%s)", (pid,))
+            end = time.monotonic() + 10
+            while time.monotonic() < end:
+                row = su.execute("select count(*) from pg_stat_activity where pid = any(%s)", (left,)).fetchone()
+                if not (row and row[0]):
+                    break
+                time.sleep(0.1)
         blocker.rollback()
         blocker.close()
 
@@ -982,6 +1039,24 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                 step("pushing that revert again is refused: nothing is pushed twice", rc == 1 and "REFUSED" in out
                      and state(owner) == now, counts(ev)[:200])
             else:
+                if gate == "009":
+                    dry = ["--phase", "revert-009", *local, *g, *ref, *extra, "--revert-version", version]
+                    with push_left_waiting(cl.admin(), grant_in_progress) as waiting:
+                        rc, out, ev, _ = run(execute)
+                        e = ev or {}
+                        step("a revert whose own connection drops while it waits for a lock, with no way to open a new one: "
+                             "its session cannot be ended and keeps waiting; the tool says STOP and exits with 3", rc == 3
+                             and e.get("push_sessions_end_failed") == "TargetRefused" and e.get("outcome") == "unknown"
+                             and waiting() == 1 and state(owner) == before, counts(ev)[:200])
+                        rc, out, ev, _ = run(dry)
+                        step("the same revert's dry run while that session still waits does not read 'pending' as not "
+                             "committed: it says not settled yet", rc == 1 and "not settled yet" in out
+                             and len(failed(ev)) == 1 and "what the history says about revert-009 is final" in failed(ev)[0]
+                             and str((ev or {}).get("outcome")).startswith("not settled yet") and state(owner) == before,
+                             counts(ev)[:200])
+                    rc, out, ev, _ = run(dry)                 # that session ended without committing; the lock was let go
+                    step("once that session has ended, the same dry run settles it: the revert is still pending, so it was "
+                         "not committed", rc == 0 and "read-only dry run only" in out and state(owner) == before, counts(ev))
                 rc, out, ev, _ = run(execute)
                 now = state(owner)
                 step(f"revert-{gate} --execute-revert-{gate}: the compensating script pushed as a new migration; every post-check "
