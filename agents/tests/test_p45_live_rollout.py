@@ -168,6 +168,12 @@ def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo,
         (["--phase", "migrate-007", *fp, "--reference", "x.json", "--rollback-sha256", SHA], "--rollback-sha256 does not belong"),
         (["--phase", "migrate-007", *fp, "--reference", "x.json", "--rehearsal-phrase", "EXECUTE 007 ON LIVE"], "--rehearsal-phrase belongs"),
         (["--phase", "connect", "--rehearsal-phrase", "x"], "--rehearsal-phrase belongs"),
+        (["--phase", "migrate-009", *fp, "--reference", "x.json"], "--app-checkout"),
+        (["--phase", "migrate-009", *fp, "--reference", "x.json", "--execute-009", "--rollback-sha256", SHA], "--app-checkout"),
+        (["--phase", "migrate-007", *fp, "--reference", "x.json", "--app-checkout", "/x"], "--app-checkout does not belong"),
+        (["--phase", "preflight-009", *fp, "--reference", "x.json", "--app-checkout", "/x"], "--app-checkout does not belong"),
+        (["--phase", "revert-009", *fp, "--reference", "x.json", "--revert-version", "20270101000000", "--rollback-sha256", SHA,
+          "--app-checkout", "/x"], "--app-checkout does not belong"),
     ]
     for argv, word in cases:
         rc, out = run([*live(repo), *argv])
@@ -178,7 +184,7 @@ def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo,
 # ---- the owner's phrase ----------------------------------------------------------------------------------------------
 def test_a_write_needs_the_owners_phrase_typed_at_the_prompt(repo, no_connection):
     base = [*live(repo), "--phase", "migrate-009", "--expect-server-fingerprint", FP, "--reference", "x.json",
-            "--rollback-sha256", SHA, "--execute-009"]
+            "--rollback-sha256", SHA, "--app-checkout", str(repo), "--execute-009"]
     rc, out = run(base)                                                     # not a terminal
     assert rc == 2 and "run this in a terminal" in out and "no connection was opened" in out
     rc, out = run([*base, "--rehearsal-phrase", lt.INSTRUCTIONS["009"]], interactive=True)
@@ -221,6 +227,49 @@ def test_a_read_only_run_asks_for_no_phrase(repo, monkeypatch):
     rc, out = run([*live(repo), "--phase", "migrate-007", "--expect-server-fingerprint", FP, "--reference", "x.json"],
                   prompt=lambda _: pytest.fail("a dry run must not ask for the phrase"))
     assert rc == 1 and "the owner's instruction" not in out
+
+
+# ---- the web app in use (docs/v2/31, section 8.1) ----------------------------------------------------------------------
+APP_OK = ('export const jobs = async () => await supabase.from("jobs").select("id, title").limit(5);\n'
+          'export const fact = async (c: string) => await supabase.from("evidence_facts").update({ claim: c }).eq("id", 1);\n')
+APP_OUTSIDE = 'export const all = async () => await supabase.from("applications").select("*");\n'
+
+
+def test_009_goes_ahead_only_with_the_app_in_use_inside_its_matrix_read_from_git(tmp_path):
+    app = tmp_path / "app"
+    git = ["git", "-C", str(app), "-c", "user.name=T", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false"]
+    source = write(app / "apps/web/src/lib/db/jobs.ts", APP_OK)
+    subprocess.run(["git", "init", "-q", str(app)], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "app"], check=True)
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-009")
+
+    def decided(save_as: str | None) -> tuple[bool, str]:
+        sv.RESULTS.clear()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            ok = lr.app_in_use(ev, str(app), save_as)
+        return ok, buf.getvalue()
+
+    ok, out = decided("live-app-check_x.json")
+    assert ok and "[FAIL]" not in out and "app in use: every relation the app reads is readable" in out
+    saved = json.loads((tmp_path / "ev" / "live-app-check_x.json").read_text())
+    assert saved["failed"] == 0 and saved["matrix"] == "009" and saved["relations_read"] == ["evidence_facts", "jobs"]
+    assert ev.data["app_in_use"]["commit"] == saved["commit"] and ev.data["app_in_use"]["writes"] == ["update evidence_facts (claim)"]
+
+    source.write_text(APP_OK + "// edited after the check\n", encoding="utf-8")          # the app is no longer what git holds
+    ok, out = decided(None)
+    assert not ok and "[FAIL] app in use: it has no changed or untracked file under apps/web" in out
+    source.write_text(APP_OK + APP_OUTSIDE, encoding="utf-8")
+    subprocess.run([*git, "commit", "-q", "-am", "the app now reads applications"], check=True)
+    ok, out = decided(None)
+    assert not ok and "[FAIL] app in use: every relation the app reads is readable" in out and "may not read applications" in out
+    assert json.loads((tmp_path / "ev" / "live-app-check_x.json").read_text()) == saved, "a repeat never rewrites the record"
+
+    for nowhere in (str(tmp_path / "no-such-checkout"), None):
+        sv.RESULTS.clear()
+        with redirect_stdout(io.StringIO()):
+            assert lr.app_in_use(ev, nowhere, None) is False
 
 
 def test_which_runs_write():

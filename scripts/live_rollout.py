@@ -4,9 +4,9 @@
     python3 scripts/live_rollout.py --repo-root <checkout> --live-env <checkout>/private/internpilot2/live/live.env \\
         --expect-ref <live ref> --phase connect                       # the first contact: one READ ONLY transaction
     ... --phase inventory --expect-server-fingerprint <sha256>        # read-only: what the project really looks like
-    ... --phase migrate-009 --expect-server-fingerprint <sha256> --reference <live-inventory_....json>
-                                                                      # read-only dry run: exactly 009 pending
-    ... --phase migrate-009 ... --reference <...> --rollback-sha256 <sha256> --execute-009
+    ... --phase migrate-009 --expect-server-fingerprint <sha256> --reference <live-inventory_....json> \\
+        --app-checkout <the checkout the web app in use runs from>    # read-only dry run: exactly 009 pending
+    ... --phase migrate-009 ... --reference <...> --app-checkout <...> --rollback-sha256 <sha256> --execute-009
                                                                       # only on "EXECUTE 009 ON LIVE", typed at the prompt
     ... --phase validate-009 ... --reference <live-migrate-009_....json>          # the post-checks again, read-only
     ... --phase revert-009 ... --reference <live-migrate-009_....json> --revert-version <UTC> --rollback-sha256 <sha256>
@@ -17,6 +17,10 @@ Every phase except `connect` needs --expect-server-fingerprint; on the live proj
 into the approval (scripts/live_target.py bind-fingerprint). Every gate phase names its --reference: the evidence
 file that holds the state it must find. Structure must equal that record exactly; data is recorded and must not move
 during a push. Nothing is ever taken as the reference automatically.
+
+009 is the one migration that removes rights the web app in use has today. Its dry run and its push therefore read
+that app's statements from git, at the commit the named checkout is at, and refuse unless every one of them is
+inside the 009 matrix and the checkout has no change under apps/web (scripts/live_app_check.py; plan 31, section 8.1).
 
 Without an execute flag a phase runs in a session the server keeps read-only. A write needs three things together:
 the execute flag, --expect-ref typed for this command, and the owner's phrase typed at this tool's own prompt (it
@@ -51,6 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents" / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import live_app_check as appcheck  # the web app in use against the 009 matrix: git objects only, offline
 import psycopg
 import staging_validate as sv  # its read-only helpers and evidence writer; no staging target is resolved here
 
@@ -438,6 +443,27 @@ def gate_entry(conn: Any, target: Target, ev: sv.Evidence, gate: str, fp: str, r
     return ok, state
 
 
+def app_in_use(ev: sv.Evidence, checkout: str | None, save_as: str | None) -> bool:
+    """Plan 31, section 8.1: the web app in use is inside the 009 matrix. Its statements are read from git, at the
+    commit the named checkout is at, and that checkout has no change under apps/web. Offline: git objects only, and
+    nothing is written in that checkout (git is told to take no optional lock)."""
+    path = Path(checkout or "")
+    try:
+        report = appcheck.run_check(path, "HEAD", "009", path)
+        branch = appcheck.git(path, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    except (RuntimeError, ValueError, OSError) as e:
+        return check("the checkout the web app in use runs from can be read with git", False, scrub(str(e), sv.SECRETS)[:160])
+    if save_as:
+        ev.save_json(save_as, report)
+        ev.data["app_in_use"] = {
+            "file": save_as, "branch": branch, "commit": report["commit"], "source_files": report["files"],
+            "relations_read": len(report["relations_read"]), "functions_called": len(report["functions_called"]),
+            "writes": [f"{w['kind']} {w['relation']} ({', '.join(w['columns'])})" for w in report["writes"]],
+            "passed": report["passed"], "failed": report["failed"]}
+    say(f"  the web app in use: branch {branch} at {report['commit'][:12]}, {report['files']} source files")
+    return report_all([(f"app in use: {c['check']}", bool(c["ok"]), str(c["detail"])) for c in report["checks"]])
+
+
 def rollback_009(conn: Any, ev: sv.Evidence, state: dict[str, Any], pinned_sha: str | None, *, must_match: bool) -> tuple[bool, Path | None]:
     """The rollback of 009 for this project, generated from its own grants as they are now. The dry run puts it on
     file; an execution requires that regenerating it gives exactly the file whose SHA-256 the owner was shown."""
@@ -633,6 +659,8 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
         if not ok:
             say("REFUSED: a check above failed; nothing was changed")
         return
+    if gate == "009":
+        ok &= app_in_use(ev, a.app_checkout, f"live-app-check_{stamp}.json")
     ok &= report_all(cli_url_checks(target))
     ok &= cli_version_ok()
     entries = release.prefix(gate)
@@ -664,6 +692,8 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
                            and not moved, "; ".join(moved[:2]))
         if gate == "009" and again and state2 is not None:
             again &= rollback_009(conn, ev, state2, a.rollback_sha256, must_match=True)[0]
+        if gate == "009":
+            again &= app_in_use(ev, a.app_checkout, None)
         again &= report_all(cli_url_checks(target))
         again &= cli_version_ok()
         again &= sv.push_folder_ok(work, entries, before_push=True)
@@ -946,6 +976,11 @@ def refusals_before_connecting(a: argparse.Namespace, fp: str) -> str | None:
         return "--rollback-sha256 <the SHA-256 of the generated rollback, from the dry run's record> is required"
     if a.rollback_sha256 and a.phase not in ("migrate-009", "revert-009"):
         return f"--rollback-sha256 does not belong to --phase {a.phase}"
+    if a.phase == "migrate-009" and not a.app_checkout:
+        return ("--app-checkout <the checkout the web app in use runs from> is required: 009 is not prepared, dry-run or "
+                "pushed unless that app is inside the 009 matrix (docs/v2/31, section 8.1)")
+    if a.app_checkout and a.phase != "migrate-009":
+        return f"--app-checkout does not belong to --phase {a.phase}"
     writes = gate_phase and instruction_for(a.phase, a) is not None
     if a.rehearsal_phrase is not None and not writes:
         return "--rehearsal-phrase belongs to an executing phase of a local rehearsal"
@@ -967,6 +1002,7 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
         ap.add_argument(f"--execute-revert-{g}", action="store_true", help=f"push the revert of {g} ('{lt.REVERT_INSTRUCTIONS[g]}')")
     ap.add_argument("--revert-version", help="14-digit UTC version for a revert migration")
     ap.add_argument("--rollback-sha256", help="SHA-256 of the generated rollback of 009 (from the dry run's record)")
+    ap.add_argument("--app-checkout", help="migrate-009: the checkout the web app in use runs from (read with git, never written)")
     ap.add_argument("--rehearsal-phrase", help="local rehearsal only: the instruction phrase (the live project asks at its prompt)")
     ap.add_argument("--evidence-dir", help="local rehearsal only, and required there; the live project always uses its own folder")
     a = ap.parse_args(argv)

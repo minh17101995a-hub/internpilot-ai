@@ -22,7 +22,9 @@ What it drives, each with its own before/after measurement:
 A. connect and inventory, read-only; the refusals (no fingerprint, another server, a staging marker, an object of
    another owner, a rehearsal without its own evidence folder)
 B. 009: refusals (no reference, a wrong reference, a change since the reference, a worker session, a wrong rollback
-   digest, a wrong phrase), the dry run, a push that fails before commit, the execution, the validation
+   digest, a wrong phrase; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
+   git holds, an app that changed after the dry run), the dry run, a push that fails before commit, the execution,
+   the validation
 C. 007 and 008 the same way; then what every API role can really do, statement by statement
 D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before
 E. with --profile only: a second cluster built from the first one's own inventory, to prove the model check itself
@@ -37,6 +39,7 @@ import json
 import os
 import secrets
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -65,6 +68,44 @@ EVIDENCE: dict[str, Any] = {}
 ROLES = ("public", "anon", "authenticated", "service_role")
 PROFILES = ("legacy", "legacy-functions")
 OWNER_ID = uuid.UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1")
+
+
+# A synthetic web app: what the app in use does in kind (reads, one column-granted write, one function), nothing real.
+APP_FILES = {
+    "apps/web/src/lib/db/jobs.ts": (
+        'export const jobs = async () => await supabase.from("jobs").select("id, title").order("last_seen_at").limit(5);\n'
+        'export const fact = async (c: string) => await supabase.from("evidence_facts").update({ claim: c }).eq("id", 1);\n'
+        'export const review = async (id: string) => await supabase.rpc("review_fact", { p_fact_id: id });\n'),
+    "apps/web/src/lib/supabase/server.ts": (
+        'import { createServerClient } from "@supabase/ssr";\n'
+        "export const make = () => createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, "
+        "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: {} });\n"),
+}
+APP_OUTSIDE_009 = 'export const all = async () => await supabase.from("applications").select("*");\n'
+
+
+def app_git(root: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=rehearsal", "-c", "user.email=rehearsal@example.test",
+                    "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+
+def app_commit(root: Path, name: str, text: str, message: str) -> None:
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_text(text, encoding="utf-8")
+    app_git(root, "add", "-A")
+    app_git(root, "commit", "-q", "-m", message)
+
+
+def app_checkout(root: Path) -> Path:
+    """A throwaway checkout that holds the synthetic web app, committed."""
+    root.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    for name, text in APP_FILES.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    app_git(root, "add", "-A")
+    app_git(root, "commit", "-q", "-m", "the web app in use (synthetic)")
+    return root
 
 
 def step(name: str, ok: bool, detail: str = "") -> bool:
@@ -323,24 +364,41 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
 
         # ---- B. migration 009 ----
         name9 = release.entry("009").filename
+        app = app_checkout(base / "app")
+        app9 = ["--app-checkout", str(app)]
         rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g])
         step("migrate-009 without --reference is refused before connecting", rc == 2 and "--reference" in out)
-        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", "live-connect_none.json"])
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        step("migrate-009 without the checkout of the web app in use is refused before connecting", rc == 2
+             and "--app-checkout" in out and state(owner) == s_base)
+        outside = app_checkout(base / "app-outside")
+        app_commit(outside, "apps/web/src/lib/db/all.ts", APP_OUTSIDE_009, "reads a relation 009 closes")
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--app-checkout", str(outside), "--reference", inv])
+        step("migrate-009 is refused when the app in use reads a relation the 009 matrix closes; nothing was pushed or changed",
+             rc == 1 and "REFUSED" in out and any(n.startswith("app in use: every relation the app reads is readable") for n in failed(ev))
+             and state(owner) == s_base, counts(ev)[:200])
+        dirty = app_checkout(base / "app-dirty")
+        (dirty / "apps/web/src/lib/db/jobs.ts").write_text(APP_FILES["apps/web/src/lib/db/jobs.ts"] + "// edited, not committed\n")
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--app-checkout", str(dirty), "--reference", inv])
+        step("migrate-009 is refused when the app in use is not exactly what git holds (a changed file under apps/web)",
+             rc == 1 and "REFUSED" in out and any("no changed or untracked file under apps/web" in n for n in failed(ev))
+             and state(owner) == s_base, counts(ev)[:200])
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, *app9, "--reference", "live-connect_none.json"])
         step("migrate-009 with a reference that is not a passing record is refused; nothing changed", rc == 1 and "REFUSED" in out
              and state(owner) == s_base, counts(ev)[:160])
         with psycopg.connect(cl.admin(), autocommit=True) as su:
             su.execute("create table public.live_drift (i int)")
             su.execute("alter table public.live_drift owner to postgres")
-        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, *app9, "--reference", inv])
         with psycopg.connect(cl.admin(), autocommit=True) as su:
             su.execute("drop table public.live_drift")
         step("migrate-009 after a change since the reference (one extra table) is refused",
              rc == 1 and "REFUSED" in out and any("nothing changed in structure since the reference" in n for n in failed(ev)), counts(ev)[:200])
         with psycopg.connect(owner, application_name=livecheck.WORKER_APP):
-            rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+            rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, *app9, "--reference", inv])
         step("migrate-009 while a worker session is open is refused (a quiet moment is a condition)",
              rc == 1 and any("no worker database session" in n for n in failed(ev)), counts(ev)[:160])
-        rc, out, ev, dry9 = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        rc, out, ev, dry9 = run(["--phase", "migrate-009", *local, *g, *app9, "--reference", inv])
         e = ev or {}
         sha = str(e.get("rollback_009_sha256") or "")
         step(f"migrate-009 dry run: every check passes, the CLI lists exactly {name9}, and the rollback generated from this "
@@ -348,7 +406,12 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              and (evd / str(e.get("rollback_009_file"))).is_file(), counts(ev))
         step("the dry run's session was read-only and nothing changed: history, inventory, grants, defaults, everything "
              "outside public, rows, users and stored objects", state(owner) == s_base, differs(state(owner), s_base))
-        x9 = ["--phase", "migrate-009", *local, *g, "--reference", inv, "--execute-009"]
+        used = e.get("app_in_use") or {}
+        step("the dry run read the web app in use from git and found every statement inside the 009 matrix; its report is on file",
+             used.get("failed") == 0 and used.get("relations_read") == 2 and used.get("functions_called") == 1
+             and used.get("writes") == ["update evidence_facts (claim)"] and (evd / str(used.get("file"))).is_file(),
+             f"{used.get('passed')} passed; commit {str(used.get('commit'))[:12]}")
+        x9 = ["--phase", "migrate-009", *local, *g, *app9, "--reference", inv, "--execute-009"]
         rc, out, ev, _ = run(x9)
         step("migrate-009 --execute-009 without --rollback-sha256 is refused before connecting", rc == 2 and "--rollback-sha256" in out)
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha])
@@ -372,6 +435,14 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              "history, structure and data are as before, and stops", rc == 1 and "STOP: preserve this evidence" in out
              and any(n.startswith("supabase db push --yes exit 0") for n in failed(ev))
              and not any(n.startswith("nothing was committed") for n in failed(ev)) and state(owner) == s_base, counts(ev)[:200])
+        good_app = (app / "apps/web/src/lib/db/jobs.ts").read_text()
+        app_commit(app, "apps/web/src/lib/db/jobs.ts", good_app + APP_OUTSIDE_009, "after the dry run: a statement 009 closes")
+        rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
+        step("an app that changed after the dry run stops the execution itself: with the phrase and the right rollback digest, "
+             "009 is still not pushed", rc == 1 and "REFUSED" in out and not (ev or {}).get("executed")
+             and any(n.startswith("app in use: every relation the app reads is readable") for n in failed(ev))
+             and state(owner) == s_base, counts(ev)[:200])
+        app_commit(app, "apps/web/src/lib/db/jobs.ts", good_app, "back to the app that was checked")
         rc, out, ev, exe9 = run([*x9, "--rollback-sha256", sha, *ok9])
         s_009 = state(owner)
         step("migrate-009 --execute-009: pushed in one transaction; every post-check passes (history and digest, the 009 "
@@ -501,7 +572,7 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                  "rows, users and stored objects equal the state before it; the history keeps it and records its revert",
                  same(now, back[gate], but=keep_out) and len(now["history"]) == len(before["history"]) + 1,
                  f"differs in: {differs({k: x for k, x in now.items() if k not in keep_out}, {k: x for k, x in back[gate].items() if k not in keep_out})}")
-        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, *app9, "--reference", inv])
         step("after the reverts a gate does not simply start again: migrate-009 is refused (the history shows 009 and its "
              "revert), so the next step is the owner's decision", rc == 1 and "REFUSED" in out)
 
