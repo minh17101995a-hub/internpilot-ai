@@ -4,7 +4,7 @@ Supabase CLI, on a throwaway cluster built like a project of the OLDER kind that
 touches a hosted project, and it writes nothing under private/.
 
     INTERNPILOT_SUPABASE_CLI=<pinned supabase 2.122.0 binary> \\
-      python3 scripts/live_rehearsal.py --pg-bin <PostgreSQL 17 bin dir> [--profile legacy|legacy-functions]
+      python3 scripts/live_rehearsal.py --pg-bin <PostgreSQL 17 bin dir> [--profile legacy|legacy-functions|mixed]
                                         [--model <live-state_inventory_....json>] [--out <summary.json>]
                                         [--locale en_US.UTF-8] [--keep-evidence <empty or new folder>]
 
@@ -14,9 +14,15 @@ command; the default privileges are the older ones (the API roles get everything
 `legacy-functions` on new functions too); 001-006 are pushed through the pinned CLI, as they reached the live project;
 there is NO staging marker; and the database holds synthetic rows, an Auth user and stored-object records.
 
---model <state file>: instead of a profile, the default-privilege entries are those a real read-only inventory
-recorded. The script then says whether this local model reproduces that inventory digest for digest (schema
-inventory, exact grants, default privileges). That is the check of gate L4, and it reads only the file it is given.
+`mixed` is the picture the live project most likely has since 30 Oct 2026: 001-006 were made under the older default
+privileges (as with `legacy-functions`), and then Supabase gave every existing project its new default privileges
+(changelog of 28 Apr 2026). Older grants on the existing objects, new defaults for anything made later.
+
+--model <state file>: instead of a profile, the cluster is built from what a real read-only inventory recorded: its
+default-privilege entries, and then, after 001-006 are pushed, exactly the recorded grants on every object. A
+project's grants are its history, not a function of its defaults today. The script then says whether this local
+model reproduces that inventory digest for digest (schema inventory, exact grants, default privileges). That is the
+check of gate L4, and it reads only the file it is given.
 
 What it drives, each with its own before/after measurement:
 A. connect and inventory, read-only; the refusals (no fingerprint, another server, a staging marker, an object of
@@ -78,7 +84,13 @@ from internpilot.targets import SUPABASE_CLI
 STEPS: list[dict[str, Any]] = []
 EVIDENCE: dict[str, Any] = {}
 ROLES = ("public", "anon", "authenticated", "service_role")
-PROFILES = ("legacy", "legacy-functions")
+PROFILES = ("legacy", "legacy-functions", "mixed")
+# Supabase's changelog of 28 Apr 2026, applied to every existing project on 30 Oct 2026 (the `mixed` profile)
+NEW_DEFAULTS_2026 = (
+    "alter default privileges for role postgres in schema public revoke select, insert, update, delete on tables "
+    "from anon, authenticated, service_role",
+    "alter default privileges for role postgres in schema public revoke usage, select on sequences "
+    "from anon, authenticated, service_role")
 OWNER_ID = uuid.UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1")
 
 
@@ -271,7 +283,7 @@ def live_like(cl: gd.Cluster, password: str, profile: str, model: dict[str, Any]
                     for stmt in g3.acl_statements(role, schema, objtype, text):
                         if '"postgres"' not in stmt.split(" to ")[-1]:
                             pg.execute(stmt)
-        elif profile == "legacy-functions":
+        elif profile in ("legacy-functions", "mixed"):
             pg.execute("alter default privileges in schema public grant all on functions to anon, authenticated, service_role")
     with psycopg.connect(cl.admin(), autocommit=True) as su:
         su.execute("alter table storage.objects add column metadata jsonb")
@@ -295,6 +307,18 @@ def live_like(cl: gd.Cluster, password: str, profile: str, model: dict[str, Any]
         su.execute("grant anon, authenticated, service_role to postgres with inherit true, set true")
         su.execute("grant anon, authenticated, service_role to authenticator")
     return notes
+
+
+def after_baseline(owner_dsn: str, profile: str, model: dict[str, Any] | None) -> None:
+    """What happened to the project after 001-006 were pushed. With a model: every object gets exactly the grants the
+    inventory recorded (grants are history: the defaults of today did not make them). With `mixed`: the new default
+    privileges Supabase gave existing projects on 30 Oct 2026; the objects keep the grants they were made with."""
+    with psycopg.connect(owner_dsn, autocommit=True) as c:
+        if model is not None:
+            c.execute(privileges.acl_restore_sql(model["acl"], privileges.acl_snapshot(c, default_roles=(lr.OWNER,))))
+        elif profile == "mixed":
+            for statement in NEW_DEFAULTS_2026:
+                c.execute(statement)
 
 
 def seed(dsn: str) -> None:
@@ -379,6 +403,7 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         notes = live_like(cl, pw, profile, model)
         url, owner = cl.url(pw), cl.owner()
         code, out = baseline(cl, url)
+        after_baseline(owner, profile, model)
         local = ["--local-dsn", url, "--evidence-dir", str(evd)]
         with psycopg.connect(owner) as c:
             who = first(c, "select current_user, (select rolsuper from pg_roles where rolname = current_user), "
@@ -890,6 +915,7 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
             pw2 = secrets.token_urlsafe(18)
             notes2 = live_like(second, pw2, profile, inv_state)
             code, out = baseline(second, second.url(pw2))
+            after_baseline(second.owner(), profile, inv_state)
             with psycopg.connect(second.owner()) as c:
                 got = lr.capture_state(c)
             diffs = livecheck.state_differences(inv_state, got, ("catalogue", "acl", "default_acl"))
@@ -926,7 +952,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--pg-bin", required=True, help="PostgreSQL 17 bin directory (initdb, pg_ctl)")
     ap.add_argument("--locale", default="en_US.UTF-8")
-    ap.add_argument("--profile", default="legacy", choices=PROFILES, help="the older default privileges to build with")
+    ap.add_argument("--profile", default="legacy", choices=PROFILES,
+                    help="the grant picture to build: the older defaults (legacy, legacy-functions), or older grants with the "
+                         "new defaults of 30 Oct 2026 (mixed)")
     ap.add_argument("--model", help="a recorded inventory state file: build its default privileges instead of a profile")
     ap.add_argument("--out", help="write the summary as JSON")
     ap.add_argument("--keep-evidence", help="copy the live tool's evidence folder of this throwaway database here")
