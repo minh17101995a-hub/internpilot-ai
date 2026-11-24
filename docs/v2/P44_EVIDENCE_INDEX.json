@@ -1,0 +1,310 @@
+{
+ "format": 1,
+ "what": "P4.4 staging evidence: name, size and SHA-256 of each private file; run records with their counts",
+ "project": "fhes…",
+ "evidence": [
+  {
+   "name": "G-008_outside_before.json",
+   "bytes": 551409,
+   "sha256": "bdc57e3820428067a311c9a7b65ed71c7a42ab2dc9d49705dd783fbfee13d90b"
+  },
+  {
+   "name": "G-008_plan.json",
+   "bytes": 1290,
+   "sha256": "75f12a22cce576d2773c698289eba2e12e58ffd3792b2aa1a93d67b0a7c5549f"
+  },
+  {
+   "name": "G-008_snapshot_before.json",
+   "bytes": 11077,
+   "sha256": "23d6ea5122eb7d2f406c6b8b58b5c5fac3499f87bf6063a0fd753e55db01deb6"
+  },
+  {
+   "name": "G-C3_plan_009.json",
+   "bytes": 23533,
+   "sha256": "e8e71551fda8b1c1579a8da61926e92eba5cbdc5949b016b2665dc44002e5bef"
+  },
+  {
+   "name": "G-D_outside_before_007.json",
+   "bytes": 551409,
+   "sha256": "bdc57e3820428067a311c9a7b65ed71c7a42ab2dc9d49705dd783fbfee13d90b"
+  },
+  {
+   "name": "G-D_plan_007.json",
+   "bytes": 4305,
+   "sha256": "9eb1594ea2e55e8e210fc61852b53d10cd49e09d026717dc77c4049f33bf7d5c"
+  },
+  {
+   "name": "G-D_snapshot_before_007.json",
+   "bytes": 10557,
+   "sha256": "1ad22364a18e5ac978d7a5a9c886c319c6ce243e3f8816081775fd4dd0831442"
+  },
+  {
+   "name": "G-E_snapshot_before.json",
+   "bytes": 11151,
+   "sha256": "2b26ac472755509609b4251ae06e4458e397748801dd7af0963e2b8f2e1d15a0"
+  },
+  {
+   "name": "R0_records.json",
+   "bytes": 1437,
+   "sha256": "9b174032c53ae7eea1a2de29b9a7b2f2c0ea4a02d4d30fc7a76729a39fdd9a7f"
+  },
+  {
+   "name": "R0b_records.json",
+   "bytes": 1437,
+   "sha256": "9b174032c53ae7eea1a2de29b9a7b2f2c0ea4a02d4d30fc7a76729a39fdd9a7f"
+  },
+  {
+   "name": "S0_catalogue.json",
+   "bytes": 109768,
+   "sha256": "c47b05d09d78b3df1753ea59e0731e133758a38bb89ee9a72838128d74191660"
+  },
+  {
+   "name": "S0b_catalogue.json",
+   "bytes": 100708,
+   "sha256": "d238833183df62852a9686f8c8b6b55fa9e3f36aef2b9e32bce9bc8dec269e0e"
+  },
+  {
+   "name": "S1_catalogue.json",
+   "bytes": 123340,
+   "sha256": "50880e4f7135c4be5b4425dd5ba3a9d55be1229b93f368c4a7814dfeaf2694da"
+  },
+  {
+   "name": "S2_catalogue.json",
+   "bytes": 124342,
+   "sha256": "c19de26e508edcb115ab660c4fd84f97989663ee3c97801b2806596b5318a7d3"
+  },
+  {
+   "name": "baseline_20261121T070523Z.json",
+   "bytes": 8426,
+   "sha256": "44e56289f36f2d42cd56e3e1f94360603a6ebf2a5c139bfed80a9f76d30956b9",
+   "phase": "baseline",
+   "started_at": "2026-11-21T07:05:18+00:00",
+   "passed": 30,
+   "failed": 0
+  },
+  {
+   "name": "baseline_20261121T081856Z.json",
+   "bytes": 22594,
+   "sha256": "881776c68a258c70e0e9256eeacb5deb7d5cbd9d1f04da18dad3bfaf64331488",
+   "phase": "baseline",
+   "started_at": "2026-11-21T08:18:46+00:00",
+   "passed": 59,
+   "failed": 0
+  },
+  {
+   "name": "bootstrap-marker_20261120T095918Z.json",
+   "bytes": 5639,
+   "sha256": "db071ddd08f7c939349443e4031ca66a92f1dfbc7d56dede90c4fd166ccb39e7",
+   "phase": "bootstrap-marker",
+   "started_at": "2026-11-20T09:59:16+00:00",
+   "passed": 18,
+   "failed": 0
+  },
+  {
+   "name": "bootstrap-marker_20261120T144424Z.json",
+   "bytes": 18851,
+   "sha256": "b0557609b0f98b4c42295a0361d78e70d9d3539b62598b59656de0ab5f36d0e8",
+   "phase": "bootstrap-marker",
+   "started_at": "2026-11-20T14:44:23+00:00",
+   "passed": 26,
+   "failed": 0
+  },
+  {
+   "name": "bootstrap-marker_20261120T145652Z.json",
+   "bytes": 31077,
+   "sha256": "315b9ae26561f929dbed5eac0f15a16ced95a21ba0413780b2a3219dc1f090f8",
+   "phase": "bootstrap-marker",
+   "started_at": "2026-11-20T14:56:50+00:00",
+   "passed": 44,
+   "failed": 0
+  },
+  {
+   "name": "connect_20261120T072343Z.json",
+   "bytes": 2131,
+   "sha256": "a41bbd9843939c820b67d492e4332610713c6aa7178c9f3e97a402ab23bc53bf",
+   "phase": "connect",
+   "started_at": "2026-11-20T07:23:41+00:00",
+   "passed": 6,
+   "failed": 1
+  },
+  {
+   "name": "connect_20261120T073516Z.json",
+   "bytes": 2132,
+   "sha256": "38b80ee8e884abbc500b1a1f2ebc882910298b724e064131d58535d35cbfe625",
+   "phase": "connect",
+   "started_at": "2026-11-20T07:35:14+00:00",
+   "passed": 6,
+   "failed": 1
+  },
+  {
+   "name": "connect_20261120T075446Z.json",
+   "bytes": 2131,
+   "sha256": "3ef1826af25bd05e82bd6e8b435942c175a3e209505b11f32f77f75a732482bd",
+   "phase": "connect",
+   "started_at": "2026-11-20T07:54:44+00:00",
+   "passed": 6,
+   "failed": 1
+  },
+  {
+   "name": "connect_20261120T080218Z.json",
+   "bytes": 2131,
+   "sha256": "179623b8eab571c8249b7b3dfadc85b7d8576e8b5f3e6ac49987ca37bf396e43",
+   "phase": "connect",
+   "started_at": "2026-11-20T08:02:16+00:00",
+   "passed": 6,
+   "failed": 1
+  },
+  {
+   "name": "connect_20261120T081022Z.json",
+   "bytes": 2132,
+   "sha256": "1dd3e8df143f8d01383d362dcba1e59999d4abdbe260f18ab97d24e80bcefaea",
+   "phase": "connect",
+   "started_at": "2026-11-20T08:10:20+00:00",
+   "passed": 6,
+   "failed": 1
+  },
+  {
+   "name": "connect_20261120T082019Z.json",
+   "bytes": 13076,
+   "sha256": "c36e2e5a273bfb770f03422c3026295d1080608e4849f140ca49fb757085ed4c",
+   "phase": "connect",
+   "started_at": "2026-11-20T08:20:18+00:00",
+   "passed": 16,
+   "failed": 0
+  },
+  {
+   "name": "ge-preflight_20261123T091452Z.json",
+   "bytes": 20001,
+   "sha256": "37634e171f48f6002aad9105abcdb45ccadd49ef9cced1846666d8073bb11ce3",
+   "phase": "ge-preflight",
+   "started_at": "2026-11-23T09:14:23+00:00",
+   "passed": 81,
+   "failed": 1
+  },
+  {
+   "name": "ge-preflight_20261123T091842Z.json",
+   "bytes": 19999,
+   "sha256": "ce20e639d2545fe33baf77c8691fc9338586913eeff764d60c35bafac63f8bd8",
+   "phase": "ge-preflight",
+   "started_at": "2026-11-23T09:18:17+00:00",
+   "passed": 82,
+   "failed": 0
+  },
+  {
+   "name": "ge-run_20261123T092222Z.json",
+   "bytes": 40013,
+   "sha256": "d571e7c18d9ccb1da59b96c7b194927fc769c6f638b6048073b41a31bbd56c1c",
+   "phase": "ge-run",
+   "started_at": "2026-11-23T09:21:30+00:00",
+   "passed": 229,
+   "failed": 0
+  },
+  {
+   "name": "ge-run_20261123T094005Z.json",
+   "bytes": 39579,
+   "sha256": "b972f45a2304d56fa8bbcee1e90c6394756474d2fd8cb70bd25a40a942125167",
+   "phase": "ge-run",
+   "started_at": "2026-11-23T09:39:04+00:00",
+   "passed": 226,
+   "failed": 0
+  },
+  {
+   "name": "ge-status_20261123T095458Z.json",
+   "bytes": 20193,
+   "sha256": "877f9bb4a2f0b8580a07ef3a730345fa3c14ba490e00523e5ed3d44065c0c96e",
+   "phase": "ge-status",
+   "started_at": "2026-11-23T09:54:29+00:00",
+   "passed": 78,
+   "failed": 0
+  },
+  {
+   "name": "ge-status_20261123T100621Z.json",
+   "bytes": 20193,
+   "sha256": "bff1f7bf376a97e269584d3b677ace446dbc98b378ce8cc22f2e42ad73b0b99e",
+   "phase": "ge-status",
+   "started_at": "2026-11-23T10:05:54+00:00",
+   "passed": 78,
+   "failed": 0
+  },
+  {
+   "name": "ge-status_20261124T005806Z.json",
+   "bytes": 20193,
+   "sha256": "047d03226d63df27ba5e37bf07ac4204ed68e6f571c65f362d7a2c6784162f58",
+   "phase": "ge-status",
+   "started_at": "2026-11-24T00:57:43+00:00",
+   "passed": 78,
+   "failed": 0
+  },
+  {
+   "name": "migrate-007_20261123T063343Z.json",
+   "bytes": 12607,
+   "sha256": "2ae6ba5ced659b9a7eb55741e00da9c365b7cc26d30f384bcb44b984b6dbe9a0",
+   "phase": "migrate-007",
+   "started_at": "2026-11-23T06:33:16+00:00",
+   "passed": 44,
+   "failed": 0
+  },
+  {
+   "name": "migrate-007_20261123T064051Z.json",
+   "bytes": 34261,
+   "sha256": "b822da19b4bf457093ab4e4cb3f2cc1cd20ad95a53c91ee9fb5e38cca80e888d",
+   "phase": "migrate-007",
+   "started_at": "2026-11-23T06:40:02+00:00",
+   "passed": 135,
+   "failed": 0
+  },
+  {
+   "name": "migrate-008_20261123T073046Z.json",
+   "bytes": 20711,
+   "sha256": "ad771713dfebaa1a13c9a0a68ddc39964035bcf3ca86e6e4ac1685e66608b642",
+   "phase": "migrate-008",
+   "started_at": "2026-11-23T07:30:14+00:00",
+   "passed": 82,
+   "failed": 0
+  },
+  {
+   "name": "migrate-008_20261123T075011Z.json",
+   "bytes": 49310,
+   "sha256": "a4ab85c3df322420d97c90847813748b3c9b4fd3cf9f2070a67ba73cbe920170",
+   "phase": "migrate-008",
+   "started_at": "2026-11-23T07:49:04+00:00",
+   "passed": 218,
+   "failed": 0
+  },
+  {
+   "name": "privileges-009_20261121T095108Z.json",
+   "bytes": 12938,
+   "sha256": "2e05bdd76e923ecfd627450749d0b3d7f32ac50acce4eb9a515c6452bb7ec833",
+   "phase": "privileges-009",
+   "started_at": "2026-11-21T09:50:14+00:00",
+   "passed": 40,
+   "failed": 0
+  },
+  {
+   "name": "privileges-009_20261121T095633Z.json",
+   "bytes": 24564,
+   "sha256": "9687f98d0023c52e313d364a7c5c5ee416c0b8a631f8dda394c0c7b67159fa10",
+   "phase": "privileges-009",
+   "started_at": "2026-11-21T09:55:28+00:00",
+   "passed": 83,
+   "failed": 0
+  }
+ ],
+ "config": [
+  {
+   "name": "APPROVED_TARGET.json",
+   "bytes": 529,
+   "sha256": "33933afa0c885b64988d333a72095853cba2c8062f4ed2d65dd378e1d9c3d4dd"
+  },
+  {
+   "name": "prod-ca-2021.crt",
+   "bytes": 1367,
+   "sha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7"
+  }
+ ],
+ "totals": {
+  "files": 40,
+  "bytes": 2072541,
+  "run_records": 24
+ }
+}
