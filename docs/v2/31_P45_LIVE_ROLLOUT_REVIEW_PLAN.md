@@ -622,3 +622,14 @@ session must be ended.
 
 Report 32, section 14.6, has the details. **L2 waits for the reviewer's check of this fix, then for the owner's
 go-ahead.**
+
+### 15.8 The reviewer's check of the fix (24 Nov 2026)
+
+The P4.4 session checked the fix from its own clone. **Findings 1 and 2 are fixed, and nothing it found blocks L2.**
+L2 still needs the owner's go-ahead, and nothing is prepared for it until then.
+- **One point to fix before L6.** A revert of unknown outcome is settled by the same revert's dry run, which does
+  not yet check for busy sessions as `validate-NNN` does. It can list the revert as pending while its session still
+  waits. Nothing goes out twice; only the reading is wrong. The fix waits for the owner's decision.
+- **A note.** The pinned CLI looks up its latest version on GitHub whenever it runs, even with `DO_NOT_TRACK=1`.
+
+Report 32, section 14.7, has the details.

@@ -1,21 +1,22 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
 24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `a3be365`, the last of eighteen from `1bd0cfc`; this
-report is in the docs commits that follow. Offline only: no hosted connection was opened, to the live project or
-anywhere else. Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live
-project.
+report is in the docs commits that follow. Offline only: no connection was opened to the live project or to any
+Supabase project. The one outside contact is the pinned CLI's own lookup of its latest version on GitHub (section
+13). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT. GATE L2 IS ON HOLD UNTIL THE REVIEWER HAS CHECKED THE FIX; THEN IT NEEDS THE OWNER'S
-GO-AHEAD.** The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed,
+**Decision: L1 IS BUILT AND THE FIX IS CHECKED: NOTHING BLOCKS L2. L2 NEEDS THE OWNER'S GO-AHEAD, WHICH HAS NOT
+BEEN GIVEN.** The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed,
 and so is the case the reviewer added to it: the tool's own connection gone when the push's session must be ended
-(sections 14.5 and 14.6). The owner decided that the findings are fixed before L2. The reviewer checks the fix
-from its own copy, and until that check is back no L2 command is prepared (section 11). L2 itself is not approved
-and was not run.
+(sections 14.5 and 14.6). The reviewer checked the fix from its own copy (section 14.7). It raised one more point,
+to be fixed before L6: how a revert's dry run reads an unknown outcome. Nothing is prepared for L2 until the owner
+says so (section 11). L2 itself is not approved and was not run.
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
 eight decisions on the interim review and the documentation reading (section 14), for the final review
-(section 14.5), and for the case the reviewer added (section 14.6).*
+(section 14.5), for the case the reviewer added (section 14.6), and for the reviewer's check of the fix
+(section 14.7).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -286,6 +287,11 @@ All numbers below are from runs on the code commit `a3be365`.
 - **Another session of the same role keeps an outcome open.** That includes a query in the dashboard's SQL editor,
   which runs as `postgres`. While one is busy, a push is refused, and `validate-NNN` will not settle an unknown
   outcome until it has ended.
+- **A push whose waiting statement is not one of the file's** (for example one the CLI adds itself) is not
+  recognised as the push's: its session is not ended, and the outcome stays unknown until `validate-NNN` settles it.
+  The reviewer's probe showed exactly that, and that such a push may commit later (section 14.7).
+- **A revert's dry run reads "pending" without checking for busy sessions** (to fix before L6, section 14.7). Until
+  then, a revert of unknown outcome counts as not committed only when no other session of the role is busy.
 - **A dropped connection with no way back.** The tool's own connection may drop while no new one can be proven: the
   network is down, or the server is not the approved one. Then the push's session is not ended, and it may still
   commit once its lock is let go. The outcome is unknown: STOP, exit 3. `validate-NNN` settles it, and waits while
@@ -323,9 +329,9 @@ exports of `ba9b9f3`, `8feac09`, `fefd537`, `cf5db8c` and `61db6d8` were removed
 **On hold: run nothing of this section.**
 - The commands below were written for the export of `61db6d8`. That export was removed when `a3be365` replaced it,
   so as they stand they would fail.
-- The owner decided that the review's findings are fixed before L2. The reviewer checks the fix from its own copy
-  (section 14.6). Until that check is back, no L2 command is prepared.
-- Afterwards this section is rewritten for the code commit that was checked, and L2 still needs your go-ahead.
+- The owner decided that the review's findings are fixed before L2. The reviewer has checked the fix: nothing
+  blocks L2 (section 14.7).
+- Nothing is prepared for L2 until you say so. Then this section is rewritten for the checked code commit.
 
 L2 is two things: the live target, made and approved by the owner on this Mac, and the first contact, one
 read-only transaction. Nothing below was run. The pre-connection checks could not be tried against the real files:
@@ -387,22 +393,30 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" bind-fingerprint
 
 | Gate | Who | Needs |
 |---|---|---|
-| L2 | the owner | the reviewer's check of the fix (section 14.6); then a go-ahead for L2; section 11, rewritten for the checked commit |
+| L2 | the owner | a go-ahead for L2 (the reviewer's check is back: section 14.7); section 11, rewritten for the checked commit |
 | L3 `inventory` | the owner | its own go-ahead; the bound fingerprint |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
-| L6 009 | the owner | a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
+| L6 009 | the owner | first, the fix of the revert dry run's reading (section 14.7); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
 
 ## 13. Not authorised and not done
 
-Any hosted connection; any contact with Supabase or GitHub; the live target file and its approval; a backup of the
-live project; anything on the live project; real data; GitHub push or merge; deployment; email; scheduling;
-automation and applications; any install. `agents/.env`, `agents/.env.save` and `apps/web/.env.local` were not
-read. Nothing under `private/` was opened or written. The main checkout was not switched or edited: the app in use
-was read from git objects only. Supabase's public documentation was read after the owner's "Yes, read it", with no
+Any connection to the live project or to any Supabase project; any contact with GitHub other than the pinned CLI's
+own version lookup (below); the live target file and its approval; a backup of the live project; anything on the
+live project; real data; GitHub push or merge; deployment; email; scheduling; automation and applications; any
+install. `agents/.env`, `agents/.env.save` and `apps/web/.env.local` were not read. Nothing under `private/` was
+opened or written. The main checkout was not switched or edited: the app in use was read from git objects only. Supabase's public documentation was read after the owner's "Yes, read it", with no
 project name, ref or other identifier in any request, and nothing was signed in to.
+
+**A correction, after the reviewer's note of 24 Nov.** When it runs, the pinned CLI tries to look up its latest
+version online, on GitHub, not on a Supabase project. Every rehearsal and test run that starts the CLI does so.
+`DO_NOT_TRACK=1` turns its telemetry off, but not this lookup. It leaves `supabase/.temp/cli-latest` (git-ignored)
+in the folder it runs from: in this worktree an empty file, last written by the rehearsal runs of 24 Nov. "Offline"
+in this report therefore means no connection to the live project or to any Supabase project, and no request of my
+own to any other host apart from the documentation reading above; the CLI's version lookup is the exception. It was
+the same in P4.4.
 
 ## 14. Addendum, 24 Nov 2026: the owner's eight decisions
 
@@ -516,3 +530,32 @@ It is shown three ways.
 The reviewer's own `orphan_tool_probe.py`, unchanged and run against the same export, gives the result of case D: it
 calls the CLI runner without the step that ends the session. Its timeout message now says that no such step was
 given. Its other probe, `orphan_probe.py`, exercises PostgreSQL alone, so no change to the tool can alter its result.
+
+### 14.7 The reviewer's check of the fix (24 Nov 2026)
+
+The P4.4 session checked `77b2da1..fdc7208` (code `a3be365`) from its own clone at `a3be365`, writing nothing in the
+worktree. **Findings 1 and 2 are fixed, and nothing it found blocks L2.** It asked that nothing be prepared for L2
+until the owner says so, and it is asking the owner.
+
+| What it checked | Its result |
+|---|---|
+| The export | byte-identical |
+| What must not change | the staging side, migrations, release records, web code and data folder unchanged since `5b109ad`; no file that existed at `77b2da1` changed in code; no P4.4 test changed |
+| Suites | 838/16; 1151/35; 329/3 (2026 grants plus 009); 329/3 (older grants plus 009); 307/25 (PostgreSQL 16); the 2026 grants without 009, 293/19 with the same 20 failures as at `fefd537` and `cf5db8c` |
+| Rehearsal, the five modes | 110 of 110 each. The steps for a push stopped by the timeout, by Ctrl-C and by a dropped connection pass with the real CLI |
+| Lint and types | `ruff` clean on the 13 files; `mypy` clean on the two modules, only the 15 older findings on the scripts |
+| Its own probe: the tool's real pieces wired as `phase_migrate` wires them, the lock held by another role | When the waiting statement is part of the pushed file, the push's session was ended, nothing committed after the lock was let go, and the outcome was settled at once. When it is not, the tool could not recognise the session and refused to settle after 30 s (outcome unknown); the push did commit after the lock was let go. "Unknown" was the right answer, and `validate-NNN` settles it |
+| Report 32, section 4, and the wording on the L4 check | corrected |
+
+**One point to fix before L6; it does not block L2.**
+- A revert of unknown outcome is settled by the same revert's dry run. That dry run does not wait for busy
+  sessions, as `validate-NNN` now does.
+- If ending the revert's session failed and that session is still waiting, the dry run lists the revert as still
+  pending, which reads as "not committed".
+- Nothing goes out twice: a second execution is refused while such a session is busy, and once the revert has
+  committed it is in the history. Only the reading is wrong.
+- The reviewer suggests that the dry run say "not settled yet" while a session of the role is busy, as
+  `validate-NNN` does. Not done yet: it waits for the owner's decision.
+
+**A note, with no change asked:** the pinned CLI's lookup of its latest version on GitHub. The header and section 13
+are corrected for it.
