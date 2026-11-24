@@ -7,6 +7,7 @@ was pushed, merged or deployed. The live project was not contacted.
 **Decision: THE STAGING PROJECT IS DELETED, AND THE DELETION IS CONFIRMED BY EVIDENCE.** Two local steps remain, both
 prepared and both the owner's to run: removing the local staging secrets, and the final archive (section 6). G-F is
 fully closed once they are done; an addendum will record them.
+*Both were done the same day and verified: G-F IS CLOSED, and with it P4.4 (section 12).*
 
 ## 1. Runs
 
@@ -201,3 +202,49 @@ here means the 2.0 pipeline working on it.
 
 Anything on the live project, removing any audit record, real data, GitHub push or merge, deployment, email,
 scheduling, automation and applications. No local file under `private/` was removed.
+
+## 12. Closing addendum, 24 Nov 2026: the two local steps are done
+
+| When (UTC) | Step (owner-run, local) | Result | Evidence |
+|---|---|---|---|
+| 02:05:21 | `retire --execute-retire` | 6/6 PASS; five things removed | `staging-retired_20261124T020521Z.json` |
+| 02:05:25 | Final archive | written; `verify` 7 of 7 | `p44_staging_20261124T020525Z.tar.gz` |
+| 02:05:29 | Final bundle | written; `verify` 2 of 2 | `p44_branch_20261124T020529Z.bundle` |
+
+**Decision: G-F IS CLOSED. THE P4.4 STAGING VALIDATION IS COMPLETE.**
+
+Read from the files afterwards:
+
+- **The clean-up removed exactly what section 5 lists:** `staging.env`, the two login files and the two folders of
+  synthetic files. The staging folder now holds the approval record and the CA certificate. All 44 evidence files are
+  in place, the clean-up's own record among them.
+- **No tool can target staging any more.**
+  - The target resolver refuses with "the staging env file does not exist".
+  - `gone` refuses the same way, before contacting anything.
+  - A second `retire` finds nothing to remove.
+- **The final archive equals the committed index:** 46 files (44 evidence, 2 config), 2,108,170 bytes, 30 run records.
+  - Checked by `verify`, and independently against the files on disk, byte for byte.
+  - Every file in it was scanned by value while the secrets still existed, at exactly these bytes: 45 of 45.
+  - The one exception is the clean-up's own record, which holds names and hashes only.
+- **The bundles.** The first holds this branch at `ee467af`, the final one at `75fe937`. This addendum and the last
+  index commit came after it; one more `bundle` run would include them, and is optional.
+- **All four archive files equal their checksums.** The first archive and bundle were kept.
+- **The seven exports are removed** (622 MB), as approved in plan 28, item 8. Each was first compared with its commit:
+  an exact copy, plus only installed web packages or bytecode caches. All seven commits remain in the repository.
+- **The live project's files are untouched** by modification time, as in section 3.
+
+**What P4.4 leaves on this Mac:**
+
+| What | Where |
+|---|---|
+| Reports 11 to 30 and all tooling | local branch `p44/gate-d-tooling`, not on GitHub |
+| The evidence: 44 files | `private/internpilot2/staging_evidence/` |
+| Two archives, two bundles, four checksum files | `private/internpilot2/archive/` |
+| The approval record, the CA certificate, the production denylist | `private/internpilot2/staging/` and `targets/` |
+| PostgreSQL 17 and the PDF library, installed for the rehearsals | Homebrew and `agents/.venv` |
+
+**Still the owner's:**
+
+- a second copy of the final archive and bundle with their checksum files, on another medium;
+- a look at the dashboard: `internpilot-dev` is still listed;
+- the decisions of section 9, the first being whether and how to plan the live project.

@@ -333,6 +333,15 @@
    "started_at": "2026-11-24T01:56:44+00:00",
    "passed": 11,
    "failed": 0
+  },
+  {
+   "name": "staging-retired_20261124T020521Z.json",
+   "bytes": 6473,
+   "sha256": "cb9702a111cd97263c2911ad2c5c903b8aad23f81c8baedd7ec3ff4bf99af57f",
+   "phase": "staging-retired",
+   "started_at": "2026-11-24T02:05:21+00:00",
+   "passed": 6,
+   "failed": 0
   }
  ],
  "config": [
@@ -348,8 +357,8 @@
   }
  ],
  "totals": {
-  "files": 45,
-  "bytes": 2101697,
-  "run_records": 29
+  "files": 46,
+  "bytes": 2108170,
+  "run_records": 30
  }
 }
