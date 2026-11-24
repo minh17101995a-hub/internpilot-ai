@@ -151,6 +151,14 @@ def backup(args: list[str]) -> tuple[int, str, dict[str, Any] | None, str]:
     return rc, buf.getvalue(), ev, (new[-1].name if new else "")
 
 
+def first(conn: Any, query: str, args: Any = None) -> tuple[Any, ...]:
+    """The one row a query must return."""
+    row = conn.execute(query, args).fetchone()
+    if row is None:
+        raise RuntimeError("a query that must return a row returned none")
+    return tuple(row)
+
+
 def failed(ev: dict[str, Any] | None) -> list[str]:
     return [r["check"] for r in (ev or {}).get("results", []) if not r["ok"]]
 
@@ -205,7 +213,7 @@ def live_like(cl: gd.Cluster, password: str, profile: str, model: dict[str, Any]
                     for stmt in g3.acl_statements(role, schema, objtype, text):
                         pg.execute(stmt)
         pg.execute(rehearsal.stub_sql("2026" if model is not None else "legacy",
-                                      int(pg.execute("show server_version_num").fetchone()[0])))
+                                      int(first(pg, "show server_version_num")[0])))
         if model is not None:       # the stub's own default line granted TRUNCATE, REFERENCES, TRIGGER and MAINTAIN: put the
             for objtype in ("r", "S", "f"):                  # recorded entries back, item for item
                 words = g3.OBJ_WORDS[objtype]
@@ -250,13 +258,13 @@ def seed(dsn: str) -> None:
         c.execute("set local role authenticated")
         c.execute("select set_config('request.jwt.claim.sub', %s, true)", (str(OWNER_ID),))
         c.execute("select set_config('request.jwt.claim.role', 'authenticated', true)")
-        pid = c.execute("select public.create_profile_version('{\"tracks\":[\"Synthetic track\"]}'::jsonb)").fetchone()[0]
+        pid = first(c, "select public.create_profile_version('{\"tracks\":[\"Synthetic track\"]}'::jsonb)")[0]
         c.execute("insert into public.evidence_facts(owner_id, profile_id, category, claim, source_ref) values "
                   "(%s, %s, 'skill', 'Synthetic claim', 'cv:synthetic')", (OWNER_ID, pid))
-        sid = c.execute("select public.upsert_job_source('greenhouse', 'examplecorp', false, '{}'::jsonb)").fetchone()[0]
+        sid = first(c, "select public.upsert_job_source('greenhouse', 'examplecorp', false, '{}'::jsonb)")[0]
         for label, upload in (("uploaded", True), ("pending", False)):
-            doc = c.execute("select * from public.register_candidate_document('original_cv', 'application/pdf', 2048, %s)",
-                            (f"synthetic {label}",)).fetchone()
+            doc = first(c, "select * from public.register_candidate_document('original_cv', 'application/pdf', 2048, %s)",
+                        (f"synthetic {label}",))
             c.execute("insert into storage.objects(bucket_id, name, owner, metadata) values ('candidate-originals', %s, %s, "
                       "'{\"size\": 2048, \"mimetype\": \"application/pdf\"}'::jsonb)", (doc[1], OWNER_ID))
             if upload:
@@ -281,8 +289,8 @@ def state(dsn: str) -> dict[str, Any]:
                 "buckets": dbcheck.buckets(c),
                 "rows": dbcheck.table_rows(c),
                 "records": dbcheck.records_fingerprint(c),
-                "users": c.execute("select count(*) from auth.users").fetchone()[0],
-                "objects": c.execute("select count(*) from storage.objects").fetchone()[0]}
+                "users": first(c, "select count(*) from auth.users")[0],
+                "objects": first(c, "select count(*) from storage.objects")[0]}
 
 
 def same(a: dict[str, Any], b: dict[str, Any], *, but: tuple[str, ...] = ()) -> bool:
@@ -314,7 +322,7 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
     second: gd.Cluster | None = None
     try:
         with psycopg.connect(cl.admin(), autocommit=True) as su:
-            vtext = str(su.execute("select current_setting('server_version')").fetchone()[0])
+            vtext = str(first(su, "select current_setting('server_version')")[0])
         EVIDENCE.update(server=vtext, locale=locale, cli=SUPABASE_CLI,
                         mode=f"model of a recorded inventory ({model_file.name})" if model_file else f"profile {profile}")
         print(f"## live rehearsal — PostgreSQL {vtext}, {locale}, {EVIDENCE['mode']}", flush=True)
@@ -323,8 +331,8 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         code, out = baseline(cl, url)
         local = ["--local-dsn", url, "--evidence-dir", str(evd)]
         with psycopg.connect(owner) as c:
-            who = c.execute("select current_user, (select rolsuper from pg_roles where rolname = current_user), "
-                            "pg_get_userbyid((select datdba from pg_database where datname = current_database()))").fetchone()
+            who = first(c, "select current_user, (select rolsuper from pg_roles where rolname = current_user), "
+                           "pg_get_userbyid((select datdba from pg_database where datname = current_database()))")
             pins = release.statement_digests()
             hist = sv.history_with_digests(c)
             step("setup: a non-superuser postgres owns the database; 001-006 pushed through the pinned CLI over verify-full, "
@@ -643,16 +651,17 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", exe9])
         step("once 007 is applied, validate-009 says so: the state is no longer the one 009 left", rc == 1)
         with psycopg.connect(owner) as c:
-            diffs = {}
-            for r in ROLES:
-                observed = privprobe.probe(c, r)
+            by_role: dict[str, list[str]] = {}
+            for role in ROLES:
+                observed = privprobe.probe(c, role)
                 c.rollback()
-                d = privprobe.compare(observed, privprobe.target_008(r, c)) + privprobe.compare(observed, privprobe.declared(c, r))
+                found = (privprobe.compare(observed, privprobe.target_008(role, c))
+                         + privprobe.compare(observed, privprobe.declared(c, role)))
                 c.rollback()
-                if d or observed["lock_access_exclusive"] or any(observed["sequences"].values()):
-                    diffs[r] = d[:3] or ["lock or sequence right"]
+                if found or observed["lock_access_exclusive"] or any(observed["sequences"].values()):
+                    by_role[role] = found[:3] or ["lock or sequence right"]
         step("after 008 every role can do exactly the 009 + 007 + 008 matrix, statement by statement, on a database with "
-             "data; no lock, no sequence, no direct write", not diffs, str(diffs)[:240])
+             "data; no lock, no sequence, no direct write", not by_role, str(by_role)[:240])
 
         # ---- D. the reverts, in reverse order ----
         v = int(str(release.entry("008").version))
