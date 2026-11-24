@@ -1,6 +1,6 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
-24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `8feac09`, the last of seven from `1bd0cfc`; this
+24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `fefd537`, the last of eight from `1bd0cfc`; this
 report is in the docs commits that follow. Offline only: no hosted connection was opened, to the live project or
 anywhere else. Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live
 project.
@@ -114,7 +114,7 @@ Nothing retries, resets, repairs or rolls back by itself. An uncertain outcome s
 | 9 | Started from an exported copy that lies inside a checkout, the app check read the app's path relative to the export | It found no file and failed, for the wrong reason | Every path is meant from the top of the repository. The checkout named for the 009 gate must be the top of a git checkout. Found by running the tests from the export |
 
 Rows 10 to 15 are from the P4.4 session's early review of the first commit (`1bd0cfc`). It found nothing blocking.
-All six are done in `8feac09`. Row 10 changes how the tools behave: the owner can ask to have it taken out.
+All six are done in `8feac09`, the seventh code commit. Row 10 changes how the tools behave: the owner can ask to have it taken out.
 
 | # | Found by the early review | Done |
 |---|---|---|
@@ -125,6 +125,8 @@ All six are done in `8feac09`. Row 10 changes how the tools behave: the owner ca
 | 14 | `retire` removed the password file before it wrote its record; and a `live.env` that was never approved could not be retired | The record is written first, and nothing is removed if it cannot be. Without an approval the ref is checked against the file itself |
 | 15 | The refusal of a connection that is not the production one did not say which part differs | It names the parts (host, port, user, database), never a value |
 
+| 16 | Found while preparing the review package, not by the review: the rehearsal script had 17 type-check findings of its own (rows that might be absent; names reused for values of another kind) | Fixed in `fefd537`. No behaviour changed and no tool was touched; the rehearsal passes as before |
+
 **The limit of row 10, said plainly.** A terminal check stops a pipe, a script and an agent's shell. It does not
 stop a program that can type into the owner's own Terminal window. The rule that every hosted step is the owner's
 therefore stays a rule for me as well.
@@ -134,7 +136,8 @@ therefore stays a rule for me as well.
 Python 3.14.6, PostgreSQL 17.12 and 16.15, pinned Supabase CLI 2.122.0 from the local cache, telemetry off. Clean
 environment, no cache written, temporary files in a scratch folder outside the repository.
 
-All numbers below are from runs on the code commit `8feac09`.
+The suites were run on `8feac09`. The last code commit, `fefd537`, changes only the rehearsal script (row 16 of
+section 5); after it the four rehearsals, `ruff` and `mypy` were run again, and the offline tests from the export.
 
 | What | Result |
 |---|---|
@@ -150,8 +153,8 @@ All numbers below are from runs on the code commit `8feac09`.
 | Rehearsal, `legacy-functions`, locale `C.UTF-8` | 88 of 88 |
 | Rehearsal, `--model` of a recorded inventory (the L4 mode) | 88 of 88 |
 | `ruff` on the 13 new files | clean |
-| `mypy`, project settings, on the two new modules; on the app check script and the live target script | clean |
-| `mypy` on the backup script | no finding of its own; it reports three in `staging_validate.py`, which it imports and which this work did not touch |
+| `mypy`, project settings, on the two new modules | clean |
+| `mypy` on the five new scripts | no finding of their own. It reports only the older ones of two modules they import, which this work did not touch: 3 in `staging_validate.py`, 12 in `gc0_rehearsal.py` |
 
 - **Against the state before this work,** measured the same way from an export of the plan's commit `77b2da1`:
 
@@ -233,13 +236,13 @@ All numbers below are from runs on the code commit `8feac09`.
 
 ## 10. The export
 
-`build/p44-gate-d-tooling/build/p45-live-tools/8feac09` under the main checkout's folder, on this Mac. Both `build/`
+`build/p44-gate-d-tooling/build/p45-live-tools/fefd537` under the main checkout's folder, on this Mac. Both `build/`
 folders are git-ignored. It lies inside this branch's own work folder, so nothing was written into the main checkout
 itself.
 
 | Check | Result |
 |---|---|
-| Files | 499, byte-identical to the code commit `8feac09`: content and file modes, none missing, none extra |
+| Files | 499, byte-identical to the code commit `fefd537`: content and file modes, none missing, none extra |
 | Env files and private data | none, apart from the committed `.env.example`, whose secret keys are empty |
 | The four offline P4.5 test files, run from the export | 86 passed |
 | `--help` of the five scripts, run from the export | each exits 0 |
@@ -249,7 +252,7 @@ itself.
 | After these runs | still byte-identical; no cache file was written into it |
 
 The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far. The earlier
-export of `ba9b9f3` was removed.
+exports of `ba9b9f3` and `8feac09` were removed.
 
 ## 11. The package for gate L2 (ON HOLD for the review; not approved; not run)
 
@@ -265,7 +268,7 @@ prompt.
 
 ```bash
 REPO=~/code/internpilot-ai
-TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/8feac09
+TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/fefd537
 PY=$REPO/agents/.venv/bin/python
 REF=    # after the equals sign: the live project's ref, typed by you; it is never written into a tracked file
 CA=     # after the equals sign: the path of the CA certificate downloaded from the project's Database Settings
