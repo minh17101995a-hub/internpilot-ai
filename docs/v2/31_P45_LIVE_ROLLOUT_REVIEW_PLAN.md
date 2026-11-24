@@ -508,3 +508,56 @@ not read. Under `private/` only file names were listed; no file there was opened
 
 The revision of 24 Nov changed this document, its README row and the operations note. It read the sources named at
 the end of section 13 and nothing under `private/`.
+
+## 15. Addendum after approval, 24 Nov 2026
+
+Sections 1 to 14 are the plan as the owner approved it. They are not edited. This section records the approval and
+what gate L1 found. The details are in `32_P45_L1_TOOLING_REPORT.md`.
+
+**Approved on 24 Nov 2026:** this plan as revised (14 checklist items), with its recommended choices. That starts
+**gate L1 only**, the offline tooling of section 9. Under the plan itself, L2, L3, L5, every dry run and every
+execution remain separate go-aheads.
+
+| Item of section 11 | State |
+|---|---|
+| 1 to 6, 8 to 11, 14 | approved as recommended |
+| 7 | the backup as the owner's step, with the restore test and the owner's copy of the stored files: approved. **Where its copies are kept: not decided** |
+| 12 | **not decided.** No documentation of Supabase was read for the tooling |
+| 13 | the owner's own look at the dashboard: open |
+
+### 15.1 One correction to section 4
+
+Section 4 says of the committed rollback of 009, on the live project: "It would refuse." **That is wrong.**
+
+- A test on a database with the older grants shows that the committed file runs to its end there.
+- Its closing check looks only at the result. The result is the picture of a new 2026 project: the browser role
+  can read nothing and can truncate. That is neither the state before 009 nor the state after it.
+- The plan's conclusion stands, and matters more than it said. The live tool never stages the committed file.
+  `revert-009` uses only the rollback generated from the live project's own grants, pinned by its SHA-256 before
+  009 runs.
+- Two tests hold this: `test_the_committed_rollback_of_009_would_leave_the_wrong_grants_on_an_older_project` and
+  `test_a_revert_stages_every_applied_file_and_then_its_own`.
+
+### 15.2 Three conditions of the plan are now checked by the tool itself
+
+The plan states them as rules for the owner and for me. The tooling makes each one a refusal in code.
+
+| Condition in the plan | Applies to | How the tool holds it |
+|---|---|---|
+| "A missing backup of that day" stops the rollout (section 7) | every execution, reverts included | `--backup-record`: the record of a passing restore test of a dump of this server, taken that day. Without it the run is refused before connecting. It is checked again immediately before the push |
+| Before 008, a current, checked copy of the stored files (sections 3 and 8.3) | `migrate-008` | That record must hold a passing check of the files, and the stored-object records must still be those of the backup |
+| The app in use is inside the 009 matrix; "a difference stops L6 before it starts" (section 8.1) | `migrate-009`, dry run and execution | `--app-checkout`: the tool reads the app from git, at the commit of the named checkout. It refuses on any statement outside the matrix, and if that checkout has a change under `apps/web` |
+
+### 15.3 What the rehearsal showed about the backup
+
+- **The restore test proves more than section 3 asks.** Besides the table list and the row counts it compares a
+  digest of every table's records, the migration history, the schema inventory, every grant of every role in the
+  dumped schemas, the default privileges, the bucket rows, the owners and the policies.
+- **The dump and its record are the same instant.** The record is read in the transaction whose snapshot `pg_dump`
+  is given. Whether the pooler of the live project allows that is not known. If it does not, the dump refuses, and
+  `--no-shared-snapshot` is the owner's explicit fallback: the record is then read moments before the dump.
+- **One statement of a restore must fail.** `pg_dump` 17 writes `CREATE SCHEMA public` when that schema is not the
+  untouched default one. A new database already has it. The restore test expects exactly that one refusal and
+  counts any other error.
+- **Digests of records depend on the session's time zone.** The dump records the settings that shape them, and the
+  restore test applies those. The rehearsal restores in another time zone on purpose.

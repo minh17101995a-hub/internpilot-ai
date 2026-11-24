@@ -119,7 +119,7 @@ started by hand or by a scheduler the owner sets up after review.
 
 | Step | Needs |
 |---|---|
-| Hosted storage | Proposal 007 reviewed; staging validation (section 11) passed on a disposable project; then applied to the live project on the owner's instruction, after a backup (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`). The plan for that last step is `31_P45_LIVE_ROLLOUT_REVIEW_PLAN.md`; it is not approved |
+| Hosted storage | Proposal 007 reviewed; staging validation (section 11) passed on a disposable project; then applied to the live project on the owner's instruction, after a backup (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`). The plan for that last step is `31_P45_LIVE_ROLLOUT_REVIEW_PLAN.md`, approved on 24 Nov 2026. Its offline tooling is built (section 12, report `32_P45_L1_TOOLING_REPORT.md`); no hosted step is approved |
 | Real discovery | `ENABLE_REAL_JOB_FETCH=true` on the owner's instruction; sources reviewed; a postings adapter from `jobs` rows to the daily run |
 | A schedule at 09:00 SGT | A reviewed scheduler entry on a machine that is on at that time; one supervised run first |
 | Real email | Provider, secret in a secret manager, allowlist entry, a live sender with tests, one supervised message |
@@ -268,3 +268,34 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
   check's) lets
   the app mark a rejected upload failed and remove it, and adds
   bucket limits.
+
+## 12. Live rollout tooling (P4.5; built and rehearsed offline, nothing run on the live project)
+
+Plan `31_P45_LIVE_ROLLOUT_REVIEW_PLAN.md`, report `32_P45_L1_TOOLING_REPORT.md`. Every hosted step is the owner's, in
+the owner's Terminal, on its own go-ahead. None is approved yet.
+
+- **A separate path.** The staging tools still refuse the live project. The live tools accept only what the
+  production denylist names: `scripts/live_target.py` (`init`, `set-key`, `check`, `approve`, `bind-fingerprint`,
+  `retire`; local, no connection) writes `private/internpilot2/live/live.env` with `LIVE_*` names and the approval
+  beside it. Evidence goes to `private/internpilot2/live_evidence/`.
+- **The commands.** `scripts/live_rollout.py --phase connect` (one READ ONLY transaction), `inventory` (read-only),
+  then for each of 009, 007 and 008: `preflight-NNN`, `migrate-NNN` (a read-only dry run without `--execute-NNN`),
+  `validate-NNN`, `revert-NNN`. Every gate phase names `--reference`, the evidence file whose recorded state it must
+  find. Structure must equal that record; data is recorded and must not move during a push.
+- **What a write needs, all together:** the approved target and its bound server fingerprint; `--expect-ref`; the
+  execute flag; the owner's phrase typed at the tool's own prompt ("EXECUTE 009 ON LIVE", and so on); the reference
+  record; `--backup-record`, the record of that day's backup with a passing restore test; a quiet system. For 009
+  also `--app-checkout` and `--rollback-sha256`. For 008 the backup must hold a current, checked copy of the stored
+  files. Nothing retries, resets or rolls back by itself.
+- **The backup.** `scripts/live_backup.py dump` (one read-only transaction, then `pg_dump` 17 with that transaction's
+  snapshot; password in the environment, never an argument) and `restore-test` (offline, a throwaway cluster without
+  a network address, removed at the end). The owner downloads the stored files into `files/<bucket>/` of the backup
+  folder; the restore test compares them with the restored dump in counts and digests.
+- **The web app in use.** `scripts/live_app_check.py --ref <branch> --matrix 009` reads every Data API statement of
+  the app from git and compares it with what the signed-in role may do. `migrate-009` runs the same check on the
+  checkout the owner names.
+- **Offline rehearsal.** `INTERNPILOT_SUPABASE_CLI=<pinned binary> python3 scripts/live_rehearsal.py --pg-bin
+  <PostgreSQL 17 bin> [--profile legacy|legacy-functions] [--model <a recorded inventory state>]` drives every command
+  above on a throwaway cluster built like a project with the older grants, with synthetic rows and files.
+- **The rollback of 009 on the live project** is generated from that project's own grants during the dry run and
+  pinned by its SHA-256. The committed `009_rollback` is for a new 2026 project and is never staged by the live tool.
