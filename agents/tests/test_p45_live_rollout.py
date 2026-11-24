@@ -1,0 +1,408 @@
+"""P4.5 (docs/v2/31, sections 6 to 8): the live tool's refusals before any connection, the owner's typed phrase, the
+reference records and the helpers that need no database. Offline, on a fictional repository: every test fails if a
+database connection is opened where none may be.
+
+Fictional identifiers only: production ref `prodprodprodprodprod`, fake keys and passwords.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import subprocess
+import sys
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from internpilot import live_target as lt
+from internpilot import livecheck, release
+from internpilot import targets as t
+from internpilot.targets import TargetRefused
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts"))
+import live_rollout as lr
+import staging_validate as sv
+
+PROD_REF, STAG_REF = "prodprodprodprodprod", "stagstagstagstagstag"
+PROD_PW = "Prod-Secret-Pw-91"
+PROD_HOST = "aws-0-ap-southeast-2.pooler.supabase.com"
+PROD_DSN = f"postgresql://postgres.{PROD_REF}:{PROD_PW}@{PROD_HOST}:5432/postgres"
+CA_REL = "private/internpilot2/live/prod-ca.crt"
+FAKE_CA = "-----BEGIN CERTIFICATE-----\nMIIBfakeSupabaseRootCaForTestsOnly\n-----END CERTIFICATE-----\n"
+PUB = "sb_publishable_LIVEFAKEFAKEFAKE00"
+SECRET_STRINGS = (PROD_PW, PUB)
+FP, OTHER_FP, SHA = "ab" * 32, "cd" * 32, "ef" * 32
+
+
+def write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.fixture()
+def repo(tmp_path: Path) -> Path:
+    """A fictional checkout with an approved live target whose server fingerprint is bound."""
+    root = tmp_path / "checkout"
+    root.mkdir()
+    git = ["git", "-C", str(root), "-c", "user.name=T", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    write(root / ".gitignore", "private/\n")
+    subprocess.run([*git, "add", ".gitignore"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
+    (root / "agents").mkdir()
+    (root / "supabase" / "migrations").mkdir(parents=True)
+    write(root / "agents/.env", f"SUPABASE_DATABASE_URL={PROD_DSN}\nSUPABASE_URL=https://{PROD_REF}.supabase.co\n")
+    write(root / t.DENYLIST_FILE, json.dumps({"project_refs": [PROD_REF], "hosts": []}))
+    write(root / CA_REL, FAKE_CA)
+    env = write(root / lt.LIVE_ENV_FILE, f"LIVE_PROJECT_REF={PROD_REF}\nLIVE_DATABASE_URL={PROD_DSN}?sslmode=verify-full\n"
+                                         f"LIVE_SSLROOTCERT={CA_REL}\nLIVE_SUPABASE_URL=https://{PROD_REF}.supabase.co\n"
+                                         f"LIVE_PUBLISHABLE_KEY={PUB}\n")
+    os.chmod(env, 0o600)
+    root = root.resolve()
+    target = lt.load_live(root / lt.LIVE_ENV_FILE, root)
+    lt.write_live_approval(target, root, confirm_ref=PROD_REF)
+    lt.bind_fingerprint(target, root, fingerprint=FP, source="live-connect_test.json")
+    return root
+
+
+@pytest.fixture()
+def no_connection(monkeypatch):
+    """Any attempt to open a database connection fails the test."""
+    calls: list[str] = []
+
+    def connect(*args, **kwargs):
+        calls.append("connect")
+        raise AssertionError("a database connection was opened where none may be")
+
+    monkeypatch.setattr(lr.psycopg, "connect", connect)
+    return calls
+
+
+def run(argv: list[str], **kw) -> tuple[int, str]:
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = lr.main(argv, **kw)
+    out = buf.getvalue()
+    for s in SECRET_STRINGS:
+        assert s not in out, "no output may carry a secret"
+    assert "postgresql://" not in out
+    return rc, out
+
+
+def live(repo: Path, *extra: str) -> list[str]:
+    return ["--repo-root", str(repo), "--live-env", str(repo / lt.LIVE_ENV_FILE), "--expect-ref", PROD_REF, *extra]
+
+
+# ---- the target ----------------------------------------------------------------------------------------------------
+def test_no_target_two_targets_and_a_remote_rehearsal_are_refused(repo, no_connection, tmp_path):
+    rc, out = run(["--phase", "connect"])
+    assert rc == 2 and "no target" in out
+    rc, out = run([*live(repo), "--local-dsn", "host=127.0.0.1 dbname=x", "--phase", "connect"])
+    assert rc == 2 and "not both" in out
+    rc, out = run(["--local-dsn", f"postgresql://postgres:x@db.{STAG_REF}.supabase.co:5432/postgres", "--phase", "connect",
+                   "--evidence-dir", str(tmp_path / "ev")])
+    assert rc == 2 and "not a database on this machine" in out
+    rc, out = run(["--local-dsn", "host=127.0.0.1 dbname=x", "--phase", "connect", "--expect-ref", PROD_REF,
+                   "--evidence-dir", str(tmp_path / "ev")])
+    assert rc == 2 and "--expect-ref belongs to --live-env" in out
+    rc, out = run(["--local-dsn", "host=127.0.0.1 dbname=x", "--phase", "connect"])
+    assert rc == 2 and "its own --evidence-dir" in out
+    rc, out = run([*live(repo), "--phase", "connect", "--evidence-dir", str(tmp_path / "ev")])
+    assert rc == 2 and "--evidence-dir belongs to a local rehearsal" in out
+    assert not no_connection and not (repo / lt.LIVE_EVIDENCE_DIR).exists()
+
+
+def test_the_live_target_must_be_approved_named_and_on_the_denylist(repo, no_connection):
+    rc, out = run(["--repo-root", str(repo), "--live-env", str(repo / lt.LIVE_ENV_FILE), "--phase", "connect"])
+    assert rc == 2 and "--expect-ref" in out
+    rc, out = run(["--repo-root", str(repo), "--live-env", str(repo / lt.LIVE_ENV_FILE), "--expect-ref", STAG_REF, "--phase", "connect"])
+    assert rc == 2 and "different project" in out
+    rc, out = run(["--repo-root", str(repo), "--live-env", str(repo / "agents/.env"), "--expect-ref", PROD_REF, "--phase", "connect"])
+    assert rc == 2 and "production env file" in out
+    (repo / lt.LIVE_APPROVAL_FILE).unlink()
+    rc, out = run([*live(repo), "--phase", "connect"])
+    assert rc == 2 and "not approved" in out
+    lt.write_live_approval(lt.load_live(repo / lt.LIVE_ENV_FILE, repo), repo, confirm_ref=PROD_REF)
+    write(repo / t.DENYLIST_FILE, json.dumps({"project_refs": [STAG_REF], "hosts": []}))
+    rc, out = run([*live(repo), "--phase", "connect"])
+    assert rc == 2 and "not on the production denylist" in out
+    assert not no_connection
+
+
+def test_every_phase_after_connect_needs_the_fingerprint_the_approval_binds(repo, no_connection):
+    rc, out = run([*live(repo), "--phase", "inventory"])
+    assert rc == 2 and "--expect-server-fingerprint" in out
+    rc, out = run([*live(repo), "--phase", "inventory", "--expect-server-fingerprint", OTHER_FP])
+    assert rc == 2 and "[FAIL] the expected fingerprint is the one the owner bound into the approval" in out
+    assert "no connection was opened" in out
+    record = json.loads(max((repo / lt.LIVE_EVIDENCE_DIR).glob("live-inventory_*.json")).read_text())
+    assert record["refused"] == "pre-connection verification failed" and not any(s in json.dumps(record) for s in SECRET_STRINGS)
+    target = lt.load_live(repo / lt.LIVE_ENV_FILE, repo)
+    lt.write_live_approval(target, repo, confirm_ref=PROD_REF, replace=True)       # the same target: the binding stays
+    approval = json.loads((repo / lt.LIVE_APPROVAL_FILE).read_text())
+    approval.pop("server_fingerprint")
+    write(repo / lt.LIVE_APPROVAL_FILE, json.dumps(approval))
+    rc, out = run([*live(repo), "--phase", "inventory", "--expect-server-fingerprint", FP])
+    assert rc == 2 and "not bound yet" in out
+    assert not no_connection
+
+
+def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo, no_connection):
+    fp = ["--expect-server-fingerprint", FP]
+    cases = [
+        (["--phase", "migrate-009", *fp], "--reference"),
+        (["--phase", "inventory", *fp, "--reference", "x.json"], "--reference does not belong"),
+        (["--phase", "migrate-007", *fp, "--reference", "x.json", "--execute-009"], "--execute-009 does not belong"),
+        (["--phase", "migrate-008", *fp, "--reference", "x.json", "--execute-revert-008"], "--execute-revert-008 does not belong"),
+        (["--phase", "revert-007", *fp, "--reference", "x.json"], "--revert-version"),
+        (["--phase", "migrate-007", *fp, "--reference", "x.json", "--revert-version", "20270101000000"], "--revert-version does not belong"),
+        (["--phase", "migrate-009", *fp, "--reference", "x.json", "--execute-009"], "--rollback-sha256"),
+        (["--phase", "migrate-009", *fp, "--reference", "x.json", "--execute-009", "--rollback-sha256", "short"], "--rollback-sha256"),
+        (["--phase", "revert-009", *fp, "--reference", "x.json", "--revert-version", "20270101000000"], "--rollback-sha256"),
+        (["--phase", "migrate-007", *fp, "--reference", "x.json", "--rollback-sha256", SHA], "--rollback-sha256 does not belong"),
+        (["--phase", "migrate-007", *fp, "--reference", "x.json", "--rehearsal-phrase", "EXECUTE 007 ON LIVE"], "--rehearsal-phrase belongs"),
+        (["--phase", "connect", "--rehearsal-phrase", "x"], "--rehearsal-phrase belongs"),
+    ]
+    for argv, word in cases:
+        rc, out = run([*live(repo), *argv])
+        assert rc == 2 and "REFUSED" in out and word in out, (argv, out)
+    assert not no_connection
+
+
+# ---- the owner's phrase ----------------------------------------------------------------------------------------------
+def test_a_write_needs_the_owners_phrase_typed_at_the_prompt(repo, no_connection):
+    base = [*live(repo), "--phase", "migrate-009", "--expect-server-fingerprint", FP, "--reference", "x.json",
+            "--rollback-sha256", SHA, "--execute-009"]
+    rc, out = run(base)                                                     # not a terminal
+    assert rc == 2 and "run this in a terminal" in out and "no connection was opened" in out
+    rc, out = run([*base, "--rehearsal-phrase", lt.INSTRUCTIONS["009"]], interactive=True)
+    assert rc == 2 and "belongs to a local rehearsal" in out
+    asked: list[str] = []
+    for typed in ("", "yes", "execute 009 on live", "EXECUTE 007 ON LIVE", "EXECUTE REVERT 009 ON LIVE"):
+        rc, out = run(base, interactive=True, prompt=lambda p, v=typed: asked.append(p) or v)
+        assert rc == 2 and "[FAIL] the owner's instruction was typed exactly: EXECUTE 009 ON LIVE" in out
+    assert asked and all("WRITES to the live project prod…" in p and PROD_REF not in p for p in asked)
+    records = [json.loads(p.read_text()) for p in sorted((repo / lt.LIVE_EVIDENCE_DIR).glob("live-migrate-009_*.json"))]
+    assert records and all(r.get("refused") for r in records)
+    assert [r["instruction"]["matched"] for r in records if "instruction" in r] == [False] * (len(records))
+    assert not no_connection
+
+
+def test_with_the_phrase_the_run_goes_on_to_connect_and_records_the_instruction(repo, monkeypatch):
+    opened: list[dict] = []
+
+    def connect(dsn, **kwargs):
+        opened.append(kwargs)
+        raise psycopg.OperationalError("connection blocked by the test")
+
+    monkeypatch.setattr(lr.psycopg, "connect", connect)
+    rc, out = run([*live(repo), "--phase", "revert-008", "--expect-server-fingerprint", FP, "--reference", "x.json",
+                   "--revert-version", "20270101000000", "--execute-revert-008"], interactive=True,
+                  prompt=lambda _: " EXECUTE REVERT 008 ON LIVE ")
+    assert rc == 1 and len(opened) == 1 and opened[0]["application_name"] == "internpilot-live-rollout"
+    assert "[PASS] the owner's instruction was typed exactly: EXECUTE REVERT 008 ON LIVE" in out
+    record = json.loads(max((repo / lt.LIVE_EVIDENCE_DIR).glob("live-revert-008_*.json")).read_text())
+    assert record["instruction"]["phrase"] == "EXECUTE REVERT 008 ON LIVE" and record["instruction"]["matched"] is True
+    assert record["failed"] == 1 and len(record["preconnect"]) == 7 and all(c["ok"] for c in record["preconnect"])
+    assert not any(s in json.dumps(record) for s in SECRET_STRINGS)
+
+
+def test_a_read_only_run_asks_for_no_phrase(repo, monkeypatch):
+    def connect(dsn, **kwargs):
+        raise psycopg.OperationalError("connection blocked by the test")
+
+    monkeypatch.setattr(lr.psycopg, "connect", connect)
+    rc, out = run([*live(repo), "--phase", "migrate-007", "--expect-server-fingerprint", FP, "--reference", "x.json"],
+                  prompt=lambda _: pytest.fail("a dry run must not ask for the phrase"))
+    assert rc == 1 and "the owner's instruction" not in out
+
+
+def test_which_runs_write():
+    ns = lr.argparse.Namespace(**{f"execute_{g}": False for g in lr.GATES}, **{f"execute_revert_{g}": False for g in lr.GATES})
+    assert [lr.instruction_for(p, ns) for p in lr.GATE_PHASES] == [None] * len(lr.GATE_PHASES)
+    ns.execute_008, ns.execute_revert_007 = True, True
+    assert lr.instruction_for("migrate-008", ns) == "EXECUTE 008 ON LIVE"
+    assert lr.instruction_for("revert-007", ns) == "EXECUTE REVERT 007 ON LIVE"
+    assert lr.instruction_for("validate-008", ns) is None and lr.instruction_for("preflight-008", ns) is None
+    assert lr.PHASES == ("connect", "inventory", *lr.GATE_PHASES) and len(lr.GATE_PHASES) == 12
+
+
+# ---- the CLI ---------------------------------------------------------------------------------------------------------
+def test_the_cli_gets_no_password_argument_keeps_verify_full_and_has_telemetry_off(repo, monkeypatch):
+    target = lt.resolve_live(repo / lt.LIVE_ENV_FILE, repo, expect_ref=PROD_REF)
+    checks = lr.cli_url_checks(target)
+    assert len(checks) == 2 and all(ok for _, ok, _ in checks)
+    seen: dict = {}
+
+    def fake_run(cmd, **kwargs):
+        seen.update(cmd=cmd, env=kwargs["env"])
+        return subprocess.CompletedProcess(cmd, 0, stdout="2.122.0\n", stderr="")
+
+    monkeypatch.setattr(lr.subprocess, "run", fake_run)
+    monkeypatch.setenv("SUPABASE_ACCESS_TOKEN", "sbp_should_never_reach_the_cli")
+    monkeypatch.setenv("PGHOST", "elsewhere.example")
+    sv.SECRETS.clear()
+    sv.SECRETS.extend(target.secrets())
+    code, _ = lr.push(target.dsn, Path("/nonexistent"), dry_run=True)
+    assert code == 0 and "--dry-run" in seen["cmd"] and "--yes" not in seen["cmd"]
+    assert not any(PROD_PW in str(a) for a in seen["cmd"]) and seen["env"]["PGPASSWORD"] == PROD_PW
+    assert seen["env"]["DO_NOT_TRACK"] == "1"
+    assert not any(k.startswith(("SUPABASE_", "PGHOST", "INTERNPILOT_")) for k in seen["env"])
+    url = seen["cmd"][seen["cmd"].index("--db-url") + 1]
+    assert "sslmode=verify-full" in url and "sslrootcert=" in url and PROD_HOST in url
+    lr.push(target.dsn, Path("/nonexistent"), dry_run=False)
+    assert "--yes" in seen["cmd"] and not {"reset", "repair", "--include-all", "--force"} & set(seen["cmd"])
+
+
+def test_the_signup_read_goes_to_this_projects_host_only_and_follows_no_redirect(repo, monkeypatch):
+    target = lt.resolve_live(repo / lt.LIVE_ENV_FILE, repo, expect_ref=PROD_REF, need_api=True)
+    seen: dict = {}
+
+    class Reply:
+        status = 200
+
+        def read(self):
+            return json.dumps({"disable_signup": True, "external": {}}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class Opener:
+        def open(self, req, timeout):
+            seen.update(url=req.full_url, method=req.get_method(), headers=dict(req.header_items()), timeout=timeout)
+            return Reply()
+
+    def build_opener(*handlers):
+        seen["handlers"] = handlers
+        return Opener()
+
+    monkeypatch.setattr(lr.urllib.request, "build_opener", build_opener)
+    got = lr.auth_settings(target)
+    assert got == {"status": 200, "disable_signup": True}
+    assert seen["url"] == f"https://{PROD_REF}.supabase.co/auth/v1/settings" and seen["method"] == "GET"
+    assert seen["headers"] == {"Apikey": PUB}                                  # the publishable key, and no bearer token
+    handler = seen["handlers"][0]()
+    assert handler.redirect_request(None, None, 302, "Found", {}, "https://elsewhere.example/") is None
+
+
+# ---- reference records ---------------------------------------------------------------------------------------------
+def state(history: list[list[str]]) -> dict:
+    return {"history": history, "whole": {"relations": [["public", "r", 1]]}, "catalogue": {"tables": [["jobs", "r", True]]},
+            "acl": [], "default_acl": [], "outside": {"schemas": []}, "buckets": [], "owners": [], "storage_triggers": [],
+            "roles": {"current_user": "postgres"}}
+
+
+def test_a_reference_is_a_passing_record_of_this_server_with_an_untouched_state_file(tmp_path):
+    ev = tmp_path
+    st = state([["20261025000000", "001_initial", "d1"]])
+    write(ev / "live-state_inventory_1.json", json.dumps(st))
+    good = {"phase": "live-inventory", "passed": 16, "failed": 0, "server_fingerprint": FP,
+            "reference_state": {"file": "live-state_inventory_1.json", "digests": livecheck.state_digests(st)}}
+    write(ev / "live-inventory_1.json", json.dumps(good))
+    rec, got, why = lr.load_reference(ev, "live-inventory_1.json", FP, phases=("live-inventory",))
+    assert rec is not None and got == st and why == ""
+    for name, change, word in (
+            ("a.json", {"failed": 1}, "did not pass"), ("b.json", {"refused": "x"}, "did not pass"),
+            ("c.json", {"server_fingerprint": OTHER_FP}, "another server"), ("d.json", {"phase": "live-connect"}, "not a record of"),
+            ("e.json", {"reference_state": None}, "no recorded state"),
+            ("f.json", {"reference_state": {"file": "missing.json", "digests": {}}}, "missing or unreadable")):
+        write(ev / name, json.dumps(good | change))
+        assert word in lr.load_reference(ev, name, FP, phases=("live-inventory",))[2]
+    assert "bare name" in lr.load_reference(ev, "../live-inventory_1.json", FP, phases=("live-inventory",))[2]
+    assert "bare name" in lr.load_reference(ev, None, FP, phases=("live-inventory",))[2]
+    assert "not a readable record" in lr.load_reference(ev, "nope.json", FP, phases=("live-inventory",))[2]
+    write(ev / "live-state_inventory_1.json", json.dumps(state([["20261025000000", "001_initial", "CHANGED"]])))
+    assert "no longer has the digests" in lr.load_reference(ev, "live-inventory_1.json", FP, phases=("live-inventory",))[2]
+
+
+def test_two_runs_in_one_second_never_share_their_state_files(tmp_path):
+    first = lr.unique_stamp(tmp_path)
+    write(tmp_path / f"live-state_inventory_{first}.json", "{}")
+    second = lr.unique_stamp(tmp_path)
+    assert second != first and second.startswith(first[:15])
+
+
+def test_state_differences_name_the_part_that_moved():
+    a = state([["20261025000000", "001_initial", "d1"]])
+    assert livecheck.state_differences(a, json.loads(json.dumps(a))) == []
+    b = json.loads(json.dumps(a))
+    b["catalogue"]["tables"].append(["live_drift", "r", False])
+    b["owners"].append(["relation r", "live_drift", "supabase_admin"])
+    diffs = livecheck.state_differences(a, b)
+    assert any(d.startswith("catalogue:") and "live_drift" in d for d in diffs) and any(d.startswith("owners:") for d in diffs)
+    assert livecheck.state_differences(a, b, ("history", "acl")) == []
+    assert set(livecheck.state_digests(a)) == set(livecheck.STATE_PARTS)
+
+
+# ---- what 009 leaves of the default privileges -----------------------------------------------------------------------
+def test_default_privileges_after_009_are_computed_from_the_entries_as_read():
+    older = [["postgres", "public", "r", "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"],
+             ["postgres", "public", "S", "{anon=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}"],
+             ["postgres", "public", "f", "{=X/postgres,postgres=X/postgres,anon=X/postgres}"],
+             ["postgres", "storage", "r", "{anon=r/postgres}"],
+             ["supabase_admin", "public", "r", "{anon=arwdDxtm/supabase_admin}"],
+             ["postgres", "", "r", "{anon=r/postgres}"]]
+    after = livecheck.default_acl_after_009(older)
+    assert ["postgres", "public", "r", "{postgres=arwdDxtm/postgres}"] in after
+    assert not any(r[:3] == ["postgres", "public", "S"] for r in after)          # nobody is named any more: no entry
+    assert ["postgres", "public", "f", "{=X/postgres,postgres=X/postgres}"] in after       # PUBLIC is not touched by 009
+    assert [r for r in after if r[0] != "postgres" or r[1] != "public"] == sorted(older[3:])  # every other entry as it was
+    changes = livecheck.default_acl_changes(older, after)
+    assert len(changes["removed"]) == 3 and len(changes["added"]) == 2
+    measured = json.loads(sv.MEASURED_2026.read_text())["default_acl"]            # the staging project, as measured
+    assert livecheck.default_acl_after_009(measured) == [list(r) for r in sv.expected_default_acl(True)]
+    assert livecheck.acl_items("{=X/postgres,anon=arw/postgres}") == [("", "X", "postgres"), ("anon", "arw", "postgres")]
+
+
+def test_the_generated_rollback_is_deterministic_and_checks_the_recorded_picture():
+    before = [["table", "public.jobs", "authenticated", "SELECT", False], ["table", "public.jobs", "authenticated", "TRUNCATE", False],
+              ["default:r", "postgres", "anon", "SELECT", False]]
+    after = [["table", "public.jobs", "authenticated", "SELECT", False]]
+    probes = [["authenticated", "public.jobs", "SELECT", True], ["authenticated", "public.jobs", "TRUNCATE", True],
+              ["anon", "public.jobs", "SELECT", False]]
+    text = livecheck.rollback_009_sql(before, after, probes)
+    assert text == livecheck.rollback_009_sql(list(reversed(before)), after, probes)
+    assert "grant SELECT, TRUNCATE on table public.jobs to \"authenticated\";" in text
+    assert "alter default privileges for role \"postgres\" in schema public grant SELECT on tables to \"anon\";" in text
+    assert "if not has_table_privilege('authenticated', 'public.jobs', 'TRUNCATE') then" in text
+    assert "if has_table_privilege('anon', 'public.jobs', 'SELECT') then" in text
+    assert "NOT the committed 009_rollback" in text and "drop " not in text.lower() and "delete " not in text.lower()
+    with pytest.raises(ValueError):
+        livecheck.rollback_009_sql(before, after, [["anon", "public.jobs; drop table x", "SELECT", True]])
+    plan = livecheck.plan_009(before, after)
+    assert (plan["before"], plan["after"], plan["unchanged"], len(plan["revoked"]), len(plan["granted"])) == (3, 1, 1, 2, 0)
+
+
+# ---- reverts ---------------------------------------------------------------------------------------------------------
+def test_a_revert_stages_every_applied_file_and_then_its_own(tmp_path):
+    hist = [[str(e.version), e.name, "d"] for e in release.prefix("008")]
+    entries = lr.revert_entries("008", hist, "20270101000000", None, None)
+    assert [e.name for e in entries] == [*[e.name for e in release.prefix("008")], "008_rollback"]
+    assert entries[-1].filename == "20270101000000_008_rollback.sql" and entries[-1].sha256 == release.entry("008_rollback").sha256
+    after_008_revert = [*hist, ["20270101000000", "008_rollback", "d"]]
+    entries = lr.revert_entries("007", after_008_revert, "20270102000000", None, None)
+    assert [e.filename for e in entries][-2:] == ["20270101000000_008_rollback.sql", "20270102000000_007_rollback.sql"]
+    generated = write(tmp_path / "live-rollback-009_x.sql", "-- generated\n")
+    entries = lr.revert_entries("009", [[str(e.version), e.name, "d"] for e in release.prefix("009")], "20270103000000", generated, SHA)
+    assert entries[-1].name == "009_rollback_live" and entries[-1].sha256 == SHA and entries[-1].path() == generated
+    with pytest.raises(TargetRefused):
+        lr.revert_entries("008", [*hist, ["20270101000000", "something_else", "d"]], "20270102000000", None, None)
+    with pytest.raises(TargetRefused):
+        lr.revert_entries("008", [["20990101000000", "001_initial", "d"]], "20990102000000", None, None)
+
+
+def test_a_restored_default_privilege_entry_may_print_its_items_in_another_order():
+    a = {"default_acl": [["postgres", "public", "r", "{postgres=a/postgres,anon=r/postgres}"]], "whole": {"default_acl": []}}
+    b = {"default_acl": [["postgres", "public", "r", "{anon=r/postgres,postgres=a/postgres}"]], "whole": {"default_acl": []}}
+    assert lr.canonical_defaults(a)["default_acl"] == lr.canonical_defaults(b)["default_acl"]
+    c = {"default_acl": [["postgres", "public", "r", "{anon=rw/postgres,postgres=a/postgres}"]], "whole": {"default_acl": []}}
+    assert lr.canonical_defaults(a)["default_acl"] != lr.canonical_defaults(c)["default_acl"]

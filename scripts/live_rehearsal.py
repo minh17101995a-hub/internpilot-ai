@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""P4.5 offline rehearsal (docs/v2/31, sections 7 to 9): every command of scripts/live_rollout.py, with the pinned
+Supabase CLI, on a throwaway cluster built like a project of the OLDER kind that holds data. Local only; it never
+touches a hosted project, and it writes nothing under private/.
+
+    INTERNPILOT_SUPABASE_CLI=<pinned supabase 2.122.0 binary> \\
+      python3 scripts/live_rehearsal.py --pg-bin <PostgreSQL 17 bin dir> [--profile legacy|legacy-functions]
+                                        [--model <live-state_inventory_....json>] [--out <summary.json>]
+                                        [--locale en_US.UTF-8] [--keep-evidence <empty or new folder>]
+
+The cluster looks like the live project as far as the commands can see, and unlike staging in the three ways that
+matter: TLS with verify-full and a password for TCP; `postgres` is NOT a superuser, owns the database and runs every
+command; the default privileges are the older ones (the API roles get everything on new tables and sequences, and with
+`legacy-functions` on new functions too); 001-006 are pushed through the pinned CLI, as they reached the live project;
+there is NO staging marker; and the database holds synthetic rows, an Auth user and stored-object records.
+
+--model <state file>: instead of a profile, the default-privilege entries are those a real read-only inventory
+recorded. The script then says whether this local model reproduces that inventory digest for digest (schema
+inventory, exact grants, default privileges). That is the check of gate L4, and it reads only the file it is given.
+
+What it drives, each with its own before/after measurement:
+A. connect and inventory, read-only; the refusals (no fingerprint, another server, a staging marker, an object of
+   another owner, a rehearsal without its own evidence folder)
+B. 009: refusals (no reference, a wrong reference, a change since the reference, a worker session, a wrong rollback
+   digest, a wrong phrase), the dry run, a push that fails before commit, the execution, the validation
+C. 007 and 008 the same way; then what every API role can really do, statement by statement
+D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before
+E. with --profile only: a second cluster built from the first one's own inventory, to prove the model check itself
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import secrets
+import shutil
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "agents" / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import gc0_rehearsal as g0
+import gc3_rehearsal as g3
+import gd_rehearsal as gd
+import live_rollout as lr
+import psycopg
+import staging_validate as sv
+from psycopg import sql
+
+from internpilot import dbcheck, livecheck, privileges, privprobe, rehearsal, release
+from internpilot import live_target as lt
+from internpilot.targets import SUPABASE_CLI
+
+STEPS: list[dict[str, Any]] = []
+EVIDENCE: dict[str, Any] = {}
+ROLES = ("public", "anon", "authenticated", "service_role")
+PROFILES = ("legacy", "legacy-functions")
+OWNER_ID = uuid.UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1")
+
+
+def step(name: str, ok: bool, detail: str = "") -> bool:
+    STEPS.append({"step": name, "ok": bool(ok), "detail": detail})
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""), flush=True)
+    return bool(ok)
+
+
+def run(args: list[str]) -> tuple[int, str, dict[str, Any] | None, str]:
+    """One command of the live tool, in this process. Returns (exit code, output, its evidence record, its file name)."""
+    phase = args[args.index("--phase") + 1]
+    ev_dir = Path(args[args.index("--evidence-dir") + 1]) if "--evidence-dir" in args else None
+    before = set(ev_dir.glob(f"live-{phase}_*.json")) if ev_dir and ev_dir.exists() else set()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = lr.main(args)
+    new = sorted(set(ev_dir.glob(f"live-{phase}_*.json")) - before, key=lambda p: p.stat().st_mtime) if ev_dir and ev_dir.exists() else []
+    ev = json.loads(new[-1].read_text()) if new else None
+    return rc, buf.getvalue(), ev, (new[-1].name if new else "")
+
+
+def failed(ev: dict[str, Any] | None) -> list[str]:
+    return [r["check"] for r in (ev or {}).get("results", []) if not r["ok"]]
+
+
+def counts(ev: dict[str, Any] | None) -> str:
+    e = ev or {}
+    return f"{e.get('passed')} passed, {e.get('failed')} failed" + (f": {'; '.join(failed(e))[:240]}" if failed(e) else "")
+
+
+def variant(evd: Path, name: str, new_name: str, **changes: Any) -> str:
+    """A copy of a record with some fields changed or (None) removed: what a run would have left in another outcome."""
+    rec = json.loads((evd / name).read_text())
+    for k, v in changes.items():
+        if v is None:
+            rec.pop(k, None)
+        else:
+            rec[k] = v
+    (evd / new_name).write_text(json.dumps(rec))
+    return new_name
+
+
+def ensure(su: Any, kind: str, name: str) -> None:
+    exists = su.execute("select 1 from pg_roles where rolname = %s" if kind == "role" else
+                        "select 1 from pg_namespace where nspname = %s", (name,)).fetchone()
+    if not exists:
+        su.execute(sql.SQL("create role {} nologin" if kind == "role" else "create schema {}").format(sql.Identifier(name)))
+
+
+def live_like(cl: gd.Cluster, password: str, profile: str, model: dict[str, Any] | None) -> list[str]:
+    """Roles and memberships as on a Supabase project, pgcrypto outside public, a metadata column on storage.objects,
+    and the default privileges: the older ones of `profile`, or exactly the entries of `model`. Returns notes."""
+    notes: list[str] = []
+    with psycopg.connect(cl.admin(), autocommit=True) as su:
+        su.execute(sql.SQL("create role postgres login createrole createdb replication bypassrls password {}")
+                   .format(sql.Literal(password)))
+        su.execute("alter database postgres owner to postgres")
+        su.execute('alter role postgres set search_path = "$user", public, extensions')
+        su.execute("create role authenticator login noinherit")
+        su.execute("create role supabase_auth_admin login noinherit createrole")
+        su.execute("create role dashboard_user nologin createrole createdb replication")
+        for s in ("graphql", "graphql_public", "realtime", "extensions"):
+            su.execute(f"create schema {s}")
+        su.execute("create extension pgcrypto with schema extensions")
+        su.execute("grant usage on schema extensions to public")
+    entries = [list(e) for e in (model or {}).get("default_acl", [])]
+    with psycopg.connect(cl.owner(), autocommit=True) as pg:
+        for role in ("anon nologin", "authenticated nologin", "service_role nologin bypassrls"):
+            pg.execute(f"create role {role}")
+        if model is not None:                                # postgres's own entries first, exactly as recorded
+            for role, schema, objtype, text in entries:
+                if role == lr.OWNER and schema == "public" and objtype in g3.PRIV_WORDS:
+                    for stmt in g3.acl_statements(role, schema, objtype, text):
+                        pg.execute(stmt)
+        pg.execute(rehearsal.stub_sql("2026" if model is not None else "legacy",
+                                      int(pg.execute("show server_version_num").fetchone()[0])))
+        if model is not None:       # the stub's own default line granted TRUNCATE, REFERENCES, TRIGGER and MAINTAIN: put the
+            for objtype in ("r", "S", "f"):                  # recorded entries back, item for item
+                words = g3.OBJ_WORDS[objtype]
+                pg.execute(f"alter default privileges for role postgres in schema public revoke all on {words} from anon, authenticated, service_role")
+            for role, schema, objtype, text in entries:
+                if role == lr.OWNER and schema == "public" and objtype in g3.PRIV_WORDS:
+                    for stmt in g3.acl_statements(role, schema, objtype, text):
+                        if '"postgres"' not in stmt.split(" to ")[-1]:
+                            pg.execute(stmt)
+        elif profile == "legacy-functions":
+            pg.execute("alter default privileges in schema public grant all on functions to anon, authenticated, service_role")
+    with psycopg.connect(cl.admin(), autocommit=True) as su:
+        su.execute("alter table storage.objects add column metadata jsonb")
+        for role, schema, objtype, text in entries:
+            if role == lr.OWNER and schema == "public":
+                continue
+            if objtype not in g3.PRIV_WORDS:
+                notes.append(f"default-privilege entry {role}/{schema}/{objtype} not reproduced (object type)")
+                continue
+            ensure(su, "role", role)
+            if schema:
+                ensure(su, "schema", schema)
+            for grantee, _, _ in livecheck.acl_items(text):
+                if grantee:
+                    ensure(su, "role", grantee)
+            try:
+                for stmt in g3.acl_statements(role, schema, objtype, text):
+                    su.execute(stmt if schema else stmt.replace(' in schema ""', ""))
+            except (psycopg.Error, AssertionError) as e:
+                notes.append(f"default-privilege entry {role}/{schema}/{objtype} not reproduced ({type(e).__name__})")
+        su.execute("grant anon, authenticated, service_role to postgres with inherit true, set true")
+        su.execute("grant anon, authenticated, service_role to authenticator")
+    return notes
+
+
+def seed(dsn: str) -> None:
+    """Synthetic rows only: one Auth user who is the app owner, a profile version, a fact, a disabled job source, a job,
+    an uploaded document and a pending one, each with a stored-object record. No real person, employer or posting."""
+    with psycopg.connect(dsn, autocommit=False) as c:
+        c.execute("insert into auth.users(id, email) values (%s, 'owner@example.test')", (OWNER_ID,))
+        c.execute("insert into public.app_owner(owner_id) values (%s)", (OWNER_ID,))
+        c.execute("set local role authenticated")
+        c.execute("select set_config('request.jwt.claim.sub', %s, true)", (str(OWNER_ID),))
+        c.execute("select set_config('request.jwt.claim.role', 'authenticated', true)")
+        pid = c.execute("select public.create_profile_version('{\"tracks\":[\"Synthetic track\"]}'::jsonb)").fetchone()[0]
+        c.execute("insert into public.evidence_facts(owner_id, profile_id, category, claim, source_ref) values "
+                  "(%s, %s, 'skill', 'Synthetic claim', 'cv:synthetic')", (OWNER_ID, pid))
+        sid = c.execute("select public.upsert_job_source('greenhouse', 'examplecorp', false, '{}'::jsonb)").fetchone()[0]
+        for label, upload in (("uploaded", True), ("pending", False)):
+            doc = c.execute("select * from public.register_candidate_document('original_cv', 'application/pdf', 2048, %s)",
+                            (f"synthetic {label}",)).fetchone()
+            c.execute("insert into storage.objects(bucket_id, name, owner, metadata) values ('candidate-originals', %s, %s, "
+                      "'{\"size\": 2048, \"mimetype\": \"application/pdf\"}'::jsonb)", (doc[1], OWNER_ID))
+            if upload:
+                c.execute("select public.mark_candidate_document_uploaded(%s, %s)", (doc[0], "ab" * 32))
+        c.execute("reset role")
+        c.execute("insert into public.jobs(owner_id, source_id, external_job_id, canonical_key, employer, title, original_url) "
+                  "values (%s, %s, 'e1', 'fixture:acme:1', 'Acme Synthetic', 'Intern', 'https://job-boards.greenhouse.io/acme/jobs/1')",
+                  (OWNER_ID, sid))
+        c.commit()
+
+
+def state(dsn: str) -> dict[str, Any]:
+    """What 'nothing changed' means here, measured by the rehearsal itself and not by the live tool's own comparison."""
+    with psycopg.connect(dsn) as c:
+        return {"whole": dbcheck.snapshot_digest(livecheck.structure_of(sv.connect_snapshot(c))),
+                "inventory": dbcheck.snapshot_digest(sv._as_lists(dbcheck.catalogue_snapshot(c))),
+                "acl": sorted(map(tuple, privileges.acl_snapshot(c))),
+                "default_acl": sorted(tuple(r[:3]) + (tuple(sorted(str(r[3]).strip("{}").split(","))),) for r in sv.live_default_acl(c)),
+                "history": [tuple(r) for r in sv.history_with_digests(c)],
+                "outside": dbcheck.snapshot_digest(sv._as_lists(privprobe.outside_snapshot(c))),
+                "buckets": dbcheck.buckets(c),
+                "rows": dbcheck.table_rows(c),
+                "records": dbcheck.records_fingerprint(c),
+                "users": c.execute("select count(*) from auth.users").fetchone()[0],
+                "objects": c.execute("select count(*) from storage.objects").fetchone()[0]}
+
+
+def same(a: dict[str, Any], b: dict[str, Any], *, but: tuple[str, ...] = ()) -> bool:
+    return all(a[k] == b[k] for k in a if k not in but)
+
+
+def differs(a: dict[str, Any], b: dict[str, Any]) -> str:
+    return ", ".join(k for k in a if a[k] != b[k]) or "nothing"
+
+
+def baseline(cl: gd.Cluster, url: str) -> tuple[int, str]:
+    work = sv.staged_project()
+    try:
+        return lr.push(url, work, dry_run=False)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, out_file: Path | None, keep: Path | None) -> int:
+    if not os.environ.get("INTERNPILOT_SUPABASE_CLI"):
+        print("set INTERNPILOT_SUPABASE_CLI to the pinned supabase 2.122.0 binary")
+        return 2
+    model = json.loads(model_file.read_text(encoding="utf-8")) if model_file else None
+    base = Path(tempfile.mkdtemp(prefix="live-"))
+    g0.make_pki(base)
+    pw = secrets.token_urlsafe(18)
+    cl = gd.Cluster(pg_bin, base, locale)
+    evd = base / "evidence"
+    second: gd.Cluster | None = None
+    try:
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            vtext = str(su.execute("select current_setting('server_version')").fetchone()[0])
+        EVIDENCE.update(server=vtext, locale=locale, cli=SUPABASE_CLI,
+                        mode=f"model of a recorded inventory ({model_file.name})" if model_file else f"profile {profile}")
+        print(f"## live rehearsal — PostgreSQL {vtext}, {locale}, {EVIDENCE['mode']}", flush=True)
+        notes = live_like(cl, pw, profile, model)
+        url, owner = cl.url(pw), cl.owner()
+        code, out = baseline(cl, url)
+        local = ["--local-dsn", url, "--evidence-dir", str(evd)]
+        with psycopg.connect(owner) as c:
+            who = c.execute("select current_user, (select rolsuper from pg_roles where rolname = current_user), "
+                            "pg_get_userbyid((select datdba from pg_database where datname = current_database()))").fetchone()
+            pins = release.statement_digests()
+            hist = sv.history_with_digests(c)
+            step("setup: a non-superuser postgres owns the database; 001-006 pushed through the pinned CLI over verify-full, "
+                 "with the pinned statement digests; no staging marker", code == 0 and tuple(who) == ("postgres", False, "postgres")
+                 and [(v, d) for v, _, d in hist] == [(str(e.version), pins.get(str(e.version))) for e in release.prefix("006")]
+                 and not lt.live_identity(c)["marker_schema"], f"push exit {code}; {len(hist)} migrations; {'; '.join(notes) or 'no notes'}")
+        if model is not None:
+            with psycopg.connect(owner) as c:
+                got = lr.capture_state(c)
+            parts = ("catalogue", "acl", "default_acl")
+            diffs = livecheck.state_differences(model, got, parts)
+            step("L4: this local model reproduces the recorded inventory digest for digest: schema inventory, exact grants "
+                 "and default privileges", not diffs, "; ".join(diffs[:4]))
+        seed(owner)
+        s_base = state(owner)
+        with psycopg.connect(owner) as c:
+            step("the database holds synthetic data: rows, one Auth user, stored-object records; the grant picture is the "
+                 "older one (the browser role can read and truncate)", s_base["users"] == 1 and s_base["objects"] == 2
+                 and s_base["rows"]["jobs"] == 1 and (model is not None or privileges.grant_model(c) == "legacy"),
+                 f"grant model {privileges.grant_model(c)}; {len(s_base['acl'])} grants; {len(privileges.exposures(privileges.matrix(c)))} exposures")
+
+        # ---- A. connect, inventory and the refusals ----
+        rc, out, ev, _ = run(["--phase", "connect", "--local-dsn", url])
+        step("a rehearsal without its own --evidence-dir is refused before connecting (it can never mix with live records)",
+             rc == 2 and "REFUSED" in out)
+        rc, out, ev, _ = run(["--phase", "connect", *local])
+        fp = str((ev or {}).get("server_fingerprint_sha256") or "")
+        g = ["--expect-server-fingerprint", fp]
+        step("connect: one READ ONLY transaction, nothing written, the server fingerprint recorded", rc == 0 and len(fp) == 64
+             and (ev or {}).get("txid_assigned") is None and state(owner) == s_base, counts(ev))
+        rc, out, ev, _ = run(["--phase", "inventory", *local])
+        step("inventory without --expect-server-fingerprint is refused before connecting", rc == 2 and "REFUSED" in out)
+        rc, out, ev, _ = run(["--phase", "inventory", *local, "--expect-server-fingerprint", "1" * 64])
+        step("inventory with another server's fingerprint is refused: nothing else is read", rc == 2 and "REFUSED" in out
+             and "fingerprint" in out)
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("create schema internpilot_env")
+        rc, out, ev, _ = run(["--phase", "inventory", *local, *g])
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("drop schema internpilot_env")
+        step("a database that carries the staging marker schema is refused: the live tool never runs on a staging project",
+             rc == 2 and "staging marker" in out)
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("create table public.live_foreign (i int)")
+        rc, out, ev, _ = run(["--phase", "inventory", *local, *g])
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("drop table public.live_foreign")
+        step("inventory with an object of another owner in public fails and leaves no state that could be a reference",
+             rc == 1 and not (ev or {}).get("reference_state") and any("belongs to postgres" in n for n in failed(ev)), counts(ev)[:200])
+        rc, out, ev, inv = run(["--phase", "inventory", *local, *g])
+        e = ev or {}
+        step("inventory passes on the clean database: read-only session, the schema equals the recorded 001-006 one, every "
+             "object belongs to postgres, the probes equal the catalogue, and its state is on file as a reference",
+             rc == 0 and bool(e.get("reference_state")) and "this session is read-only" in out and state(owner) == s_base, counts(ev))
+        step("the inventory records what the plan asks for: grant model, the plan of 009, the default privileges 009 leaves, "
+             "storage facts and triggers, stored files against 008's limits, documents per status, sessions, data in digests",
+             all(k in e for k in ("grant_model", "plan_009", "default_acl_after_009", "storage", "stored_files", "documents",
+                                  "sessions", "data", "capabilities_008", "sentinels"))
+             and e["documents"].get("stored_files_the_008_policy_would_cover") == 1
+             and e["stored_files"]["buckets"]["candidate-originals"].get("over_limit") == 0,
+             f"grant model {e.get('grant_model')}; plan {e.get('plan_009', {}).get('before')} -> {e.get('plan_009', {}).get('after')}")
+
+        # ---- B. migration 009 ----
+        name9 = release.entry("009").filename
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g])
+        step("migrate-009 without --reference is refused before connecting", rc == 2 and "--reference" in out)
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", "live-connect_none.json"])
+        step("migrate-009 with a reference that is not a passing record is refused; nothing changed", rc == 1 and "REFUSED" in out
+             and state(owner) == s_base, counts(ev)[:160])
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("create table public.live_drift (i int)")
+            su.execute("alter table public.live_drift owner to postgres")
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("drop table public.live_drift")
+        step("migrate-009 after a change since the reference (one extra table) is refused",
+             rc == 1 and "REFUSED" in out and any("nothing changed in structure since the reference" in n for n in failed(ev)), counts(ev)[:200])
+        with psycopg.connect(owner, application_name=livecheck.WORKER_APP):
+            rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        step("migrate-009 while a worker session is open is refused (a quiet moment is a condition)",
+             rc == 1 and any("no worker database session" in n for n in failed(ev)), counts(ev)[:160])
+        rc, out, ev, dry9 = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        e = ev or {}
+        sha = str(e.get("rollback_009_sha256") or "")
+        step(f"migrate-009 dry run: every check passes, the CLI lists exactly {name9}, and the rollback generated from this "
+             "database's own grants is on file with its SHA-256", rc == 0 and "read-only dry run only" in out and len(sha) == 64
+             and (evd / str(e.get("rollback_009_file"))).is_file(), counts(ev))
+        step("the dry run's session was read-only and nothing changed: history, inventory, grants, defaults, everything "
+             "outside public, rows, users and stored objects", state(owner) == s_base, differs(state(owner), s_base))
+        x9 = ["--phase", "migrate-009", *local, *g, "--reference", inv, "--execute-009"]
+        rc, out, ev, _ = run(x9)
+        step("migrate-009 --execute-009 without --rollback-sha256 is refused before connecting", rc == 2 and "--rollback-sha256" in out)
+        rc, out, ev, _ = run([*x9, "--rollback-sha256", sha])
+        step("without the owner's phrase nothing is written: the execution is refused before connecting", rc == 2
+             and "REFUSED" in out and state(owner) == s_base)
+        rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, "--rehearsal-phrase", "EXECUTE 009"])
+        step("a phrase that is not exactly the instruction is refused before connecting", rc == 2 and state(owner) == s_base)
+        ok9 = ["--rehearsal-phrase", lt.INSTRUCTIONS["009"]]
+        rc, out, ev, _ = run([*x9, "--rollback-sha256", "0" * 64, *ok9])
+        step("a rollback digest that is not the one generated from the grants as they are is refused; nothing changed",
+             rc == 1 and any("--rollback-sha256" in n for n in failed(ev)) and state(owner) == s_base, counts(ev)[:160])
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("alter role postgres set lock_timeout = '3s'")
+        with psycopg.connect(cl.admin()) as blocker:              # an open change of jobs' grants: 009 has to wait for it
+            blocker.execute("grant select on public.jobs to dashboard_user")
+            rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
+            blocker.rollback()
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("alter role postgres reset lock_timeout")
+        step("a push that fails before commit leaves nothing: the server cancels 009 (lock timeout), the tool confirms that "
+             "history, structure and data are as before, and stops", rc == 1 and "STOP: preserve this evidence" in out
+             and any(n.startswith("supabase db push --yes exit 0") for n in failed(ev))
+             and not any(n.startswith("nothing was committed") for n in failed(ev)) and state(owner) == s_base, counts(ev)[:200])
+        rc, out, ev, exe9 = run([*x9, "--rollback-sha256", sha, *ok9])
+        s_009 = state(owner)
+        step("migrate-009 --execute-009: pushed in one transaction; every post-check passes (history and digest, the 009 "
+             "matrix, default privileges, whole database, outside public, owners, data, authorization as each role)",
+             rc == 0 and "post-checks (after commit)" in out and bool((ev or {}).get("reference_state")), counts(ev))
+        with psycopg.connect(owner) as c:
+            after9 = json.loads(sv.ACL_AFTER_009.read_text())
+            step("independently: the grants are exactly the rehearsed result of 009, only the reviewed exposure remains, the "
+                 "defaults of postgres in public name no API role, and no row, user or stored object changed",
+                 sorted(map(tuple, privileges.acl_snapshot(c))) == sorted(map(tuple, after9))
+                 and privileges.exposures(privileges.matrix(c)) == list(privileges.ACCEPTED_EXPOSURES_009)
+                 and privileges.grant_model(c) == "009" and not boot_defaults(c)
+                 and same(s_009, s_base, but=("whole", "inventory", "acl", "default_acl", "history")),
+                 f"{len(s_009['acl'])} grants; changed: {differs(s_009, s_base)}")
+        rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
+        step("running migrate-009 again is refused; nothing changed", rc == 1 and "REFUSED" in out and state(owner) == s_009)
+        rc, out, ev, val9 = run(["--phase", "validate-009", *local, *g, "--reference", exe9])
+        step("validate-009 (read-only) repeats the post-checks from the records of the execution", rc == 0 and state(owner) == s_009, counts(ev))
+        rc, out, ev, _ = run(["--phase", "preflight-007", *local, *g, "--reference", val9])
+        step("a passing validation of 009 is a reference too: the next gate can start from it", rc == 0, counts(ev))
+        bad9 = variant(evd, exe9, "live-migrate-009_failedcopy.json", failed=1, reference_state=None)
+        rc, out, ev, _ = run(["--phase", "preflight-007", *local, *g, "--reference", bad9])
+        step("an execution whose post-checks did not all pass is never the start of the next gate", rc == 1 and "REFUSED" in out
+             and any("reference record is on file" in n for n in failed(ev)), counts(ev)[:160])
+        rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", dry9])
+        step("validate-009 against a dry run's record is refused: only an execution can be validated",
+             rc == 1 and any("record of the execution" in n for n in failed(ev)), counts(ev)[:160])
+
+        # ---- C. migrations 007 and 008 ----
+        records: dict[str, str] = {"009": exe9}
+        states: dict[str, dict[str, Any]] = {"009": s_009}
+        blockers = {"007": "lock table public.jobs in row exclusive mode", "008": "lock table storage.objects in access share mode"}
+        for gate, prior in (("007", "009"), ("008", "007")):
+            name = release.entry(gate).filename
+            ref = ["--reference", records[prior]]
+            phrase = ["--rehearsal-phrase", lt.INSTRUCTIONS[gate]]
+            rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, "--reference", inv])
+            step(f"migrate-{gate} against the inventory (a state before {prior}) is refused", rc == 1 and "REFUSED" in out
+                 and state(owner) == states[prior], counts(ev)[:160])
+            rc, out, ev, _ = run(["--phase", f"preflight-{gate}", *local, *g, *ref])
+            step(f"preflight-{gate}: the entry state without starting the CLI; read-only, nothing changed", rc == 0
+                 and state(owner) == states[prior], counts(ev))
+            rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref])
+            step(f"migrate-{gate} dry run: every check passes and the CLI lists exactly {name}; nothing changed", rc == 0
+                 and "read-only dry run only" in out and state(owner) == states[prior], counts(ev))
+            with psycopg.connect(cl.admin(), autocommit=True) as su:
+                su.execute("alter role postgres set lock_timeout = '3s'")
+            with psycopg.connect(cl.admin()) as blocker:
+                blocker.execute(blockers[gate])
+                rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref, f"--execute-{gate}", *phrase])
+                blocker.rollback()
+            with psycopg.connect(cl.admin(), autocommit=True) as su:
+                su.execute("alter role postgres reset lock_timeout")
+            step(f"a push of {gate} that fails before commit leaves nothing; the tool confirms it and stops", rc == 1
+                 and "STOP: preserve this evidence" in out and not any(n.startswith("nothing was committed") for n in failed(ev))
+                 and state(owner) == states[prior], counts(ev)[:200])
+            rc, out, ev, records[gate] = run(["--phase", f"migrate-{gate}", *local, *g, *ref, f"--execute-{gate}", *phrase])
+            states[gate] = state(owner)
+            step(f"migrate-{gate} --execute-{gate}: pushed in one transaction; every post-check passes", rc == 0
+                 and "post-checks (after commit)" in out and bool((ev or {}).get("reference_state")), counts(ev))
+            rc, out, ev, _ = run(["--phase", f"validate-{gate}", *local, *g, "--reference", records[gate]])
+            step(f"validate-{gate} (read-only) repeats the post-checks; nothing changed", rc == 0 and state(owner) == states[gate], counts(ev))
+        s_007, s_008 = states["007"], states["008"]
+        rest, seven = dbcheck.split_007_acl(s_007["acl"])
+        step("independently, after 007: grants on what existed are exactly as after 009; 007 added exactly its 29 grants; the "
+             "pipeline tables hold only the 51 reference rows; every older row, user and stored object is unchanged",
+             sorted(map(tuple, rest)) == s_009["acl"] and seven == dbcheck.expected_007_grants()
+             and s_007["rows"]["pipeline_transitions"] == dbcheck.transition_count() and s_007["records"] == s_009["records"]
+             and s_007["default_acl"] == s_009["default_acl"] and s_007["outside"] == s_009["outside"]
+             and (s_007["users"], s_007["objects"]) == (s_009["users"], s_009["objects"]))
+        step("independently, after 008: the three buckets carry the reviewed limits; one grant more; rows, users and stored "
+             "objects unchanged", s_008["buckets"] == dbcheck.BUCKETS_AFTER_008 and len(s_008["acl"]) == len(s_007["acl"]) + 1
+             and same(s_008, s_007, but=("whole", "inventory", "acl", "history", "outside", "buckets")))
+        rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", exe9])
+        step("once 007 is applied, validate-009 says so: the state is no longer the one 009 left", rc == 1)
+        with psycopg.connect(owner) as c:
+            diffs = {}
+            for r in ROLES:
+                observed = privprobe.probe(c, r)
+                c.rollback()
+                d = privprobe.compare(observed, privprobe.target_008(r, c)) + privprobe.compare(observed, privprobe.declared(c, r))
+                c.rollback()
+                if d or observed["lock_access_exclusive"] or any(observed["sequences"].values()):
+                    diffs[r] = d[:3] or ["lock or sequence right"]
+        step("after 008 every role can do exactly the 009 + 007 + 008 matrix, statement by statement, on a database with "
+             "data; no lock, no sequence, no direct write", not diffs, str(diffs)[:240])
+
+        # ---- D. the reverts, in reverse order ----
+        v = int(str(release.entry("008").version))
+        bad8 = variant(evd, records["008"], "live-migrate-008_failedcopy.json", failed=1, reference_state=None)
+        rc, out, ev, _ = run(["--phase", "revert-008", *local, *g, "--reference", bad8, "--revert-version", str(v + 5000)])
+        step("an undo stays possible when a post-check failed after the push: the record still says which state was there "
+             "before and which one the push left", rc == 0 and "read-only dry run only" in out and state(owner) == s_008, counts(ev))
+        cut8 = variant(evd, records["008"], "live-migrate-008_cutcopy.json", failed=1, reference_state=None, after_state=None)
+        rc, out, ev, _ = run(["--phase", "revert-008", *local, *g, "--reference", cut8, "--revert-version", str(v + 5000)])
+        step("an execution that ended before recording the state after it cannot be undone blindly: validate-008 comes first",
+             rc == 1 and any("state before and after it" in n for n in failed(ev)), counts(ev)[:200])
+        rc, out, ev, val8 = run(["--phase", "validate-008", *local, *g, "--reference", cut8])
+        step("validate-008 on that record repeats the post-checks and records the state itself", rc == 0
+             and bool((ev or {}).get("after_state")) and state(owner) == s_008, counts(ev))
+        rc, out, ev, _ = run(["--phase", "revert-008", *local, *g, "--reference", val8, "--revert-version", str(v + 5000)])
+        step("the undo can then start from the validation's record", rc == 0 and "read-only dry run only" in out
+             and state(owner) == s_008, counts(ev))
+        rc, out, ev, _ = run(["--phase", "revert-007", *local, *g, "--reference", records["007"], "--revert-version", str(v + 10000)])
+        step("revert-007 while 008 is applied is refused: 008 is reverted first", rc == 1 and "REFUSED" in out
+             and state(owner) == s_008, counts(ev)[:200])
+        back = {"008": s_007, "007": s_009, "009": s_base}
+        for i, gate in enumerate(("008", "007", "009")):
+            ref = ["--reference", records[gate]]
+            version = str(v + 10000 * (i + 1))
+            extra = ["--rollback-sha256", sha] if gate == "009" else []
+            before = state(owner)
+            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra])
+            step(f"revert-{gate} without --revert-version is refused before connecting", rc == 2 and "REFUSED" in out)
+            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, "--revert-version", "20261122000000"])
+            step(f"revert-{gate} with a version earlier than an applied migration is refused", rc == 1 and state(owner) == before)
+            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, "--revert-version", version])
+            step(f"revert-{gate} dry run: read-only, exactly the revert file pending, nothing changed", rc == 0
+                 and "read-only dry run only" in out and state(owner) == before, counts(ev))
+            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, "--revert-version", version,
+                                  f"--execute-revert-{gate}", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]])
+            now = state(owner)
+            step(f"revert-{gate} --execute-revert-{gate}: the compensating script pushed as a new migration; every post-check passes",
+                 rc == 0 and "post-checks (after commit)" in out, counts(ev))
+            keep_out = ("history",)
+            step(f"after the revert of {gate}: inventory, exact grants, default privileges, everything outside public, buckets, "
+                 "rows, users and stored objects equal the state before it; the history keeps it and records its revert",
+                 same(now, back[gate], but=keep_out) and len(now["history"]) == len(before["history"]) + 1,
+                 f"differs in: {differs({k: x for k, x in now.items() if k not in keep_out}, {k: x for k, x in back[gate].items() if k not in keep_out})}")
+        rc, out, ev, _ = run(["--phase", "migrate-009", *local, *g, "--reference", inv])
+        step("after the reverts a gate does not simply start again: migrate-009 is refused (the history shows 009 and its "
+             "revert), so the next step is the owner's decision", rc == 1 and "REFUSED" in out)
+
+        # ---- E. the model check itself ----
+        if model is None:
+            inv_state = json.loads((evd / str(json.loads((evd / inv).read_text())["reference_state"]["file"])).read_text())
+            base2 = Path(tempfile.mkdtemp(prefix="live-model-"))
+            g0.make_pki(base2)
+            second = gd.Cluster(pg_bin, base2, locale)
+            pw2 = secrets.token_urlsafe(18)
+            notes2 = live_like(second, pw2, profile, inv_state)
+            code, out = baseline(second, second.url(pw2))
+            with psycopg.connect(second.owner()) as c:
+                got = lr.capture_state(c)
+            diffs = livecheck.state_differences(inv_state, got, ("catalogue", "acl", "default_acl"))
+            step("the L4 check works: a second cluster built only from the first one's recorded inventory reproduces its "
+                 "schema inventory, exact grants and default privileges digest for digest", code == 0 and not diffs,
+                 "; ".join(diffs[:3]) or f"{len(got['acl'])} grants; {'; '.join(notes2) or 'no notes'}")
+    finally:
+        if keep is not None and evd.exists():
+            shutil.copytree(evd, keep, dirs_exist_ok=True)
+        cl.stop()
+        shutil.rmtree(base, ignore_errors=True)
+        if second is not None:
+            second.stop()
+            shutil.rmtree(second.base, ignore_errors=True)
+    failed_steps = [s["step"] for s in STEPS if not s["ok"]]
+    summary = {"passed": len(STEPS) - len(failed_steps), "failed": len(failed_steps), "steps": STEPS, "evidence": EVIDENCE,
+               "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    if out_file:
+        out_file.write_text(json.dumps(summary, indent=1, default=str) + "\n", encoding="utf-8")
+    print(f"## live rehearsal ({EVIDENCE.get('mode')}): {summary['passed']} passed, {summary['failed']} failed"
+          + (f": {failed_steps}" if failed_steps else ""))
+    return 0 if not failed_steps else 1
+
+
+def boot_defaults(conn: Any) -> list[list[str]]:
+    """The API roles' default privileges of postgres in public, as the database holds them now (empty after 009)."""
+    from internpilot import bootstrap
+
+    rows: list[list[str]] = bootstrap.default_grants(conn)
+    return rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--pg-bin", required=True, help="PostgreSQL 17 bin directory (initdb, pg_ctl)")
+    ap.add_argument("--locale", default="en_US.UTF-8")
+    ap.add_argument("--profile", default="legacy", choices=PROFILES, help="the older default privileges to build with")
+    ap.add_argument("--model", help="a recorded inventory state file: build its default privileges instead of a profile")
+    ap.add_argument("--out", help="write the summary as JSON")
+    ap.add_argument("--keep-evidence", help="copy the live tool's evidence folder of this throwaway database here")
+    a = ap.parse_args(argv)
+    keep = Path(a.keep_evidence) if a.keep_evidence else None
+    if keep is not None and keep.exists() and any(keep.iterdir()):
+        print("--keep-evidence needs an empty or new folder")
+        return 2
+    return rehearse(Path(a.pg_bin), a.locale, a.profile, Path(a.model) if a.model else None, Path(a.out) if a.out else None, keep)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
