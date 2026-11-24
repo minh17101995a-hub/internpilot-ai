@@ -19,9 +19,10 @@ file that holds the state it must find. Structure must equal that record exactly
 during a push. Nothing is ever taken as the reference automatically.
 
 No migration is executed without that day's backup: an execution names --backup-record, the record of the restore
-test of a dump taken that day from this server (scripts/live_backup.py; plan 31, section 3). For 008, the first
-change that lets a stored file be removed, that record must also hold a passing check of the owner's copy of the
-stored files, and the stored-object records must still be those of the backup.
+test of a dump taken that day from this server (scripts/live_backup.py; plan 31, section 3). The backup must hold
+exactly the data there is now: rows and a digest per table, Auth users, stored-object records. So after 007, which
+adds its reference rows, 008 needs a new backup, even on the same day. For 008, the first change that lets a stored
+file be removed, that record must also hold a passing check of the owner's copy of the stored files.
 
 009 is the one migration that removes rights the web app in use has today. Its dry run and its push therefore read
 that app's statements from git, at the commit the named checkout is at, and refuse unless every one of them is
@@ -31,9 +32,12 @@ Every command on the live project runs only at a terminal, the read-only ones in
 script or any other process without one, it refuses before it reads the live configuration. A hosted step is the
 owner's own; the tool holds that itself.
 
-Without an execute flag a phase runs in a session the server keeps read-only. A write needs three things together:
-the execute flag, --expect-ref typed for this command, and the owner's phrase typed at this tool's own prompt (it
-refuses a pipe). One migration file is pushed as one transaction by the pinned Supabase CLI, with the file's own
+The tool's own session is always one the server keeps read-only; the CLI writes in its own session. A write needs
+three things together: the execute flag, --expect-ref typed for this command, and the owner's phrase typed at this
+tool's own prompt (it refuses a pipe). The phrase is asked once this run's own checks have passed, and those checks
+are repeated immediately before the push.
+
+An execution also needs that day's backup, holding exactly the data there is now (--backup-record). One migration file is pushed as one transaction by the pinned Supabase CLI, with the file's own
 checks and the history row inside it. Never `db reset`, `migration repair`, `--include-all` or a force option. There
 is no automatic retry, reset or rollback: an undo is a new migration, in reverse order (008, then 007, then 009).
 
@@ -585,8 +589,9 @@ def backup_record(ev_dir: Path, name: str | None, fp: str) -> tuple[dict[str, An
         return None, f"{name} did not pass every check"
     if rec.get("server_fingerprint") != fp:
         return None, f"{name} belongs to another server"
-    if not isinstance(rec.get("dump"), dict) or not isinstance(rec.get("data"), dict):
-        return None, f"{name} does not say which dump it tested"
+    if not isinstance(rec.get("dump"), dict) or not isinstance(rec.get("data"), dict) \
+            or not all(isinstance(rec["data"].get(k), dict) for k in ("records", "rows")):
+        return None, f"{name} does not say which dump it tested, or what data that dump holds"
     return rec, ""
 
 
@@ -607,14 +612,16 @@ def backup_of_today(conn: Any, ev: sv.Evidence, name: str | None, fp: str, *, ne
     ok &= check("that backup was taken today", taken == day, str(taken))
     ev.data["backup"] = {"record": name, "dump_sha256": rec["dump"].get("sha256"), "taken_on": str(taken),
                          "files_checked": bool((rec.get("files") or {}).get("checked"))}
+    now = livecheck.normal(livecheck.data_record(conn))
+    unread = livecheck.unreadable_data(now)
+    moved = livecheck.data_differences(rec["data"], now)
+    ok &= check("that backup holds exactly the data there is now: rows and a digest per table, Auth users and stored-object "
+                "records" + (" (so the owner's copy of the stored files is current too)" if need_files else ""),
+                not unread and not moved, "; ".join((unread + moved)[:3]) or "nothing moved since the backup")
     if need_files:
         files = rec.get("files") or {}
         ok &= check("its restore test checked the owner's copy of the stored files, and every file check passed",
                     files.get("checked") is True and files.get("failed") == 0, str(files.get("reason") or ""))
-        now = livecheck.normal(livecheck.data_record(conn)["storage_objects"])
-        ok &= check("that copy is current: the stored-object records are still those of the backup, bucket for bucket",
-                    isinstance(now, list) and now == livecheck.normal(rec["data"].get("storage_objects")),
-                    f"{len(now)} bucket(s) with records" if isinstance(now, list) else "the stored-object records could not be read")
     return ok
 
 
@@ -855,9 +862,10 @@ STOP_UNKNOWN = {
 
 
 def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argparse.Namespace, fp: str, stamp: str, *,
-                  execute: bool, with_cli: bool) -> None:
+                  execute: bool, with_cli: bool, confirm: Callable[[], bool] | None = None) -> None:
     say(f"## {'migrate' if with_cli else 'preflight'}-{gate} ({LABEL[gate]})" + ("" if execute else " — read-only"))
-    if not execute and not sv.session_read_only(conn, "this session is read-only (the server refuses any write, DDL included)"):
+    if not sv.session_read_only(conn, "this session is read-only (the server refuses any write, DDL included)"
+                                + ("; the push runs in the CLI's own session" if execute else "")):
         return
     ok, state = gate_entry(conn, target, ev, gate, fp, a.reference)
     if not ok or state is None:
@@ -905,6 +913,8 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
             moved = livecheck.data_differences(data, livecheck.data_record(conn))
             check("the dry run changed nothing: structure and data exactly as before", not diffs and not moved, "; ".join((diffs + moved)[:2]))
             say(f"  (read-only dry run only; the owner's instruction '{lt.INSTRUCTIONS[gate]}' is needed for --execute-{gate})")
+            return
+        if confirm is None or not confirm():                  # the phrase, now that this run's own checks have passed
             return
         say("## repeated immediately before the push")
         again, state2 = gate_entry(conn, target, ev, gate, fp, a.reference)
@@ -1058,11 +1068,13 @@ def revert_entries(gate: str, history: list[list[Any]], version: str, rollback: 
     return out
 
 
-def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argparse.Namespace, fp: str, stamp: str, *, execute: bool) -> None:
+def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argparse.Namespace, fp: str, stamp: str, *, execute: bool,
+                 confirm: Callable[[], bool] | None = None) -> None:
     """Undo one gate by rolling forward: its compensating script pushed as a NEW migration with a later version, so the
     history stays a true record. It starts only from the exact state the gate's execution left."""
     say(f"## revert-{gate} (undo {LABEL[gate]} by a new migration)" + ("" if execute else " — read-only dry run"))
-    if not execute and not sv.session_read_only(conn, "dry run: this session is read-only"):
+    if not sv.session_read_only(conn, "this session is read-only" + ("; the push runs in the CLI's own session" if execute
+                                                                     else " (dry run)")):
         return
     if not identity_checks(conn, target, fp):
         return
@@ -1147,6 +1159,8 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
                   not diffs and not livecheck.data_differences(data, livecheck.data_record(conn)), "; ".join(diffs[:2]))
             say(f"  (read-only dry run only; the owner's instruction '{lt.REVERT_INSTRUCTIONS[gate]}' is needed for --execute-revert-{gate})")
             return
+        if confirm is None or not confirm():                  # the phrase, now that this run's own checks have passed
+            return
         if gate == "007":
             ev.save_json(f"live-export-007-tables_{stamp}.json", {t: [r[0] for r in conn.execute(
                 f"select row_to_json(x) from public.{t} x").fetchall()] for t in dbcheck.PIPELINE_TABLES})
@@ -1223,8 +1237,8 @@ def typed_instruction(target: Target, phrase: str, a: argparse.Namespace, prompt
         return False, "run this in a terminal: the owner's instruction is typed at the prompt, never piped"
     ask = prompt or input
     try:
-        given = ask(f"This run WRITES to the live project {target.project_ref[:4]}…. Type the owner's instruction exactly "
-                    f"({phrase}) to continue, anything else to stop: ")
+        given = ask(f"Every check above passed. This run now WRITES to the live project {target.project_ref[:4]}…. Type the "
+                    f"owner's instruction exactly ({phrase}) to continue, anything else to stop: ")
     except (EOFError, KeyboardInterrupt):
         return False, "no phrase was typed"
     return given.strip() == phrase, "not the phrase"
@@ -1309,6 +1323,9 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
         return 2
     fp = (a.expect_server_fingerprint or "").strip().lower()
     try:
+        if a.live_env and not a.repo_root:
+            raise TargetRefused("--repo-root <your checkout> is required with --live-env: the live files and records are read "
+                                "from that checkout's private/ folder, never from where the tools lie")
         root = checked_repo_root(a.repo_root) if a.repo_root else ROOT
         target = resolve_target(a, root)
         live = isinstance(target, lt.LiveTarget)
@@ -1340,14 +1357,18 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
             return 2
         ev.data["preconnect"] = [{"check": n, "ok": ok, "detail": d} for n, ok, d in sv.RESULTS]
     phrase = instruction_for(a.phase, a) if a.phase in GATE_PHASES else None
-    if phrase is not None:
+
+    def confirm() -> bool:
+        """The owner's phrase, asked once this run's own checks have passed; they are repeated right after it."""
+        if phrase is None:
+            return False
         matched, why_not = typed_instruction(target, phrase, a, prompt, interactive)
         ev.data["instruction"] = {"phrase": phrase, "matched": matched, "at": datetime.now(UTC).isoformat(timespec="seconds")}
         if not check(f"the owner's instruction was typed exactly: {phrase}", matched, "" if matched else why_not):
-            say("REFUSED: without the owner's instruction nothing is written; no connection was opened")
+            say("REFUSED: without the owner's instruction nothing is written; nothing was pushed")
             ev.data["refused"] = "the owner's instruction was not typed"
-            ev.finish()
-            return 2
+            return False
+        return True
     one_transaction = a.phase == "connect"
     armed = arm_signals()
     try:
@@ -1364,11 +1385,12 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
                 kind, gate = a.phase.rsplit("-", 1)
                 if kind in ("preflight", "migrate"):
                     phase_migrate(conn, target, ev, gate, a, fp, stamp, execute=bool(getattr(a, f"execute_{gate}")),
-                                  with_cli=kind == "migrate")
+                                  with_cli=kind == "migrate", confirm=confirm)
                 elif kind == "validate":
                     phase_validate(conn, target, ev, gate, a, fp, stamp)
                 else:
-                    phase_revert(conn, target, ev, gate, a, fp, stamp, execute=bool(getattr(a, f"execute_revert_{gate}")))
+                    phase_revert(conn, target, ev, gate, a, fp, stamp, execute=bool(getattr(a, f"execute_revert_{gate}")),
+                                 confirm=confirm)
     except TargetRefused as e:
         say(f"REFUSED: {e}")
         ev.data["refused"] = str(e)

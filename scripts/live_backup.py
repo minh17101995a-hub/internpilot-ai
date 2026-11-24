@@ -303,6 +303,9 @@ def cmd_dump(a: argparse.Namespace) -> int:
     fp = (a.expect_server_fingerprint or "").strip().lower()
     out = Path(a.out).expanduser()
     try:
+        if a.live_env and not a.repo_root:
+            raise TargetRefused("--repo-root <your checkout> is required with --live-env: the live files and records are read "
+                                "from that checkout's private/ folder, never from where the tools lie")
         root = checked_repo_root(a.repo_root) if a.repo_root else ROOT
         target = lr.resolve_target(a, root)
         live = isinstance(target, lt.LiveTarget)

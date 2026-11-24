@@ -246,6 +246,15 @@ def data_record(conn: Any) -> dict[str, Any]:
             "storage_objects": objects}
 
 
+def unreadable_data(data: dict[str, Any]) -> list[str]:
+    """The parts of a data record that could not be read. Such a part is never taken as equal to anything."""
+    out = [f"the row count of {t} could not be read" for t, n in sorted((data.get("rows") or {}).items()) if n is None]
+    out += [f"the {label} could not be read" for key, label in (("auth_users", "Auth users"),
+                                                                ("storage_objects", "stored-object records"))
+            if not isinstance(data.get(key), list)]
+    return out
+
+
 def data_differences(before: dict[str, Any], after: dict[str, Any], *, ignore_tables: Iterable[str] = ()) -> list[str]:
     """What moved between two data records (empty: nothing). `ignore_tables`: tables a migration itself fills."""
     skip = set(ignore_tables)

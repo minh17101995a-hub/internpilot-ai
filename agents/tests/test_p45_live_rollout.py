@@ -188,6 +188,8 @@ def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo,
     for argv, word in cases:
         rc, out = run([*live(repo), *argv])
         assert rc == 2 and "REFUSED" in out and word in out, (argv, out)
+    rc, out = run(["--live-env", str(repo / lt.LIVE_ENV_FILE), "--expect-ref", PROD_REF, "--phase", "connect"])
+    assert rc == 2 and "--repo-root <your checkout> is required with --live-env" in out    # never the tools' own folder
     assert not no_connection
 
 
@@ -205,25 +207,27 @@ def test_nothing_on_the_live_project_runs_without_a_terminal_not_even_a_read(rep
 
 
 # ---- the owner's phrase ----------------------------------------------------------------------------------------------
-def test_a_write_needs_the_owners_phrase_typed_at_the_prompt(repo, no_connection):
-    base = [*live(repo), "--phase", "migrate-009", "--expect-server-fingerprint", FP, "--reference", "x.json",
-            "--rollback-sha256", SHA, "--app-checkout", str(repo), "--backup-record", "b.json", "--execute-009"]
-    rc, out = run(base, interactive=False)                                  # not a terminal
-    assert rc == 2 and "run this in a terminal" in out and "no connection was opened" in out
-    rc, out = run([*base, "--rehearsal-phrase", lt.INSTRUCTIONS["009"]], interactive=True)
-    assert rc == 2 and "belongs to a local rehearsal" in out
+def test_the_phrase_is_typed_at_the_tools_own_prompt_exactly(repo):
+    phrase = lt.INSTRUCTIONS["009"]
+    target = lt.resolve_live(repo / lt.LIVE_ENV_FILE, repo, expect_ref=PROD_REF)
+    ns = lr.argparse.Namespace(rehearsal_phrase=None)
+    assert lr.typed_instruction(target, phrase, ns, None, False) == (False, "run this in a terminal: the owner's instruction is "
+                                                                     "typed at the prompt, never piped")
     asked: list[str] = []
-    for typed in ("", "yes", "execute 009 on live", "EXECUTE 007 ON LIVE", "EXECUTE REVERT 009 ON LIVE"):
-        rc, out = run(base, interactive=True, prompt=lambda p, v=typed: asked.append(p) or v)
-        assert rc == 2 and "[FAIL] the owner's instruction was typed exactly: EXECUTE 009 ON LIVE" in out
-    assert asked and all("WRITES to the live project prod…" in p and PROD_REF not in p for p in asked)
-    records = [json.loads(p.read_text()) for p in sorted((repo / lt.LIVE_EVIDENCE_DIR).glob("live-migrate-009_*.json"))]
-    assert records and all(r.get("refused") for r in records)
-    assert [r["instruction"]["matched"] for r in records if "instruction" in r] == [False] * (len(records))
-    assert not no_connection
+    for typed, matched in (("", False), ("yes", False), ("execute 009 on live", False), ("EXECUTE 007 ON LIVE", False),
+                           ("EXECUTE REVERT 009 ON LIVE", False), (" EXECUTE 009 ON LIVE \n", True)):
+        assert lr.typed_instruction(target, phrase, ns, lambda p, v=typed: asked.append(p) or v, True)[0] is matched, typed
+    assert all(p.startswith("Every check above passed.") and "WRITES to the live project prod…" in p and PROD_REF not in p
+               for p in asked)
+    ns.rehearsal_phrase = phrase
+    assert "belongs to a local rehearsal" in lr.typed_instruction(target, phrase, ns, lambda _: phrase, True)[1]
+    local = lr.resolve_local("host=127.0.0.1 dbname=x")
+    assert lr.typed_instruction(local, phrase, ns, None, None) == (True, "not the phrase")
+    ns.rehearsal_phrase = None
+    assert lr.typed_instruction(local, phrase, ns, None, None)[0] is False
 
 
-def test_with_the_phrase_the_run_goes_on_to_connect_and_records_the_instruction(repo, monkeypatch):
+def test_an_execution_asks_for_the_phrase_only_after_its_own_checks(repo, monkeypatch):
     opened: list[dict] = []
 
     def connect(dsn, **kwargs):
@@ -231,15 +235,29 @@ def test_with_the_phrase_the_run_goes_on_to_connect_and_records_the_instruction(
         raise psycopg.OperationalError("connection blocked by the test")
 
     monkeypatch.setattr(lr.psycopg, "connect", connect)
-    rc, out = run([*live(repo), "--phase", "revert-008", "--expect-server-fingerprint", FP, "--reference", "x.json",
-                   "--revert-version", "20270101000000", "--backup-record", "b.json", "--execute-revert-008"], interactive=True,
-                  prompt=lambda _: " EXECUTE REVERT 008 ON LIVE ")
+    execute = [*live(repo), "--phase", "revert-008", "--expect-server-fingerprint", FP, "--reference", "x.json",
+               "--revert-version", "20270101000000", "--backup-record", "b.json", "--execute-revert-008"]
+    rc, out = run(execute, prompt=lambda _: pytest.fail("the phrase was asked before this run's own checks"))
     assert rc == 1 and len(opened) == 1 and opened[0]["application_name"] == "internpilot-live-rollout"
-    assert "[PASS] the owner's instruction was typed exactly: EXECUTE REVERT 008 ON LIVE" in out
     record = json.loads(max((repo / lt.LIVE_EVIDENCE_DIR).glob("live-revert-008_*.json")).read_text())
-    assert record["instruction"]["phrase"] == "EXECUTE REVERT 008 ON LIVE" and record["instruction"]["matched"] is True
-    assert record["failed"] == 1 and len(record["preconnect"]) == 7 and all(c["ok"] for c in record["preconnect"])
-    assert not any(s in json.dumps(record) for s in SECRET_STRINGS)
+    assert "instruction" not in record and len(record["preconnect"]) == 7 and all(c["ok"] for c in record["preconnect"])
+
+    monkeypatch.setattr(lr.psycopg, "connect", lambda *a, **k: _FakeConnection())
+    answers: list[bool] = []
+
+    def checks_passed_then_ask(conn, target, ev, gate, a, fp, stamp, *, execute, confirm):
+        assert execute is True
+        answers.append(confirm())                         # where the phase asks: after its checks, before the push
+
+    monkeypatch.setattr(lr, "phase_revert", checks_passed_then_ask)
+    for typed in ("no", " EXECUTE REVERT 008 ON LIVE "):
+        rc, out = run(execute, prompt=lambda _, v=typed: v)
+    assert answers == [False, True]
+    assert "REFUSED: without the owner's instruction nothing is written; nothing was pushed" in out or answers[-1]
+    records = [json.loads(p.read_text()) for p in sorted((repo / lt.LIVE_EVIDENCE_DIR).glob("live-revert-008_*.json"),
+                                                          key=lambda p: p.stat().st_mtime)]
+    assert [r["instruction"]["matched"] for r in records[-2:]] == [False, True]
+    assert not any(s in json.dumps(records) for s in SECRET_STRINGS)
 
 
 def test_a_read_only_run_asks_for_no_phrase(repo, monkeypatch):
@@ -296,11 +314,14 @@ def test_009_goes_ahead_only_with_the_app_in_use_inside_its_matrix_read_from_git
 
 
 # ---- that day's backup (docs/v2/31, section 3) -------------------------------------------------------------------------
+DATA = {"records": {"jobs": [1, "a" * 32]}, "rows": {"jobs": 1}, "auth_users": [[1]],
+        "storage_objects": [["candidate-originals", 2, "d" * 32]]}
+
+
 def backup_file(ev_dir: Path, name: str, **changes) -> str:
     rec = {"phase": "live-backup-restore", "passed": 12, "failed": 0, "server_fingerprint": FP,
            "dump": {"sha256": SHA, "bytes": 10, "finished_at": "2026-11-24T10:00:00+08:00"},
-           "data": {"storage_objects": [["candidate-originals", 2, "d" * 32]]},
-           "files": {"checked": True, "failed": 0}}
+           "data": json.loads(json.dumps(DATA)), "files": {"checked": True, "failed": 0}}
     for k, v in changes.items():
         if v is None:
             rec.pop(k)
@@ -310,23 +331,28 @@ def backup_file(ev_dir: Path, name: str, **changes) -> str:
     return name
 
 
-def test_no_execution_without_a_passing_backup_record_of_today_from_this_server(tmp_path, monkeypatch):
+def _decider(ev: sv.Evidence, *, need_files: bool):
     import datetime as dt
-    ev = sv.Evidence(tmp_path / "ev", "live-migrate-007")
-    day = dt.date(2026, 11, 24)
 
-    def decided(name: str | None, **kw) -> tuple[bool, str]:
+    def decided(name: str | None) -> tuple[bool, str]:
         sv.RESULTS.clear()
         buf = io.StringIO()
         with redirect_stdout(buf):
-            ok = lr.backup_of_today(None, ev, name, FP, need_files=False, today=day, **kw)
+            ok = lr.backup_of_today(None, ev, name, FP, need_files=need_files, today=dt.date(2026, 11, 24))
         return ok, buf.getvalue()
+    return decided
 
+
+def test_no_execution_without_a_passing_backup_record_of_today_from_this_server(tmp_path, monkeypatch):
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-007")
+    monkeypatch.setattr(lr.livecheck, "data_record", lambda conn: json.loads(json.dumps(DATA)))
+    decided = _decider(ev, need_files=False)
     assert decided(backup_file(ev.dir, "ok.json"))[0] is True
     assert ev.data["backup"] == {"record": "ok.json", "dump_sha256": SHA, "taken_on": "2026-11-24", "files_checked": True}
     refused = {
         "failed.json": {"failed": 1}, "refused.json": {"refused": "x"}, "other.json": {"server_fingerprint": OTHER_FP},
         "dump.json": {"phase": "live-backup"}, "nodump.json": {"dump": None}, "nodata.json": {"data": None},
+        "halfdata.json": {"data": {"storage_objects": []}},
     }
     for name, change in refused.items():
         ok, out = decided(backup_file(ev.dir, name, **change))
@@ -340,32 +366,38 @@ def test_no_execution_without_a_passing_backup_record_of_today_from_this_server(
     assert not ok and "[FAIL] that backup was taken today" in out
 
 
-def test_008_also_needs_a_current_checked_copy_of_the_stored_files(tmp_path, monkeypatch):
-    import datetime as dt
+def test_the_backup_must_hold_exactly_the_data_there_is_now(tmp_path, monkeypatch):
     ev = sv.Evidence(tmp_path / "ev", "live-migrate-008")
-    day = dt.date(2026, 11, 24)
-    now = {"storage_objects": [["candidate-originals", 2, "d" * 32]]}
+    now = json.loads(json.dumps(DATA))
     monkeypatch.setattr(lr.livecheck, "data_record", lambda conn: now)
+    decided = _decider(ev, need_files=False)
+    backup_file(ev.dir, "ok.json")
+    assert decided("ok.json")[0] is True
+    for part, value, word in (("rows", {"jobs": 2}, "row count of jobs: 1 -> 2"), ("records", {"jobs": [1, "b" * 32]}, "records of jobs"),
+                              ("auth_users", [[2]], "Auth users changed"),
+                              ("storage_objects", [["candidate-originals", 3, "e" * 32]], "stored-object records changed")):
+        now.clear()
+        now.update(json.loads(json.dumps(DATA)) | {part: value})               # a row written, a user signed up, a file stored
+        ok, out = decided("ok.json")
+        assert not ok and "[FAIL] that backup holds exactly the data there is now" in out and word in out, part
+    now.clear()
+    now.update(json.loads(json.dumps(DATA)) | {"storage_objects": {"error": "permission denied"}, "rows": {"jobs": None}})
+    backup_file(ev.dir, "unreadable.json", data=json.loads(json.dumps(DATA)) | {"storage_objects": {"error": "permission denied"},
+                                                                                 "rows": {"jobs": None}})
+    ok, out = decided("unreadable.json")                                     # unreadable on both sides is never "equal"
+    assert not ok and "could not be read" in out
 
-    def decided(name: str) -> tuple[bool, str]:
-        sv.RESULTS.clear()
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            ok = lr.backup_of_today(None, ev, name, FP, need_files=True, today=day)
-        return ok, buf.getvalue()
 
-    assert decided(backup_file(ev.dir, "ok.json"))[0] is True
+def test_008_also_needs_a_checked_copy_of_the_stored_files(tmp_path, monkeypatch):
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-008")
+    monkeypatch.setattr(lr.livecheck, "data_record", lambda conn: json.loads(json.dumps(DATA)))
+    decided = _decider(ev, need_files=True)
+    ok, out = decided(backup_file(ev.dir, "ok.json"))
+    assert ok and "(so the owner's copy of the stored files is current too)" in out
     ok, out = decided(backup_file(ev.dir, "nofiles.json", files={"checked": False, "reason": "--no-files"}))
     assert not ok and "[FAIL] its restore test checked the owner's copy of the stored files" in out and "--no-files" in out
     ok, out = decided(backup_file(ev.dir, "badfiles.json", files={"checked": True, "failed": 1}))
     assert not ok and "[FAIL] its restore test checked the owner's copy" in out
-    now["storage_objects"] = [["candidate-originals", 3, "e" * 32]]                 # a file was stored after the copy
-    ok, out = decided("ok.json")
-    assert not ok and "[FAIL] that copy is current" in out
-    now["storage_objects"] = {"error": "permission denied"}                         # unreadable now: never taken as equal
-    backup_file(ev.dir, "unreadable.json", data={"storage_objects": {"error": "permission denied"}})
-    ok, out = decided("unreadable.json")
-    assert not ok and "[FAIL] that copy is current" in out and "could not be read" in out
 
 
 # ---- a record whatever happens (the interim review, point 1) -------------------------------------------------------

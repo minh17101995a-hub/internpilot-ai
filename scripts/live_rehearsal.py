@@ -29,8 +29,8 @@ B. 009: refusals (no reference, a wrong reference, a change since the reference,
    digest, a wrong phrase, no backup record, a backup of another day, a transaction another session left open; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
    git holds, an app that changed after the dry run), the dry run, a lock taken just as the push starts (the tool's
    watchdog cancels the push; the rehearsal waits 3 s, not 30), the execution, the validation
-C. 007 and 008 the same way, 008 also refused on a backup without a checked copy of the stored files and on a copy
-   that is no longer current; then what every API role can really do, statement by statement. Runs cut off on
+C. 007 and 008 the same way; before 008 a second backup, because the first no longer holds the data after 007; 008
+   also refused on a backup without a checked copy of the stored files and when a file was stored after the backup; then what every API role can really do, statement by statement. Runs cut off on
    purpose: 009 the moment its push starts, 008 right after its commit; validate-NNN then finds out what happened,
    also from an intent record alone
 D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before; the revert of 008
@@ -581,10 +581,15 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         step("a backup of another day does not count: 009 is not pushed", rc == 1 and "REFUSED" in out
              and any(n == "that backup was taken today" for n in failed(ev)) and state(owner) == s_base, counts(ev)[:160])
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha])
-        step("without the owner's phrase nothing is written: the execution is refused before connecting", rc == 2
-             and "REFUSED" in out and state(owner) == s_base)
+        step("without the owner's phrase nothing is written: this run's checks pass, then it stops where the phrase is asked; "
+             "nothing was pushed", rc == 1 and "REFUSED: without the owner's instruction nothing is written" in out
+             and failed(ev) == [f"the owner's instruction was typed exactly: {lt.INSTRUCTIONS['009']}"]
+             and not (ev or {}).get("push_started") and state(owner) == s_base, counts(ev)[:200])
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, "--rehearsal-phrase", "EXECUTE 009"])
-        step("a phrase that is not exactly the instruction is refused before connecting", rc == 2 and state(owner) == s_base)
+        step("a phrase that is not exactly the instruction is refused where it is asked, after this run's own checks have all "
+             "passed; nothing was pushed", rc == 1 and ((ev or {}).get("instruction") or {}).get("matched") is False
+             and failed(ev) == [f"the owner's instruction was typed exactly: {lt.INSTRUCTIONS['009']}"]
+             and not (ev or {}).get("push_started") and state(owner) == s_base, counts(ev)[:200])
         ok9 = ["--rehearsal-phrase", lt.INSTRUCTIONS["009"]]
         rc, out, ev, _ = run([*x9, "--rollback-sha256", "0" * 64, *ok9])
         step("a rollback digest that is not the one generated from the grants as they are is refused; nothing changed",
@@ -627,8 +632,11 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         rc, out, ev, exe9 = run([*x9, "--rollback-sha256", sha, *ok9])
         s_009 = state(owner)
         step("migrate-009 --execute-009: pushed in one transaction; every post-check passes (history and digest, the 009 "
-             "matrix, default privileges, whole database, outside public, owners, data, authorization as each role)",
-             rc == 0 and "post-checks (after commit)" in out and bool((ev or {}).get("reference_state")), counts(ev))
+             "matrix, default privileges, whole database, outside public, owners, data, authorization as each role); the "
+             "tool's own session stayed read-only, the CLI wrote in its own", rc == 0 and "post-checks (after commit)" in out
+             and bool((ev or {}).get("reference_state")) and any(r["ok"] and r["check"].startswith("this session is read-only")
+                                                                 and "the push runs in the CLI's own session" in r["check"]
+                                                                 for r in (ev or {}).get("results", [])), counts(ev))
         with psycopg.connect(owner) as c:
             after9 = json.loads(sv.ACL_AFTER_009.read_text())
             step("independently: the grants are exactly the rehearsed result of 009, only the reviewed exposure remains, the "
@@ -656,10 +664,26 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         records: dict[str, str] = {"009": exe9}
         states: dict[str, dict[str, Any]] = {"009": s_009}
         blockers = {"007": "lock table public.jobs in row exclusive mode", "008": "lock table storage.objects in access share mode"}
+        backups = {"009": back1, "007": back1}
         for gate, prior in (("007", "009"), ("008", "007")):
             name = release.entry(gate).filename
             ref = ["--reference", records[prior]]
             phrase = ["--rehearsal-phrase", lt.INSTRUCTIONS[gate]]
+            if gate == "008":
+                rc, out, ev, _ = run(["--phase", "preflight-008", *local, *g, *ref, *bk])
+                step("the backup taken before 007 no longer counts for 008: 007 added its reference rows, so it does not hold "
+                     "exactly the data there is now", rc == 1 and any(n.startswith("that backup holds exactly the data there is now")
+                                                                      for n in failed(ev)), counts(ev)[:200])
+                bdir2 = base / "backup-before-008"
+                rc, out, ev, _ = backup([*dump, *g, "--out", str(bdir2)])
+                shutil.copytree(bdir / lb.FILES_DIR, bdir2 / lb.FILES_DIR)
+                restore2 = ["restore-test", "--backup", str(bdir2), "--pg-bin", str(pg_bin), "--evidence-dir", str(evd)]
+                rc2, _, _, nofiles = backup([*restore2, "--no-files"])
+                rc3, _, ev3, back2 = backup(restore2)
+                bk = ["--backup-record", back2]
+                backups["008"] = back2
+                step("a second backup after 007: the dump, its restore test with the copy of the stored files, and one without",
+                     rc == 0 and rc2 == 0 and rc3 == 0 and ((ev3 or {}).get("files") or {}).get("failed") == 0, counts(ev3))
             rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, "--reference", inv])
             step(f"migrate-{gate} against the inventory (a state before {prior}) is refused", rc == 1 and "REFUSED" in out
                  and state(owner) == states[prior], counts(ev)[:160])
@@ -695,8 +719,9 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                 rc, out, ev, _ = run(["--phase", "migrate-008", *local, *g, *ref, *bk, "--execute-008", *phrase])
                 with psycopg.connect(cl.admin(), autocommit=True) as su:
                     su.execute("delete from storage.objects where name = %s", (f"{OWNER_ID}/stored-after-the-copy.pdf",))
-                step("008 is not pushed when a file was stored after the copy was made: the copy is no longer current",
-                     rc == 1 and "REFUSED" in out and any("that copy is current" in n for n in failed(ev))
+                step("008 is not pushed when a file was stored after the backup: it no longer holds exactly the data there is "
+                     "now, and the copy of the stored files is not current", rc == 1 and "REFUSED" in out
+                     and any(n.startswith("that backup holds exactly the data there is now") for n in failed(ev))
                      and state(owner) == states[prior], counts(ev)[:200])
             execute = ["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase]
             if gate == "008":
@@ -790,7 +815,8 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                                       "--execute-revert-008", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]])
                 step("a revert is a migration too: without the record of that day's backup it is refused before connecting",
                      rc == 2 and "--backup-record" in out and state(owner) == before)
-            execute = ["--phase", f"revert-{gate}", *local, *g, *ref, *extra, *bk, "--revert-version", version,
+            holds_now = ["--backup-record", backups["008" if gate in ("008", "007") else "009"]]   # after 007, then before it
+            execute = ["--phase", f"revert-{gate}", *local, *g, *ref, *extra, *holds_now, "--revert-version", version,
                        f"--execute-revert-{gate}", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]]
             if gate == "008":
                 with push_cut_off("after"):

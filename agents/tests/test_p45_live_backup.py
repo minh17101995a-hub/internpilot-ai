@@ -330,6 +330,8 @@ def test_a_backup_of_the_live_project_is_made_and_tested_at_a_terminal_only(tmp_
         for kw in ({}, {"interactive": False}):                       # pytest's own stdin is not a terminal either
             rc, text = run(argv, **kw)
             assert rc == 2 and "REFUSED: run this in a terminal" in text and "nothing was read" in text
+    rc, text = run([a for a in dump if a not in ("--repo-root", str(tmp_path))], interactive=True)   # refused before both
+    assert rc == 2 and "--repo-root <your checkout> is required with --live-env" in text
     assert not no_connection and not (tmp_path / "backup").exists()
 
 
