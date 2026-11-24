@@ -238,3 +238,30 @@ The folder has mode 700. Checked afterwards, read-only:
   performs it, and none can see the dashboard or the live project.
 - **Afterwards,** on the owner's go-ahead: `gone` (11 checks expected), then `retire`.
 - **Later commits are not in this bundle,** this addendum included. Step 8 writes the final one.
+
+## 11. Addendum 3, 24 Nov 2026: the first `gone` check did not pass
+
+At about 01:44 UTC the owner stated that the staging project was deleted, and gave the go-ahead for the check.
+
+| When (UTC) | Step | Result | Evidence |
+|---|---|---|---|
+| 01:44:48 | `gone` | **9 passed, 2 failed: the project still answers** | `staging-gone_20261124T014450Z.json` |
+
+- **The 9 checks before connecting passed.** The target was the approved staging project, not a production identifier.
+- **The database accepted the connection,** through the pooler, with the staging password. The connection was closed
+  at once; nothing was sent.
+- **Auth returned the project's settings** (HTTP 200).
+- **Conclusion:** at 01:44:48 UTC the staging project existed and served normally. Its deletion is **not confirmed**.
+- **Nothing was lost and nothing was removed.** `retire` refuses without a passing `gone` record, and all five local
+  staging files are still in place.
+
+**What this can mean. Only the dashboard's project list can tell:**
+
+1. The staging project was not deleted. Then nothing happened, and the deletion can be done when the owner is ready.
+2. Its deletion was confirmed moments before, and Supabase had not finished it. Then a second `gone` a few minutes
+   later passes.
+3. Another project was deleted. The live project `internpilot-dev` must still be in the list. No tool here can check
+   that: none ever contacts it.
+
+**Next:** the owner reads the project list. Then either the deletion is done with the four checks of plan 28,
+section 8, or `gone` is run again. The local clean-up waits for a passing `gone`.
