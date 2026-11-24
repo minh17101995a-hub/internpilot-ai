@@ -20,9 +20,10 @@ privileges (as with `legacy-functions`), and then Supabase gave every existing p
 
 --model <state file>: instead of a profile, the cluster is built from what a real read-only inventory recorded: its
 default-privilege entries, and then, after 001-006 are pushed, exactly the recorded grants on every object. A
-project's grants are its history, not a function of its defaults today. The script then says whether this local
-model reproduces that inventory digest for digest (schema inventory, exact grants, default privileges). That is the
-check of gate L4, and it reads only the file it is given.
+project's grants are its history, not a function of its defaults today. The script then checks that the model was
+built as recorded, digest for digest: schema inventory, exact grants, default privileges. For the grants that is true
+by construction, since they are copied in from the record: the check shows that the model is the recorded picture, not
+that the defaults explain the grants. That is the check of gate L4, and it reads only the file it is given.
 
 What it drives, each with its own before/after measurement:
 A. connect and inventory, read-only; the refusals (no fingerprint, another server, a staging marker, an object of
@@ -456,8 +457,8 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                 got = lr.capture_state(c)
             parts = ("catalogue", "acl", "default_acl")
             diffs = livecheck.state_differences(model, got, parts)
-            step("L4: this local model reproduces the recorded inventory digest for digest: schema inventory, exact grants "
-                 "and default privileges", not diffs, "; ".join(diffs[:4]))
+            step("L4: this local model is the recorded picture, digest for digest: schema inventory, default privileges, and "
+                 "the exact grants, which are copied in from the record", not diffs, "; ".join(diffs[:4]))
         seed(owner)
         s_base = state(owner)
         with psycopg.connect(owner) as c:
@@ -980,8 +981,8 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
             with psycopg.connect(second.owner()) as c:
                 got = lr.capture_state(c)
             diffs = livecheck.state_differences(inv_state, got, ("catalogue", "acl", "default_acl"))
-            step("the L4 check works: a second cluster built only from the first one's recorded inventory reproduces its "
-                 "schema inventory, exact grants and default privileges digest for digest", code == 0 and not diffs,
+            step("the L4 check works: a second cluster built only from the first one's recorded inventory is that picture, "
+                 "digest for digest (its grants copied in from the record)", code == 0 and not diffs,
                  "; ".join(diffs[:3]) or f"{len(got['acl'])} grants; {'; '.join(notes2) or 'no notes'}")
     finally:
         if keep is not None and evd.exists():
