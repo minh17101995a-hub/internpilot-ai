@@ -597,3 +597,15 @@ Also from the documentation:
 - **Supabase's own backups exist only on paid plans.** Item 13, the owner's dashboard look, can settle the plan.
 - **A reset of the database password is not part of L2.** Supabase's guides list one as a step, but here it would cut
   off the worker.
+
+### 15.6 After the final independent review (24 Nov 2026)
+
+The P4.4 session reviewed L1 in full. It found nothing that blocks L2 to L5. One finding blocked L6. The owner
+answered "Yes, fix both" to the two that needed a change. Report 32, section 14.5, has the details.
+
+| # | Finding | Now |
+|---|---|---|
+| 1 | **A push the tool stopped could still commit afterwards.** The CLI sends a migration in one go, so its server session could finish it alone, after the tool had recorded "not committed". Reproduced with the pinned CLI | **Fixed.** When the tool stops the CLI, or a push ends badly, the push's own server session is ended first. "Not committed" is concluded only when no other session of the connecting role is busy; otherwise the outcome stays unknown, and `validate-NNN` is run again later |
+| 2 | **Correction to 15.5, item 6.** With `--model` the recorded grants are copied in, so the L4 check is true for them by construction | It shows that the model is the recorded picture, not that the defaults explain the grants |
+| 3 | **For the owner's look after 009** (no change). Opening pages writes nothing; downloading a document logs an event | If a document is downloaded during the look, a new backup is needed before 007 |
+| 4 | The documentation facts were not verified by the reviewer (no change) | No tool depends on them; L3 measures |

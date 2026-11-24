@@ -295,8 +295,11 @@ the owner's Terminal, on its own go-ahead. None is approved yet.
   `--app-checkout` and `--rollback-sha256`. For 008 the backup's restore test must have checked the copy of the
   stored files.
 - **During and after a push.** The tool's own session is read-only; the CLI writes in its own. A statement of the
-  pushed file that waits more than 30 seconds for a lock is cancelled, and its one transaction rolls back. A timeout
-  or Ctrl-C stops the CLI with every process it started. An intent record is filed before every push, and the run's
+  pushed file that waits more than 30 seconds for a lock is cancelled, and its one transaction rolls back. When the
+  CLI is stopped (a timeout, Ctrl-C) or a push ends badly, the push's own server session is ended first: the CLI
+  sends a migration in one go, so that session could otherwise finish it later. Then the CLI is stopped with every
+  process it started. "Not committed" is concluded only when no other session of the connecting role is busy;
+  otherwise the outcome stays unknown. An intent record is filed before every push, and the run's
   record is written whatever ends it. A push of unknown outcome means STOP and exit code 3: `validate-NNN`, named
   with either record, finds out from the history; for a revert, the same revert run again as a dry run. Nothing
   retries, resets or rolls back by itself.
@@ -314,6 +317,7 @@ the owner's Terminal, on its own go-ahead. None is approved yet.
   <PostgreSQL 17 bin> [--profile legacy|legacy-functions|mixed] [--model <a recorded inventory state>]` drives every
   command above on a throwaway cluster with synthetic rows and files. `mixed` is the picture the live project most
   likely has since Supabase's change of 30 Oct 2026: older grants on 001-006, new default privileges. `--model`
-  builds the cluster from a recorded inventory, its grants included (gate L4).
+  builds the cluster from a recorded inventory, its grants copied in from the record (gate L4): its check shows that
+  the model is the recorded picture, not that the defaults explain the grants.
 - **The rollback of 009 on the live project** is generated from that project's own grants during the dry run and
   pinned by its SHA-256. The committed `009_rollback` is for a new 2026 project and is never staged by the live tool.

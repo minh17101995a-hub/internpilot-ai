@@ -1,17 +1,18 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
-24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `cf5db8c`, the last of fifteen from `1bd0cfc`; this
+24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `61db6d8`, the last of seventeen from `1bd0cfc`; this
 report is in the docs commits that follow. Offline only: no hosted connection was opened, to the live project or
 anywhere else. Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live
 project.
 
-**Decision: L1 IS BUILT; GATE L2 WAITS FOR THE INDEPENDENT REVIEW.** The owner asked the P4.4 session for a review of
-this tooling before any hosted step. Until that review is back and its findings are settled, nothing of section 11
-is to be run. L2 itself is not approved and was not run.
+**Decision: L1 IS BUILT AND REVIEWED; READY FOR GATE L2, PENDING THE OWNER'S GO-AHEAD.** The P4.4 session's
+independent review found nothing that blocks L2 to L5. The one finding that blocked L6 is fixed, and the owner
+decided on every finding (section 14.5). L2 itself is not approved and was not run.
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
-eight decisions on the interim review and the documentation reading (section 14).*
+eight decisions on the interim review and the documentation reading (section 14), and for the final review
+(section 14.5).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -51,12 +52,12 @@ offline tooling of the plan's section 9.
 | Rehearsal | Built: every command through the pinned CLI on a cluster with the older grants and synthetic rows; the refusals; pushes made to fail; each revert; the model check of L4 | `scripts/live_rehearsal.py` |
 | Backup helpers | Built: the dump, its record, the restore test, the check of the owner's copy of the stored files | `scripts/live_backup.py` |
 | The app in use against the 009 matrix | Built, and required by the 009 phase itself | `scripts/live_app_check.py` |
-| Tests | 112 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
+| Tests | 115 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
 | Not changed | Confirmed by git: from `77b2da1` to the code commit, 13 code and test files were added and none that existed was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were | |
 
 ## 3. The commands
 
-Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`, code `ca20c66`). "Read-only"
+Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`, code `61db6d8`). "Read-only"
 means a session the server itself keeps read-only; since the eight decisions, the tool's own session is read-only
 during executions too, and the CLI writes in its own. On the live project every command of this table asks for a
 terminal (section 4, line 0).
@@ -67,11 +68,11 @@ terminal (section 4, line 0).
 | `live_rollout.py --phase connect` | one READ ONLY transaction | The first contact: proves where it is, records the server fingerprint, writes nothing | 10 |
 | `--phase inventory` | read-only | What the project really looks like: history, schema, owners, exact grants, default privileges, storage, data in counts and digests, the plan of 009 | 16 |
 | `--phase migrate-009` | read-only | Dry run: entry state, the app in use, the generated rollback, exactly 009 pending | 40 |
-| `--phase migrate-009 --execute-009` | the CLI writes: one transaction | The checks again, the phrase, the checks right before the push, the watched push, every post-check | 104 |
+| `--phase migrate-009 --execute-009` | the CLI writes: one transaction | The checks again, the phrase, the checks right before the push, the watched push, every post-check | 105 |
 | `--phase validate-009` | read-only | The post-checks again, from the record of the execution | 23 |
-| `--phase revert-009` | read-only; with `--execute-revert-009` the CLI writes, one transaction | The generated rollback as a new migration | 18; 39 |
-| `--phase preflight-007`, `migrate-007`, `--execute-007`, `validate-007` | as for 009 | The same for the 2.0 pipeline tables | 21; 24; 104; 56 |
-| `--phase revert-007` | as for 009 | `007_rollback` as a new migration; the six tables are exported first | 18; 40 |
+| `--phase revert-009` | read-only; with `--execute-revert-009` the CLI writes, one transaction | The generated rollback as a new migration | 18; 40 |
+| `--phase preflight-007`, `migrate-007`, `--execute-007`, `validate-007` | as for 009 | The same for the 2.0 pipeline tables | 21; 24; 105; 56 |
+| `--phase revert-007` | as for 009 | `007_rollback` as a new migration; the six tables are exported first | 18; 41 |
 | `--phase preflight-008`, `migrate-008`, `--execute-008`, `validate-008` | as for 009 | The same for upload verification. In the rehearsal the execution is cut off on purpose right after its commit; `validate-008` then finds out | 26; 28; cut off; 31 |
 | `--phase revert-008` | as for 009 | `008_rollback` as a new migration. In the rehearsal its execution is cut off on purpose; the same revert as a dry run finds out | 17; cut off; 10 |
 | `live_backup.py dump` | one REPEATABLE READ, READ ONLY transaction, then `pg_dump` with its snapshot | The backup and its record; first the tables it could not read and those where row-level security would stop it | 12 |
@@ -98,14 +99,19 @@ every line below, and the tool checks each one.
 8. For 008: that backup's restore test checked the owner's copy of the stored files.
 9. The owner's phrase, typed at the tool's own prompt once every check above has passed: "EXECUTE 009 ON LIVE" and
    so on. A pipe is refused.
-10. Right after the phrase, immediately before the push: lines 4 to 8 again, and no other session has had a writing
+10. Right after the phrase, immediately before the push: lines 4 to 8 again; no other session has had a writing
     transaction open for more than a second, or holds a lock on a table in `public` or on `storage.objects` or
-    `storage.buckets`.
+    `storage.buckets`; and no other session of the connecting role is running a statement or sits in an open
+    transaction.
 
 **During and after the push.**
 - **The lock wait is bounded.** The tool's own session watches the push. A statement of the pushed file that waits
   more than 30 seconds for a lock is cancelled, and the file's one transaction rolls back.
-- **Nothing keeps running unseen.** A timeout or Ctrl-C stops the CLI together with every process it started.
+- **Nothing keeps running unseen, on the server either.** The CLI sends a migration in one go, so its server session
+  could finish it alone after the CLI is gone. When the CLI is stopped (a timeout, Ctrl-C) or a push ends badly, the
+  push's server session is ended first, then the CLI and every process it started are stopped.
+- **"Not committed" only when certain.** It needs the history to lack the migration and no other session of the
+  connecting role to be busy. Otherwise the outcome stays unknown.
 - **A record whatever happens.** An intent record is filed before the push. The run's own record is written whatever
   ends the run.
 - **An unknown outcome stops everything.** When the push may or may not have committed, the tool says STOP and exits
@@ -154,23 +160,22 @@ the owner's own stays a rule for whoever runs the tools; the code cannot enforce
 Python 3.14.6, PostgreSQL 17.12 and 16.15, pinned Supabase CLI 2.122.0 from the local cache, telemetry off. Clean
 environment, no cache written, temporary files in a scratch folder outside the repository.
 
-The suites were run on `ca20c66`. The last code commit, `cf5db8c`, changes one line of a test (a lint finding);
-after it that test file, `ruff` and the export's offline tests were run again.
+All numbers below are from runs on the code commit `61db6d8`.
 
 | What | Result |
 |---|---|
-| The whole worker suite, PostgreSQL 17.12, the older grants | **1147 passed, 35 skipped, 0 failed** |
-| The same without the database tests | 835 passed, 16 skipped |
-| Database tests, 17.12, the older grants plus 009 | 328 passed, 3 skipped |
-| Database tests, 17.12, the 2026 grants plus 009 | 328 passed, 3 skipped |
-| Database tests, PostgreSQL 16.15, the older grants | 306 passed, 25 skipped |
-| Database tests, 17.12, the 2026 grants **without** 009 | 292 passed, 19 skipped, **20 failed**: see below |
-| The 112 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
-| Rehearsal, profile `legacy` | 104 of 104 |
-| Rehearsal, profile `legacy-functions` | 104 of 104 |
-| Rehearsal, `legacy-functions`, locale `C.UTF-8` | 104 of 104 |
-| Rehearsal, profile `mixed` (older grants, the new defaults of 30 Oct 2026) | 104 of 104 |
-| Rehearsal, `--model` built from the `mixed` run's recorded inventory (the L4 situation) | 104 of 104 |
+| The whole worker suite, PostgreSQL 17.12, the older grants | **1150 passed, 35 skipped, 0 failed** |
+| The same without the database tests | 837 passed, 16 skipped |
+| Database tests, 17.12, the older grants plus 009 | 329 passed, 3 skipped |
+| Database tests, 17.12, the 2026 grants plus 009 | 329 passed, 3 skipped |
+| Database tests, PostgreSQL 16.15, the older grants | 307 passed, 25 skipped |
+| Database tests, 17.12, the 2026 grants **without** 009 | 293 passed, 19 skipped, **20 failed**: see below |
+| The 115 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
+| Rehearsal, profile `legacy` | 108 of 108 |
+| Rehearsal, profile `legacy-functions` | 108 of 108 |
+| Rehearsal, `legacy-functions`, locale `C.UTF-8` | 108 of 108 |
+| Rehearsal, profile `mixed` (older grants, the new defaults of 30 Oct 2026) | 108 of 108 |
+| Rehearsal, `--model` built from the `mixed` run's recorded inventory (the L4 situation) | 108 of 108 |
 | `ruff` on the 13 new files | clean |
 | `mypy`, project settings, on the two new modules | clean |
 | `mypy` on the five new scripts | no finding of their own. It reports only the older ones of two modules they import, which this work did not touch: 3 in `staging_validate.py`, 12 in `gc0_rehearsal.py` |
@@ -179,9 +184,9 @@ after it that test file, `ruff` and the export's offline tests were run again.
 
   | Suite | At `77b2da1` | Now | Difference |
   |---|---|---|---|
-  | Without the database tests | 740 passed, 16 skipped | 835 passed, 16 skipped | the 95 new offline tests |
-  | Database tests, 2026 grants plus 009 | 312 passed, 2 skipped | 328 passed, 3 skipped | the 17 new database tests, one of which skips there |
-  | Database tests, 2026 grants without 009 | 276 passed, 18 skipped, 20 failed | 292 passed, 19 skipped, 20 failed | the same 17; the same 20 failures |
+  | Without the database tests | 740 passed, 16 skipped | 837 passed, 16 skipped | the 97 new offline tests |
+  | Database tests, 2026 grants plus 009 | 312 passed, 2 skipped | 329 passed, 3 skipped | the 18 new database tests, one of which skips there |
+  | Database tests, 2026 grants without 009 | 276 passed, 18 skipped, 20 failed | 293 passed, 19 skipped, 20 failed | the same 18; the same 20 failures |
 
   The two baseline figures are also the ones the P4.4 session gave for comparison.
 - **The 20 failures are not new and not in a P4.5 test.** They are in six older test files. On the 2026 grants
@@ -190,7 +195,7 @@ after it that test file, `ruff` and the export's offline tests were run again.
   section 9.
 - **What the rehearsal drives:** every command of section 3 through the pinned CLI over TLS with `verify-full`, as a
   `postgres` that is not a superuser, on a database with synthetic rows, an Auth user and stored-object records.
-- **More than half of its 104 steps are refusals and failures made on purpose** (56 of them):
+- **More than half of its 108 steps are refusals and failures made on purpose** (59 of them):
   - a wrong or missing reference, fingerprint, phrase, backup record or rollback digest;
   - a staging marker, or an object of another owner;
   - an app outside the matrix;
@@ -198,7 +203,7 @@ after it that test file, `ruff` and the export's offline tests were run again.
   - a table the role may not read, or row-level security that would stop the dump;
   - a backup that no longer holds the data there is now;
   - a lock or a writing transaction held when the push is due, and a lock taken just as it starts;
-  - runs cut off before and after their commit.
+  - runs cut off before and after their commit, and pushes stopped while they wait for a lock.
 - **Each revert was executed** in reverse order (008, 007, 009), and the state after it compared with the state
   before the gate: schema inventory, exact grants, default privileges, everything outside `public`, buckets,
   rows, users and stored objects.
@@ -245,8 +250,9 @@ after it that test file, `ruff` and the export's offline tests were run again.
   by content and count.
 - **The dev server's trace of the app in use** after 009. It is the owner's look, on its own go-ahead.
 - **The watchdog through the pooler.** The push's session is recognised by the statement it runs, not by its client
-  name, which a pooler may change. The cancel goes from the tool's own session, as the same role, to the server. Not
-  tried through Supabase's pooler.
+  name, which a pooler may change. The cancel, and the end of a stopped push's session, go from the tool's own
+  session, as the same role, to the server. Not tried through Supabase's pooler. If the end of a session fails there,
+  the tool says so and the outcome stays unknown.
 - **How often Supabase's own services write at the moment of a push.** The check right before the push refuses
   while any other writing transaction has lasted more than a second, whatever role runs it. Locally there are none.
   On the live project an occasional refusal is possible, and a retry is the owner's decision.
@@ -266,6 +272,11 @@ after it that test file, `ruff` and the export's offline tests were run again.
   right before a push may refuse because of another role's writing transaction or an autovacuum on a table; a retry
   is the owner's.
 - **The terminal rule is a guard, not a barrier** (section 5, row 10).
+- **Another session of the same role keeps an outcome open.** That includes a query in the dashboard's SQL editor,
+  which runs as `postgres`. While one is busy, a push is refused, and `validate-NNN` will not settle an unknown
+  outcome until it has ended.
+- **The look at the app after 009** spoils that day's backup only if a document is downloaded: the download logs an
+  event. Then a new backup is needed before 007.
 - **The evidence of the app check holds the path of the owner's checkout.** It stays in the private evidence folder.
 - **Python 3.14 on this Mac.** The owner tools are written for 3.10 to 3.14 and were run on 3.14.6 only.
 - **The P4.4 rehearsals were not run again.** Their files are unchanged.
@@ -274,15 +285,15 @@ after it that test file, `ruff` and the export's offline tests were run again.
 
 ## 10. The export
 
-`build/p44-gate-d-tooling/build/p45-live-tools/cf5db8c` under the main checkout's folder, on this Mac. Both `build/`
+`build/p44-gate-d-tooling/build/p45-live-tools/61db6d8` under the main checkout's folder, on this Mac. Both `build/`
 folders are git-ignored. It lies inside this branch's own work folder, so nothing was written into the main checkout
 itself.
 
 | Check | Result |
 |---|---|
-| Files | 499, byte-identical to the code commit `cf5db8c`: content and file modes, none missing, none extra |
+| Files | 499, byte-identical to the code commit `61db6d8`: content and file modes, none missing, none extra |
 | Env files and private data | none, apart from the committed `.env.example`, whose secret keys are empty |
-| The four offline P4.5 test files, run from the export | 95 passed |
+| The four offline P4.5 test files, run from the export | 97 passed |
 | `--help` of the five scripts, run from the export | each exits 0 |
 | Where the code loads from | the export, scripts and `internpilot` package alike |
 | The app check started from the export | `p3/eligibility-scoring` against 009: 8 of 8 |
@@ -290,13 +301,12 @@ itself.
 | After these runs | still byte-identical; no cache file was written into it |
 
 The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far. The earlier
-exports of `ba9b9f3`, `8feac09` and `fefd537` were removed.
+exports of `ba9b9f3`, `8feac09`, `fefd537` and `cf5db8c` were removed.
 
-## 11. The package for gate L2 (ON HOLD for the review; not approved; not run)
+## 11. The package for gate L2 (prepared; not approved; not run)
 
-**Do not run anything of this section yet.** The owner asked for an independent review before any hosted step. The
-commands stay here for the reviewer to read. They may change with the review's findings, and they are valid only
-for the export named in them.
+**Run nothing of this section before your go-ahead for L2.** The independent review is complete and its findings
+are settled (section 14.5). The commands are valid only for the export named in them.
 
 L2 is two things: the live target, made and approved by the owner on this Mac, and the first contact, one
 read-only transaction. Nothing below was run. The pre-connection checks could not be tried against the real files:
@@ -306,7 +316,7 @@ prompt.
 
 ```bash
 REPO=~/code/internpilot-ai
-TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/cf5db8c
+TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/61db6d8
 PY=$REPO/agents/.venv/bin/python
 REF=    # after the equals sign: the live project's ref, typed by you; it is never written into a tracked file
 CA=     # after the equals sign: the path of the CA certificate downloaded from the project's Database Settings
@@ -358,8 +368,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" bind-fingerprint
 
 | Gate | Who | Needs |
 |---|---|---|
-| The review of L1 | the P4.4 session; fixes are mine | the commit range `77b2da1..` the head of this branch; the owner decides on each finding |
-| L2 | the owner | the review settled; a go-ahead for L2; section 11 |
+| L2 | the owner | a go-ahead for L2; section 11 |
 | L3 `inventory` | the owner | its own go-ahead; the bound fingerprint |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
@@ -391,7 +400,7 @@ tests and rehearsal steps.
 | 3 | The terminal rule worded as it is | `ca20c66` | Docstrings and a message corrected: a guard against mistakes, not a barrier | a run under `script -q /dev/null` passes the check (24 Nov, made-up paths) |
 | 4 | The backup holds the data there is now | `61bfd83` | `--backup-record` must also hold exactly the current rows and digests per table, Auth users and stored-object records; an unreadable part never counts as equal | the backup from before 007 refused for 008; a second backup taken; a file stored after it refused |
 | 5 | Small points | `61bfd83` | The phrase asked once the run's checks have passed, then the checks again; the tool's own session read-only during executions; `--repo-root` required with `--live-env`; `init`'s pooler rule kept, and the L2 package says what to do if it stops | a missing or wrong phrase refused where it is asked, after every check passed; the execution's own session read-only |
-| 6 | The L4 model and the mixed picture | `6560740` | With `--model`, every object gets exactly the grants the inventory recorded; a profile `mixed` | profile `mixed` 104 of 104, its L4 check reproducing 579 grants; a model built from its inventory, 104 of 104 |
+| 6 | The L4 model and the mixed picture | `6560740` | With `--model`, every object gets exactly the grants the inventory recorded; a profile `mixed` | profile `mixed` passes, and its L4 check finds the model equal to the record (579 grants, copied in, so equal by construction: section 14.5, finding 2); a model built from its inventory passes too |
 | 7 | What would stop a dump, said first | `ebbad8d` | Before it dumps, `dump` names any table where row-level security would stop `pg_dump`; `--exclude-table` leaves out a named table of `auth` or `storage`, recorded as not in the backup; the protected tables are never left out | a table the role may not read, then row-level security, each stopping the dump by name; with the table left out, the dump and its restore test pass and both records name it |
 | 8 | L3 shows what L5 will meet | `ebbad8d` | The inventory lists each table of `auth` and `storage` with whether the role may read it and whether row-level security would stop a dump | the inventory step |
 
@@ -429,8 +438,25 @@ The full note, with the pages read, is in the side sessions' notes folder (`p45-
 
 ### 14.4 The review
 
-- **The range to review is now `77b2da1` to the head of this branch**, eight commits more than when the interim
-  findings were sent.
-- **The reviewer's own runs were unfinished:** the rehearsal in its modes, lint and types, its own probes, and a full
-  read of the test files and of `scripts/live_rehearsal.py`.
-- **Section 11 stays on hold** until the review is back and its findings are settled.
+The range was extended by the eight decisions; the reviewer then reviewed it in full (section 14.5).
+
+### 14.5 The final independent review (24 Nov 2026)
+
+The P4.4 session reviewed `77b2da1..a263540` (code `cf5db8c`) from its own clone, and ran everything again itself:
+- the export, the unchanged files and the suites;
+- the five rehearsal modes, lint and types;
+- the app check.
+
+All matched. **Nothing blocks L2 to L5.** One finding blocked L6. The owner answered "Yes, fix both" to the two that
+needed a change.
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | **A push the tool stopped could still commit afterwards.** The CLI sends a migration to the server in one go. When the tool stopped the CLI (its timeout, Ctrl-C, a closed terminal, an error), the push's server session could live on, wait for its lock and commit later, while the record said "not committed". The reviewer showed it with a stand-in CLI; I reproduced it with the real pinned CLI (stopped after 4 s, 009 in the history 3 s after the lock was released) | Fixed in `e14308e`. When the CLI is stopped or a push ends badly, the push's own server session is ended first (`pg_terminate_backend`), then the CLI and its processes. "Not committed" is concluded only when no other session of the connecting role is busy, in the run and in `validate-NNN`; otherwise the outcome stays unknown. A busy session of the role also refuses a push. Rehearsed: a push stopped by the timeout and one by Ctrl-C, the lock let go only afterwards, and 009 never lands; `validate-009` refuses to settle while a session of the role is busy, and settles once it has ended |
+| 2 | **The L4 check is true by construction for the grants.** With `--model` the recorded grants are copied in | Worded as it is in `61db6d8` (the rehearsal script), here and in plan 31, section 15.6: the check shows the model is the recorded picture, not that the defaults explain the grants |
+| 3 | **What the look after 009 does to the backup** (for the owner; no change): opening pages writes nothing, a document download logs an event | Noted in section 9 |
+| 4 | **The documentation facts were not verified by the reviewer** (no change) | No tool depends on them; L3 measures |
+
+Found while fixing finding 1: inside an open transaction, PostgreSQL keeps showing `pg_stat_activity` as it was at
+its first read. The tool's gate phases run without an open transaction, but the busy check now drops that cached view
+before every read. An older database test of mine had passed only because of it, and was corrected.
