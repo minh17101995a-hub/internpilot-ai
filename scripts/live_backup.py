@@ -3,7 +3,7 @@
 
     python3 scripts/live_backup.py dump --repo-root <checkout> --live-env <checkout>/private/internpilot2/live/live.env \\
         --expect-ref <live ref> --expect-server-fingerprint <sha256> --pg-bin <PostgreSQL 17 bin dir> \\
-        --out <a new private folder of the owner's choosing>
+        --out <a new private folder of the owner's choosing> [--exclude-table <auth or storage table> ...]
     python3 scripts/live_backup.py restore-test --repo-root <checkout> --backup <that folder> --pg-bin <PostgreSQL 17 bin dir>
         [--files <the folder that holds <bucket>/ sub-folders; default <that folder>/files>] [--no-files]
         [--clear-leftovers]
@@ -17,6 +17,11 @@ counts, digests, sizes, versions, times and exit codes. No name of a stored file
 `dump` (the only command that contacts the database; it only reads):
   - the same target rules as scripts/live_rollout.py: the owner-approved live target, typed --expect-ref, the server
     fingerprint the approval binds; or --local-dsn for a rehearsal on this machine, with its own --evidence-dir;
+  - before anything is dumped it names every table the role may not read, and every table where row-level security
+    would stop pg_dump (pg_dump switches row security off and fails at the first table it cannot read in full);
+  - --exclude-table leaves out a table of auth or storage that the owner names, for instance one of Supabase's own
+    that the role may not read. The record lists it as NOT in the backup. The application's tables, the migration
+    history, the Auth users and the stored-object and bucket records can never be left out;
   - one REPEATABLE READ, READ ONLY transaction. In it the tool proves where it is, checks that the connecting role
     may read every table and sequence of the schemas in the backup (a refused table is reported before anything is
     dumped, never skipped), records what the database holds at that instant (row counts and digests, never values),
@@ -75,6 +80,8 @@ from internpilot import live_target as lt
 from internpilot.targets import TargetRefused, checked_repo_root, scrub
 
 SCHEMAS = ("public", "supabase_migrations", "auth", "storage")
+EXCLUDABLE = ("auth", "storage")                     # only Supabase's own schemas; never public or the migration history
+NEVER_LEFT_OUT = ("auth.users", "storage.objects", "storage.buckets")   # the account, the stored-object and bucket records
 BUCKETS = tuple(str(b[0]) for b in dbcheck.BUCKETS_AFTER_008)
 PHASE_DUMP, PHASE_RESTORE = "live-backup", "live-backup-restore"
 DUMP_FILE, RECORD_FILE = "database.dump", "backup-record.json"
@@ -116,12 +123,39 @@ def libpq_env(dsn: str) -> dict[str, str]:
     return env
 
 
-def dump_command(pg_dump: Path, out_file: Path, snapshot: str | None, schemas: tuple[str, ...] = SCHEMAS) -> list[str]:
-    """pg_dump's arguments: no connection detail among them. --strict-names: a schema that is not there is an error."""
+def dump_command(pg_dump: Path, out_file: Path, snapshot: str | None, schemas: tuple[str, ...] = SCHEMAS,
+                 left_out: tuple[str, ...] | list[str] = ()) -> list[str]:
+    """pg_dump's arguments: no connection detail among them. --strict-names: a schema that is not there is an error.
+    A table left out is named exactly (quoted), so no pattern can match more than that one table."""
     args = [str(pg_dump), "--format=custom", f"--file={out_file}", "--strict-names", "--no-password", "--lock-wait-timeout=30s"]
     if snapshot:
         args.append(f"--snapshot={snapshot}")
-    return [*args, *[f"--schema={s}" for s in schemas]]
+    args += [f"--schema={s}" for s in schemas]
+    return [*args, *[f'--exclude-table="{t.split(".")[0]}"."{t.split(".")[1]}"' for t in left_out]]
+
+
+def exclusions(values: list[str] | None) -> list[str]:
+    """The tables the owner named to leave out, checked before anything is contacted."""
+    out: list[str] = []
+    for value in values or []:
+        name = value.strip()
+        m = re.fullmatch(r"([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)", name)
+        if not m:
+            raise TargetRefused("--exclude-table takes <schema>.<table> in plain lower-case names")
+        if m.group(1) not in EXCLUDABLE:
+            raise TargetRefused("only tables of auth and storage can be left out: the application's tables and the migration "
+                                "history never are")
+        if name in NEVER_LEFT_OUT:
+            raise TargetRefused(f"{name} is never left out: the backup needs the Auth users and the stored-object and bucket "
+                                "records")
+        if name not in out:
+            out.append(name)
+    return sorted(out)
+
+
+def _kept(name: str, left_out: list[str] | tuple[str, ...]) -> bool:
+    """False for a table left out, and for its columns."""
+    return not any(name == t or name.startswith(t + ".") for t in left_out)
 
 
 def sha256_file(path: Path) -> str:
@@ -183,9 +217,10 @@ def _row(conn: Any, query: str, args: Any = None) -> tuple[Any, ...]:
     return tuple(row)
 
 
-def tables_in(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> list[list[str]]:
-    return _rows(conn, """select n.nspname::text, c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+def tables_in(conn: Any, schemas: tuple[str, ...] = SCHEMAS, left_out: list[str] | tuple[str, ...] = ()) -> list[list[str]]:
+    rows = _rows(conn, """select n.nspname::text, c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
                            where n.nspname = any(%s) and c.relkind = 'r' order by 1, 2""", (list(schemas),))
+    return [r for r in rows if _kept(f"{r[0]}.{r[1]}", left_out)]
 
 
 def unreadable(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> list[str]:
@@ -197,17 +232,18 @@ def unreadable(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> list[str]:
                                          (list(schemas),))]
 
 
-def policies_of(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> list[list[Any]]:
-    return _rows(conn, """select schemaname::text, tablename::text, policyname::text, permissive::text, roles::text, cmd::text,
+def policies_of(conn: Any, schemas: tuple[str, ...] = SCHEMAS, left_out: list[str] | tuple[str, ...] = ()) -> list[list[Any]]:
+    rows = _rows(conn, """select schemaname::text, tablename::text, policyname::text, permissive::text, roles::text, cmd::text,
                                  coalesce(qual, ''), coalesce(with_check, '') from pg_policies
                            where schemaname = any(%s) order by 1, 2, 3""", (list(schemas),))
+    return [r for r in rows if _kept(f"{r[0]}.{r[1]}", left_out)]
 
 
-def grants_of(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> list[list[Any]]:
+def grants_of(conn: Any, schemas: tuple[str, ...] = SCHEMAS, left_out: list[str] | tuple[str, ...] = ()) -> list[list[Any]]:
     """Every privilege every role holds on the schemas of the backup and on what they contain: relations, sequences,
     columns, functions and the schemas themselves, one row per grant with its grantor. An object nobody ever granted
     on counts with PostgreSQL's built-in defaults, so a restore that leaves them implicit compares equal."""
-    return _rows(conn, """
+    rows = _rows(conn, """
       with o(kind, name, acl) as (
         select case c.relkind when 'S' then 'sequence' else 'relation' end, format('%%I.%%I', n.nspname, c.relname),
                coalesce(c.relacl, acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char", c.relowner))
@@ -228,20 +264,21 @@ def grants_of(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> list[list[Any]]:
       select o.kind, o.name, case when x.grantee = 0 then 'PUBLIC' else pg_get_userbyid(x.grantee)::text end,
              x.privilege_type::text, x.is_grantable, pg_get_userbyid(x.grantor)::text
         from o cross join lateral aclexplode(o.acl) x order by 1, 2, 3, 4, 6""", {"schemas": list(schemas)})
+    return [r for r in rows if r[0] == "schema" or _kept(str(r[1]), left_out)]
 
 
-def structure(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> dict[str, Any]:
+def structure(conn: Any, schemas: tuple[str, ...] = SCHEMAS, left_out: list[str] | tuple[str, ...] = ()) -> dict[str, Any]:
     """What a backup must hold besides rows (plan 31, section 3): the schema inventory of public; the grants, both as
     the project's own exact-grants record of the API roles and as every grant of every role in the dumped schemas;
     the default privileges there; the bucket rows; the owners; and the policies."""
     out: dict[str, Any] = livecheck.normal({
         "catalogue": dbcheck.catalogue_snapshot(conn),
         "acl": privileges.acl_snapshot(conn, default_roles=(lr.OWNER,)),
-        "grants": grants_of(conn, schemas),
+        "grants": grants_of(conn, schemas, left_out),
         "default_acl": [list(r) for r in sv.live_default_acl(conn) if r[1] in schemas],
         "buckets": dbcheck.buckets(conn),
         "owners": livecheck.object_owners(conn),
-        "policies": policies_of(conn, schemas)})
+        "policies": policies_of(conn, schemas, left_out)})
     return out
 
 
@@ -268,14 +305,15 @@ def structure_differences(recorded: dict[str, Any], restored: dict[str, Any]) ->
     return out
 
 
-def snapshot_facts(conn: Any, schemas: tuple[str, ...] = SCHEMAS) -> dict[str, Any]:
+def snapshot_facts(conn: Any, schemas: tuple[str, ...] = SCHEMAS, left_out: list[str] | tuple[str, ...] = ()) -> dict[str, Any]:
     """Everything the restore test compares with, read inside the transaction whose snapshot the dump uses."""
     facts: dict[str, Any] = livecheck.normal({
-        "tables": tables_in(conn, schemas),
+        "left_out": list(left_out),
+        "tables": tables_in(conn, schemas, left_out),
         "history": lr.names([list(r) for r in sv.history_with_digests(conn)]),
         "data": livecheck.data_record(conn),
         "documents": livecheck.documents(conn),
-        "structure": structure(conn, schemas),
+        "structure": structure(conn, schemas, left_out),
         "roles": [r[0] for r in _rows(conn, "select rolname::text from pg_roles where rolname !~ '^pg_' order by 1")],
         "extensions": _rows(conn, """select e.extname::text, n.nspname::text, e.extversion::text from pg_extension e
                                       join pg_namespace n on n.oid = e.extnamespace order by 1"""),
@@ -318,6 +356,7 @@ def cmd_dump(a: argparse.Namespace) -> int:
         why = output_refusal(out)
         if why:
             raise TargetRefused(why)
+        left_out = exclusions(a.exclude_table)
         pg_dump, version, major = tool(Path(a.pg_bin), "pg_dump")
         pg_restore, _, restore_major = tool(Path(a.pg_bin), "pg_restore")
         if major is None or restore_major != major:
@@ -356,22 +395,35 @@ def cmd_dump(a: argparse.Namespace) -> int:
                 present = {r[0] for r in _rows(conn, "select nspname::text from pg_namespace where nspname = any(%s)", (list(SCHEMAS),))}
                 ok &= check(f"the schemas of the backup exist: {', '.join(SCHEMAS)}", present == set(SCHEMAS),
                             f"missing: {', '.join(sorted(set(SCHEMAS) - present)) or 'none'}")
-                refused = unreadable(conn) if present == set(SCHEMAS) else []
+                exists = {r[0] for r in _rows(conn, """select n.nspname || '.' || c.relname from pg_class c
+                                                         join pg_namespace n on n.oid = c.relnamespace
+                                                        where c.relkind in ('r', 'p') and n.nspname || '.' || c.relname = any(%s)""",
+                                              (left_out,))}
+                if left_out:
+                    ok &= check(f"every table named to leave out is a table of the backup's schemas: {', '.join(left_out)}",
+                                exists == set(left_out), f"not found: {', '.join(sorted(set(left_out) - exists))}" if exists != set(left_out) else "")
+                refused = [t for t in unreadable(conn) if t not in left_out] if present == set(SCHEMAS) else []
                 ok &= check("the connecting role may read every table and sequence of these schemas: nothing would be skipped",
                             not refused, f"{len(refused)} refused: {', '.join(refused[:6])}" if refused else "")
+                blocked = [t for t in livecheck.rls_blockers(conn, SCHEMAS) if t not in left_out]
+                ok &= check("row-level security will not stop the dump: the connecting role bypasses it, or owns every table "
+                            "that has it on", not blocked, f"it would stop at: {', '.join(blocked[:6])}" if blocked else "")
                 if not ok:
                     say("REFUSED: a check above failed; nothing was dumped")
                     ev.finish()
                     return 1
                 snapshot = None if a.no_shared_snapshot else str(_row(conn, "select pg_export_snapshot()")[0])
-                facts = snapshot_facts(conn)
+                facts = snapshot_facts(conn, SCHEMAS, left_out)
                 record.update(facts, shared_snapshot=snapshot is not None)
+                if left_out:
+                    say(f"  left out, and NOT in this backup: {', '.join(left_out)}")
                 say(f"  recorded at the snapshot: {len(facts['tables'])} tables in {len(SCHEMAS)} schemas, "
                     f"{sum(n or 0 for n in facts['data']['rows'].values())} rows in public, Auth users and stored-object records by count")
                 out.mkdir(mode=0o700, exist_ok=True)
                 out.chmod(0o700)
                 say("## pg_dump (it only reads; the password is in its environment, never in an argument)")
-                r = subprocess.run(dump_command(pg_dump, dump_path, snapshot), capture_output=True, text=True, check=False, env=env)
+                r = subprocess.run(dump_command(pg_dump, dump_path, snapshot, SCHEMAS, left_out), capture_output=True, text=True,
+                                   check=False, env=env)
                 code, err = r.returncode, scrub((r.stderr or "") + (r.stdout or ""), sv.SECRETS)
                 xid = _row(conn, "select txid_current_if_assigned()")[0]
                 check("no transaction id was assigned in this session: it wrote nothing", xid is None, f"txid_current_if_assigned={xid}")
@@ -409,6 +461,7 @@ def cmd_dump(a: argparse.Namespace) -> int:
         (out / RECORD_FILE).write_text(json.dumps(record, indent=1, default=str) + "\n", encoding="utf-8")
         (out / RECORD_FILE).chmod(0o600)
     ev.data.update(dump=record.get("dump"), data=record.get("data"), documents=record.get("documents"), tables=len(record.get("tables", [])),
+                   left_out=record.get("left_out", []),
                    history=record.get("history"), shared_snapshot=record.get("shared_snapshot"),
                    structure_digests={k: livecheck.digest(v) for k, v in record.get("structure", {}).items()},
                    started_at_local=record["started_at"], finished_at_local=record["finished_at"], folder=out.name)
@@ -640,7 +693,7 @@ def cmd_restore(a: argparse.Namespace) -> int:
         return 2
     ev = sv.Evidence(Path(a.evidence_dir) if a.evidence_dir else root / lt.LIVE_EVIDENCE_DIR, PHASE_RESTORE)
     ev.data.update(server_fingerprint=record.get("server_fingerprint"), target=record.get("target"), pg_restore=version,
-                   dump=record["dump"], data=record.get("data"), folder=backup.name)
+                   dump=record["dump"], data=record.get("data"), folder=backup.name, left_out=record.get("left_out", []))
     dump_path = backup / DUMP_FILE
     files_dir = Path(a.files).expanduser() if a.files else backup / FILES_DIR
     files_record: dict[str, Any] = {"checked": False, "reason": "--no-files" if a.no_files else "not reached"}
@@ -680,14 +733,17 @@ def cmd_restore(a: argparse.Namespace) -> int:
                 for name, value in (record.get("settings") or {}).items():
                     conn.execute("select set_config(%s, %s, false)", (name, value))
                 say("## the restored database against the record of the dump's snapshot (counts and digests only)")
-                tables = livecheck.normal(tables_in(conn))
+                left_out = list(record.get("left_out") or [])
+                if left_out:
+                    say(f"  left out of this backup when it was taken, so not compared: {', '.join(left_out)}")
+                tables = livecheck.normal(tables_in(conn, SCHEMAS, left_out))
                 check("the same tables, schema for schema", tables == record["tables"], f"{len(tables)} of {len(record['tables'])}")
                 moved = livecheck.data_differences(record["data"], livecheck.normal(livecheck.data_record(conn)))
                 check("every row count and record digest, the Auth users and the stored-object records are those recorded",
                       not moved, "; ".join(moved[:3]) or f"{sum(n or 0 for n in record['data']['rows'].values())} rows in public")
                 history = lr.names([list(r) for r in sv.history_with_digests(conn)])
                 check("the migration history is the one recorded", history == record["history"], f"{len(history)} migration(s)")
-                diffs = structure_differences(record["structure"], structure(conn))
+                diffs = structure_differences(record["structure"], structure(conn, SCHEMAS, left_out))
                 check("in structure: the schema inventory, every grant of every role, the default privileges, the bucket rows, "
                       "the owners and the policies are those recorded", not diffs, "; ".join(diffs[:3]))
                 if a.no_files:
@@ -737,6 +793,8 @@ def main(argv: list[str] | None = None, *, interactive: bool | None = None) -> i
     d.add_argument("--expect-server-fingerprint", help="SHA-256 of the server's system identifier (from the read-only connect)")
     d.add_argument("--pg-bin", required=True, help="the bin folder of the PostgreSQL version the server runs (pg_dump, pg_restore)")
     d.add_argument("--out", required=True, help="a new or empty private folder for the backup, outside git")
+    d.add_argument("--exclude-table", action="append", default=[], metavar="SCHEMA.TABLE",
+                   help="leave out this table of auth or storage (repeatable); the record lists it as not in the backup")
     d.add_argument("--no-shared-snapshot", action="store_true",
                    help="only if the server refuses a shared snapshot: the record is then read moments before the dump, not at its instant")
     d.add_argument("--evidence-dir", help="local rehearsal only, and required there")

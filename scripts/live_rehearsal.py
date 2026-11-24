@@ -22,7 +22,8 @@ What it drives, each with its own before/after measurement:
 A. connect and inventory, read-only; the refusals (no fingerprint, another server, a staging marker, an object of
    another owner, a rehearsal without its own evidence folder)
 A2. the backup of that day (scripts/live_backup.py): the refusals (a folder that is not empty, a folder git could
-   pick up, another server), the dump with its record, the restore test in a throwaway cluster without a network
+   pick up, another server, a table of storage the role may not read, row-level security that would stop pg_dump),
+   a table left out by name and recorded as not in the backup, the dump with its record, the restore test in a throwaway cluster without a network
    address and in another time zone, the check of the copy of the stored files (complete, one file missing, one
    file with other content), a dump that changed after it was recorded, and a run without the files
 B. 009: refusals (no reference, a wrong reference, a change since the reference, a worker session, a wrong rollback
@@ -437,9 +438,12 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              "object belongs to postgres, the probes equal the catalogue, and its state is on file as a reference",
              rc == 0 and bool(e.get("reference_state")) and "this session is read-only" in out and state(owner) == s_base, counts(ev))
         step("the inventory records what the plan asks for: grant model, the plan of 009, the default privileges 009 leaves, "
-             "storage facts and triggers, stored files against 008's limits, documents per status, sessions, data in digests",
+             "storage facts and triggers, stored files against 008's limits, documents per status, sessions, data in digests, "
+             "and for the backup which tables of auth and storage the role may read",
              all(k in e for k in ("grant_model", "plan_009", "default_acl_after_009", "storage", "stored_files", "documents",
-                                  "sessions", "data", "capabilities_008", "sentinels"))
+                                  "sessions", "data", "capabilities_008", "sentinels", "backup_readiness"))
+             and bool(e["backup_readiness"]["tables"]) and not e["backup_readiness"]["unreadable"]
+             and not e["backup_readiness"]["row_security_stops_dump"]
              and e["documents"].get("stored_files_the_008_policy_would_cover") == 1
              and e["stored_files"]["buckets"]["candidate-originals"].get("over_limit") == 0,
              f"grant model {e.get('grant_model')}; plan {e.get('plan_009', {}).get('before')} -> {e.get('plan_009', {}).get('after')}")
@@ -458,6 +462,38 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         rc, out, ev, _ = backup([*dump, "--expect-server-fingerprint", "1" * 64, "--out", str(bdir)])
         step("a backup against another server's fingerprint is refused; no folder is made and nothing is dumped",
              rc == 2 and "fingerprint" in out and not bdir.exists())
+        # a table of storage the role may not read, as a newer table of Supabase's own could be
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("create table storage.p45_vectors (i int)")
+            su.execute("alter table storage.p45_vectors enable row level security")
+        xdir = base / "backup-with-a-table-left-out"
+        rc, out, ev, _ = backup([*dump, *g, "--out", str(xdir)])
+        step("a table of storage the role may not read stops the dump before it starts, and is named; no folder is made",
+             rc == 1 and "storage.p45_vectors" in out and any(n.startswith("the connecting role may read every table")
+                                                             for n in failed(ev)) and not xdir.exists(), counts(ev)[:200])
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("grant select on storage.p45_vectors to postgres")
+            su.execute("alter role postgres nobypassrls")
+        rc, out, ev, _ = backup([*dump, *g, "--out", str(xdir)])
+        step("a table where row-level security would stop pg_dump stops the dump before it starts, and is named",
+             rc == 1 and failed(ev) == [("row-level security will not stop the dump: the connecting role bypasses it, or owns "
+                                         "every table that has it on")] and "storage.p45_vectors" in out and not xdir.exists(),
+             counts(ev)[:200])
+        rc, out, ev, _ = backup([*dump, *g, "--exclude-table", "storage.p45_vectors", "--out", str(xdir)])
+        x = ev or {}
+        rc2, _, ev2, _ = backup(["restore-test", "--backup", str(xdir), "--pg-bin", str(pg_bin), "--evidence-dir", str(evd),
+                                    "--no-files"])
+        step("named with --exclude-table, that table is left out and both records say so; everything else is dumped, and the "
+             "restore test passes", rc == 0 and x.get("left_out") == ["storage.p45_vectors"] and (xdir / lb.DUMP_FILE).is_file()
+             and "NOT in this backup: storage.p45_vectors" in out and rc2 == 0
+             and (ev2 or {}).get("left_out") == ["storage.p45_vectors"], f"{counts(ev)}; restore test {counts(ev2)}")
+        refusals = [backup([*dump, *g, "--exclude-table", name, "--out", str(base / "never")])
+                    for name in ("public.jobs", "supabase_migrations.schema_migrations", "auth.users", "storage.objects", "Storage.X")]
+        step("the application's tables, the migration history, the Auth users and the stored-object records are never left out",
+             all(r[0] == 2 for r in refusals) and not (base / "never").exists())
+        with psycopg.connect(cl.admin(), autocommit=True) as su:
+            su.execute("alter role postgres bypassrls")
+            su.execute("drop table storage.p45_vectors")
         rc, out, ev, _ = backup([*dump, *g, "--out", str(bdir)])
         d = ev or {}
         rec_text = (bdir / lb.RECORD_FILE).read_text() if (bdir / lb.RECORD_FILE).is_file() else ""

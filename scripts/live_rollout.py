@@ -509,6 +509,12 @@ def phase_inventory(conn: Any, target: Target, ev: sv.Evidence, fp: str, stamp: 
                                            else f"not readable (HTTP {signups.get('status')})"))
     else:
         say("  note: new sign-ups were not read (no publishable key in the live env file, or a local rehearsal)")
+    readiness = livecheck.dump_readiness(conn)
+    unread = [t for t, readable, _ in readiness if not readable]
+    stopped = [t for t, _, blocked in readiness if blocked]
+    say(f"  note (for the backup): {len(readiness) - len(unread)} of {len(readiness)} tables in auth and storage readable"
+        + (f"; not readable: {', '.join(unread[:6])}" if unread else "")
+        + (f"; row-level security would stop a dump at: {', '.join(stopped[:6])}" if stopped else ""))
     again = capture_state(conn)
     drift = livecheck.state_differences(state, again)
     ok &= check("nothing changed while the inventory ran: the same structure before and after", not drift, "; ".join(drift[:2]))
@@ -519,7 +525,8 @@ def phase_inventory(conn: Any, target: Target, ev: sv.Evidence, fp: str, stamp: 
         exposures=exposures, default_acl_after_009=after_009, default_acl_changes_by_009=changes,
         plan_009={k: v for k, v in plan.items() if k not in ("revoked", "granted")}, sentinels=livecheck.sentinels(conn),
         capabilities_008=[list(c) for c in caps], storage=storage, limit_column_triggers=fired, stored_files=files,
-        documents=docs, quiet=[list(c) for c in quiet], sessions=livecheck.sessions(conn), data=data, signups=signups)
+        documents=docs, quiet=[list(c) for c in quiet], sessions=livecheck.sessions(conn), data=data, signups=signups,
+        backup_readiness={"tables": readiness, "unreadable": unread, "row_security_stops_dump": stopped})
     ev.save_json(f"live-plan-009_{stamp}.json", plan)
     if ok:                      # only a state whose checks passed can ever be named as a reference
         ev.data["reference_state"] = reference_record(ev, state, f"live-state_inventory_{stamp}.json", "inventory")

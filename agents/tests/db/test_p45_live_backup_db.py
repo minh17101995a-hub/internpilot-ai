@@ -50,7 +50,8 @@ def test_what_is_recorded_at_the_snapshot_holds_counts_and_digests_and_no_row_va
                "(%s, %s, 'skill', 'A claim nobody may read in a record', 'cv:synthetic')", (actors.A, pid))
     actors.as_superuser()
     facts = lb.snapshot_facts(db)
-    assert set(facts) == {"tables", "history", "data", "documents", "structure", "roles", "extensions", "settings"}
+    assert set(facts) == {"left_out", "tables", "history", "data", "documents", "structure", "roles", "extensions", "settings"}
+    assert facts["left_out"] == []
     assert set(facts["structure"]) == set(lb.STRUCTURE_PARTS) and set(facts["settings"]) == set(lb.SESSION_SETTINGS)
     assert facts["data"]["rows"]["evidence_facts"] == facts_before + 1 and facts["data"]["auth_users"] == [[users]]
     assert {"anon", "authenticated", "service_role"} <= set(facts["roles"]) and not any(r.startswith("pg_") for r in facts["roles"])
@@ -96,3 +97,30 @@ def test_what_a_restored_dump_says_about_stored_files(db, actors):
                (actors.A,))
     got = lb.stored_expectations(db)
     assert got["counts"] == {"candidate-originals": 3} and got["sizes"] == {}        # one record without a size: sizes are not compared
+
+
+def test_row_level_security_that_would_stop_pg_dump_is_named(db):
+    from internpilot import livecheck
+
+    db.execute("create role p45_dumper nologin")
+    db.execute("create role p45_bypass nologin bypassrls")
+    db.execute("grant usage on schema storage, auth to p45_dumper, p45_bypass")
+    db.execute("create table storage.p45_rls (i int)")
+    db.execute("alter table storage.p45_rls enable row level security")
+    db.execute("grant select on storage.p45_rls to p45_dumper, p45_bypass")
+    db.execute("set local role p45_dumper")
+    assert "storage.p45_rls" in livecheck.rls_blockers(db, ["storage"])          # row security on, not its owner, no bypass
+    readiness = {name: (readable, blocked) for name, readable, blocked in livecheck.dump_readiness(db)}
+    assert readiness["storage.p45_rls"] == (True, True) and readiness["auth.users"][0] is False
+    db.execute("reset role")
+    db.execute("alter table storage.p45_rls owner to p45_dumper")
+    db.execute("set local role p45_dumper")
+    assert "storage.p45_rls" not in livecheck.rls_blockers(db, ["storage"])      # the owner reads every row
+    db.execute("reset role")
+    db.execute("alter table storage.p45_rls force row level security")
+    db.execute("set local role p45_dumper")
+    assert "storage.p45_rls" in livecheck.rls_blockers(db, ["storage"])          # unless row security is forced on the owner too
+    db.execute("reset role")
+    db.execute("set local role p45_bypass")
+    assert livecheck.rls_blockers(db, ["storage"]) == []                          # BYPASSRLS: nothing stops the dump
+    db.execute("reset role")

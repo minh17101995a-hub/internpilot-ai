@@ -84,6 +84,31 @@ def test_the_password_reaches_pg_dump_in_its_environment_and_never_in_an_argumen
     assert not any(a.startswith("--snapshot") for a in lb.dump_command(Path("pg_dump"), Path("x"), None))
 
 
+def test_only_named_tables_of_auth_and_storage_can_be_left_out_and_each_exactly(tmp_path, no_connection):
+    assert lb.exclusions(None) == [] and lb.exclusions([" storage.buckets_vectors", "storage.buckets_vectors", "auth.flow_state"]) == [
+        "auth.flow_state", "storage.buckets_vectors"]
+    for bad, word in (("public.jobs", "only tables of auth and storage"), ("supabase_migrations.schema_migrations", "only tables"),
+                      ("auth.users", "never left out"), ("storage.objects", "never left out"), ("storage.buckets", "never left out"),
+                      ("storage", "<schema>.<table>"), ("storage.*", "<schema>.<table>"), ("Storage.Objects", "<schema>.<table>"),
+                      ('storage."x"', "<schema>.<table>")):
+        with pytest.raises(lb.TargetRefused) as e:
+            lb.exclusions([bad])
+        assert word in str(e.value), bad
+    args = lb.dump_command(Path("/pg/bin/pg_dump"), Path("/b/database.dump"), None, lb.SCHEMAS, ["storage.buckets_vectors"])
+    assert args[-1] == '--exclude-table="storage"."buckets_vectors"'                # quoted: exactly that table, no pattern
+    assert [a for a in args if a.startswith("--schema=")] == [f"--schema={s}" for s in lb.SCHEMAS]
+    rc, text = run(["dump", "--local-dsn", LOCAL, "--pg-bin", str(tmp_path), "--out", str(tmp_path / "b"), "--evidence-dir",
+                    str(tmp_path / "ev"), "--expect-server-fingerprint", FP, "--exclude-table", "public.jobs"])
+    assert rc == 2 and "only tables of auth and storage" in text and not no_connection
+
+
+def test_a_table_left_out_is_left_out_of_every_comparison_and_its_columns_too():
+    assert lb._kept("storage.objects", ["storage.buckets_vectors"]) is True
+    assert lb._kept("storage.buckets_vectors", ["storage.buckets_vectors"]) is False
+    assert lb._kept("storage.buckets_vectors.id", ["storage.buckets_vectors"]) is False
+    assert lb._kept("storage.buckets_vectors_other", ["storage.buckets_vectors"]) is True
+
+
 def test_a_tool_is_known_by_the_version_it_prints(tmp_path):
     bin17 = fake_bin(tmp_path / "17", pg_dump="17.12 (Homebrew)", pg_restore="17.12 (Homebrew)")
     path, text, major = lb.tool(bin17, "pg_dump")

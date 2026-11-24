@@ -200,6 +200,30 @@ def documents(conn: Any) -> dict[str, Any]:
             "stored_files_the_008_policy_would_cover": covered}
 
 
+# ---- what would stop a dump (scripts/live_backup.py) ------------------------------------------------------------------
+def rls_blockers(conn: Any, schemas: Iterable[str]) -> list[str]:
+    """Tables of these schemas where row-level security would stop pg_dump for the connecting role. pg_dump switches row
+    security off and then fails at the first table it cannot read in full: one with row security on, where the role
+    neither bypasses it (BYPASSRLS, superuser) nor owns the table without FORCE ROW LEVEL SECURITY."""
+    return [str(r[0]) for r in _rows(conn, """
+        select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = any(%s) and c.relkind in ('r', 'p') and c.relrowsecurity
+           and (c.relforcerowsecurity or not pg_has_role(current_user, c.relowner, 'USAGE'))
+           and not exists (select 1 from pg_roles r where r.rolname = current_user and (r.rolsuper or r.rolbypassrls))
+         order by 1""", (list(schemas),))]
+
+
+def dump_readiness(conn: Any, schemas: Iterable[str] = ("auth", "storage")) -> list[list[Any]]:
+    """For the backup: every table of these schemas, whether the connecting role may read it, and whether row-level
+    security would stop a dump there. Names and yes/no only."""
+    names = list(schemas)
+    blocked = set(rls_blockers(conn, names))
+    return [[str(r[0]), bool(r[1]), str(r[0]) in blocked] for r in _rows(conn, """
+        select n.nspname || '.' || c.relname, has_table_privilege(c.oid, 'SELECT')
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = any(%s) and c.relkind in ('r', 'p') order by 1""", (names,))]
+
+
 # ---- a quiet system ---------------------------------------------------------------------------------------------------
 def sessions(conn: Any) -> list[list[Any]]:
     """Other client sessions on this database, by application name (counts only)."""
