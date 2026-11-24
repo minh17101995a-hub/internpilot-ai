@@ -6,11 +6,11 @@
     ... --phase inventory --expect-server-fingerprint <sha256>        # read-only: what the project really looks like
     ... --phase migrate-009 --expect-server-fingerprint <sha256> --reference <live-inventory_....json> \\
         --app-checkout <the checkout the web app in use runs from>    # read-only dry run: exactly 009 pending
-    ... --phase migrate-009 ... --reference <...> --app-checkout <...> --rollback-sha256 <sha256> --execute-009
-                                                                      # only on "EXECUTE 009 ON LIVE", typed at the prompt
+    ... --phase migrate-009 ... --reference <...> --app-checkout <...> --rollback-sha256 <sha256> \\
+        --backup-record <live-backup-restore_....json> --execute-009  # only on "EXECUTE 009 ON LIVE", typed at the prompt
     ... --phase validate-009 ... --reference <live-migrate-009_....json>          # the post-checks again, read-only
     ... --phase revert-009 ... --reference <live-migrate-009_....json> --revert-version <UTC> --rollback-sha256 <sha256>
-                                                 [--execute-revert-009]           # "EXECUTE REVERT 009 ON LIVE"
+                 [--backup-record <...> --execute-revert-009]                     # "EXECUTE REVERT 009 ON LIVE"
     ... the same four phases for 007 and for 008 (preflight-NNN is the dry run without starting the CLI)
 
 Every phase except `connect` needs --expect-server-fingerprint; on the live project it must be the one the owner bound
@@ -491,7 +491,8 @@ def backup_of_today(conn: Any, ev: sv.Evidence, name: str | None, fp: str, *, ne
                     files.get("checked") is True and files.get("failed") == 0, str(files.get("reason") or ""))
         now = livecheck.normal(livecheck.data_record(conn)["storage_objects"])
         ok &= check("that copy is current: the stored-object records are still those of the backup, bucket for bucket",
-                    now == livecheck.normal(rec["data"].get("storage_objects")), f"{len(now) if isinstance(now, list) else 0} bucket(s) with records")
+                    isinstance(now, list) and now == livecheck.normal(rec["data"].get("storage_objects")),
+                    f"{len(now)} bucket(s) with records" if isinstance(now, list) else "the stored-object records could not be read")
     return ok
 
 

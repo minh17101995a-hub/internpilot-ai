@@ -42,6 +42,8 @@ def test_the_tables_and_policies_of_the_backup_are_listed_by_schema(db):
 
 
 def test_what_is_recorded_at_the_snapshot_holds_counts_and_digests_and_no_row_value(db, actors):
+    facts_before = db.execute("select count(*)::int from public.evidence_facts").fetchone()[0]
+    users = db.execute("select count(*)::int from auth.users").fetchone()[0]       # the two of this test, and any another test left
     actors.as_user(actors.A)
     pid = db.execute("select public.create_profile_version('{\"tracks\":[\"Synthetic track\"]}'::jsonb)").fetchone()[0]
     db.execute("insert into public.evidence_facts(owner_id, profile_id, category, claim, source_ref) values "
@@ -50,7 +52,7 @@ def test_what_is_recorded_at_the_snapshot_holds_counts_and_digests_and_no_row_va
     facts = lb.snapshot_facts(db)
     assert set(facts) == {"tables", "history", "data", "documents", "structure", "roles", "extensions", "settings"}
     assert set(facts["structure"]) == set(lb.STRUCTURE_PARTS) and set(facts["settings"]) == set(lb.SESSION_SETTINGS)
-    assert facts["data"]["rows"]["evidence_facts"] == 1 and facts["data"]["auth_users"] == [[2]]
+    assert facts["data"]["rows"]["evidence_facts"] == facts_before + 1 and facts["data"]["auth_users"] == [[users]]
     assert {"anon", "authenticated", "service_role"} <= set(facts["roles"]) and not any(r.startswith("pg_") for r in facts["roles"])
     text = json.dumps(facts)
     assert not any(word in text for word in ("A claim nobody may read", "a@example.test", str(actors.A), "Synthetic track"))

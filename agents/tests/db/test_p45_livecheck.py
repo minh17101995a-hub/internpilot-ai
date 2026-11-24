@@ -48,14 +48,17 @@ def test_every_object_has_one_owner_and_a_foreign_one_is_found(db):
 
 
 def test_an_unreadable_table_is_counted_as_unknown_not_as_a_crash(db):
+    everything = livecheck.table_rows(db)                                  # as the owner: every table can be counted
+    assert len(everything) >= 21 and all(isinstance(n, int) for n in everything.values())
     db.execute("create role p45_reader nologin")
     db.execute("grant usage on schema public to p45_reader")
     db.execute("grant select on public.jobs to p45_reader")
     db.execute("set local role p45_reader")
     rows = livecheck.table_rows(db)
-    assert rows["jobs"] == 0 and rows["candidate_profiles"] is None      # no privilege there: unknown, and the run goes on
+    assert rows["jobs"] == everything["jobs"] and rows["candidate_profiles"] is None    # no privilege there: unknown, and the run goes on
+    assert [t for t, n in rows.items() if n is not None] == ["jobs"]
     db.execute("reset role")
-    assert all(n == 0 for n in livecheck.table_rows(db).values())
+    assert livecheck.table_rows(db) == everything
 
 
 # ---- proposal 009 on whatever the project's defaults are -------------------------------------------------------------
@@ -96,6 +99,8 @@ def test_the_committed_rollback_of_009_would_leave_the_wrong_grants_on_an_older_
     tool therefore never stages it (test_a_revert_stages_every_applied_file_and_then_its_own)."""
     if privileges.grant_model(db) != "legacy":
         pytest.skip("this profile is not the older one")
+    if int(db.execute("show server_version_num").fetchone()[0]) < 170000:
+        pytest.skip("the committed rollback names MAINTAIN, a privilege PostgreSQL 17 introduced; the live project runs 17")
     before = sorted(map(tuple, privileges.acl_snapshot(db)))
     with db.transaction():
         dbcheck.apply_sql(db, PROPOSAL_009)
@@ -120,8 +125,9 @@ def test_quiet_means_no_queued_work_and_no_live_source(db, actors):
 
 
 def test_the_data_record_holds_counts_and_digests_and_shows_what_moved(db, actors):
+    users = db.execute("select count(*)::int from auth.users").fetchone()[0]       # the two of this test, and any another test left
     before = livecheck.data_record(db)
-    assert set(before) == {"records", "rows", "auth_users", "storage_objects"} and before["auth_users"] == [[2]]
+    assert set(before) == {"records", "rows", "auth_users", "storage_objects"} and before["auth_users"] == [[users]] and users >= 2
     assert before["records"]["app_owner"][0] == 1 and len(before["records"]["app_owner"][1]) == 32
     assert "a@example.test" not in str(before) and str(actors.A) not in str(before)     # no value leaves the database
     assert livecheck.data_differences(before, livecheck.data_record(db)) == []
@@ -129,7 +135,8 @@ def test_the_data_record_holds_counts_and_digests_and_shows_what_moved(db, actor
     db.execute("select public.create_profile_version('{\"tracks\":[\"Synthetic\"]}'::jsonb)")
     actors.as_superuser()
     moved = livecheck.data_differences(before, livecheck.data_record(db))
-    assert "records of candidate_profiles changed" in moved and any(m.startswith("row count of candidate_profiles: 0 -> 1") for m in moved)
+    n = before["rows"]["candidate_profiles"]
+    assert "records of candidate_profiles changed" in moved and f"row count of candidate_profiles: {n} -> {n + 1}" in moved
     assert not any("candidate_profiles" in m or "audit_events" in m for m in livecheck.data_differences(
         before, livecheck.data_record(db), ignore_tables=("candidate_profiles", "audit_events")))
     db.execute("insert into auth.users(id, email) values (gen_random_uuid(), 'c@example.test')")

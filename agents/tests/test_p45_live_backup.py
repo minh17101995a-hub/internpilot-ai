@@ -354,6 +354,24 @@ def test_a_restore_test_is_refused_when_the_folder_is_not_a_passed_dump_of_this_
     assert not no_connection and not (tmp_path / "ev").exists()
 
 
+def test_what_a_cut_off_restore_test_left_behind_stops_the_next_one_until_it_is_cleared(tmp_path, monkeypatch, no_connection):
+    temp = tmp_path / "temp"
+    (temp / "ipb-earlier" / "data").mkdir(parents=True)
+    (temp / "ipb-earlier" / "data" / "base").write_text("restored rows")
+    (temp / "something-else").mkdir()
+    monkeypatch.setattr(lb.tempfile, "tempdir", str(temp))
+    bin17 = fake_bin(tmp_path / "17", pg_restore="17.12", initdb="17.12", pg_ctl="17.12")
+    folder = backup_folder(tmp_path)
+    (folder / lb.DUMP_FILE).write_bytes(b"not a real dump!")                       # so that the run stops right after the check
+    argv = ["restore-test", "--backup", str(folder), "--pg-bin", str(bin17), "--evidence-dir", str(tmp_path / "ev")]
+    rc, text = run(argv)
+    assert rc == 2 and "REFUSED: 1 folder(s) of an earlier restore test" in text and "--clear-leftovers" in text
+    assert (temp / "ipb-earlier").is_dir() and not (tmp_path / "ev").exists()
+    rc, text = run([*argv, "--clear-leftovers"])
+    assert rc == 1 and "REFUSED" not in text                                       # cleared, then on to the dump check
+    assert not (temp / "ipb-earlier").exists() and (temp / "something-else").is_dir()
+
+
 def test_a_dump_that_changed_after_it_was_recorded_is_not_restored(tmp_path, no_connection):
     bin17 = fake_bin(tmp_path / "17", pg_restore="17.12", initdb="17.12", pg_ctl="17.12")
     folder = backup_folder(tmp_path)

@@ -225,8 +225,9 @@ def test_the_run_reads_the_commit_and_never_the_working_files(app, tmp_path):
     assert again["failed"] == 0 and again["relations_read"] == ["jobs"], "the working file was read"
 
     with_checkout = ac.run_check(app, "HEAD", "009", app)
-    failed = [c["check"] for c in with_checkout["checks"] if not c["ok"]]
-    assert len(failed) == 1 and "no changed or untracked file" in failed[0]
+    failed = [c for c in with_checkout["checks"] if not c["ok"]]
+    assert len(failed) == 1 and "no changed or untracked file" in failed[0]["check"]
+    assert failed[0]["detail"] == "1 file(s): apps/web/src/lib/db/jobs.ts"           # which file, so the owner can act on it
 
     git(app, "commit", "-q", "-am", "the app now reads applications")
     code, text = run(["--repo", str(app), "--ref", "HEAD", "--matrix", "009", "--checkout", str(app),

@@ -346,6 +346,10 @@ def test_008_also_needs_a_current_checked_copy_of_the_stored_files(tmp_path, mon
     now["storage_objects"] = [["candidate-originals", 3, "e" * 32]]                 # a file was stored after the copy
     ok, out = decided("ok.json")
     assert not ok and "[FAIL] that copy is current" in out
+    now["storage_objects"] = {"error": "permission denied"}                         # unreadable now: never taken as equal
+    backup_file(ev.dir, "unreadable.json", data={"storage_objects": {"error": "permission denied"}})
+    ok, out = decided("unreadable.json")
+    assert not ok and "[FAIL] that copy is current" in out and "could not be read" in out
 
 
 def test_which_runs_write():

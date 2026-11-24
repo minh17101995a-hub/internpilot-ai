@@ -695,7 +695,7 @@ def checkout_state(checkout: Path, commit: str, path: str = APP_PATH) -> list[Ch
     dirty = [line for line in git(checkout, "status", "--porcelain", "--", path).splitlines() if line.strip()]
     return [("the checkout the app runs from is at the commit that was checked", head == commit, head[:12]),
             (f"it has no changed or untracked file under {path}: the app in use is exactly what git holds", not dirty,
-             f"{len(dirty)} file(s)")]
+             f"{len(dirty)} file(s)" + (": " + "; ".join(line[3:].strip() for line in dirty[:3]) if dirty else ""))]
 
 
 def run_check(repo: Path, ref: str, matrix_name: str, checkout: Path | None = None) -> dict[str, Any]:

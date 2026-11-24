@@ -6,6 +6,7 @@
         --out <a new private folder of the owner's choosing>
     python3 scripts/live_backup.py restore-test --repo-root <checkout> --backup <that folder> --pg-bin <PostgreSQL 17 bin dir>
         [--files <the folder that holds <bucket>/ sub-folders; default <that folder>/files>] [--no-files]
+        [--clear-leftovers]
 
 Both are run by the owner. The dump holds the owner's real data: it is never read, copied or uploaded by anyone
 else, and it never enters git. What may be read afterwards is the record this tool files in the evidence folder:
@@ -26,7 +27,9 @@ counts, digests, sizes, versions, times and exit codes. No name of a stored file
     exactly the tables recorded.
 
 `restore-test` (offline; nothing is contacted): the dump is restored into a throwaway PostgreSQL cluster of the same
-major version that listens on no network address, in a private temporary folder that is removed at the end. The
+major version that listens on no network address, in a private temporary folder that is removed at the end. If
+an earlier run was cut off and left such a folder behind, this one refuses to start until --clear-leftovers stops and
+removes it: restored rows never lie around unnoticed. The
 restored database must equal the record of the dump's snapshot: the table list, every row count and record digest,
 the Auth users, the stored-object records, the migration history, and in structure the schema inventory, every grant
 of every role in the dumped schemas, the default privileges, the bucket rows, the owners and the policies. It prints
@@ -379,9 +382,10 @@ def cmd_dump(a: argparse.Namespace) -> int:
         ev.finish()
         return 1
     record["finished_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+    if dump_path.is_file():
+        dump_path.chmod(0o600)                           # also what a dump that failed half-way left
     good = check("pg_dump exit 0", code == 0, f"exit {code}" + (f": {err.strip().splitlines()[-1][:200]}" if code and err.strip() else ""))
     if good and dump_path.is_file():
-        dump_path.chmod(0o600)
         listing = subprocess.run([str(pg_restore), "--list", str(dump_path)], capture_output=True, text=True, check=False, env=TOOL_ENV)
         toc = toc_summary(listing.stdout or "")
         record["dump"] = {"file": DUMP_FILE, "bytes": dump_path.stat().st_size, "sha256": sha256_file(dump_path),
@@ -418,20 +422,40 @@ class Throwaway:
     """A PostgreSQL cluster for one restore test. It listens on no network address: a Unix socket in its own private
     temporary folder is the only way in. The folder, with every restored row, is removed at the end."""
 
+    PREFIX = "ipb-"
+
     def __init__(self, pg_bin: Path):
         self.pg_bin, self.port = pg_bin, 54329
-        self.base = Path(tempfile.mkdtemp(prefix="ipb-"))
+        self.base = Path(tempfile.mkdtemp(prefix=self.PREFIX))
         self.data = self.base / "data"
         self.started = False
-        self._run("initdb", "-D", str(self.data), "-U", "restore_admin", "--auth-local=trust", "--auth-host=reject",
-                  "-E", "UTF8", "--locale=C")
-        with (self.data / "postgresql.conf").open("a", encoding="utf-8") as f:
-            f.write(f"\nlisten_addresses = ''\nunix_socket_directories = '{self.base}'\nunix_socket_permissions = 0700\n"
-                    f"port = {self.port}\nfsync = off\n")
-            for key, value in THROWAWAY_SETTINGS.items():
-                f.write(f"{key} = '{value}'\n")
-        self._run("pg_ctl", "-D", str(self.data), "-w", "-t", "60", "-l", str(self.base / "server.log"), "start")
-        self.started = True
+        try:
+            self._run("initdb", "-D", str(self.data), "-U", "restore_admin", "--auth-local=trust", "--auth-host=reject",
+                      "-E", "UTF8", "--locale=C")
+            with (self.data / "postgresql.conf").open("a", encoding="utf-8") as f:
+                f.write(f"\nlisten_addresses = ''\nunix_socket_directories = '{self.base}'\nunix_socket_permissions = 0700\n"
+                        f"port = {self.port}\nfsync = off\n")
+                for key, value in THROWAWAY_SETTINGS.items():
+                    f.write(f"{key} = '{value}'\n")
+            self._run("pg_ctl", "-D", str(self.data), "-w", "-t", "60", "-l", str(self.base / "server.log"), "start")
+            self.started = True
+        except BaseException:
+            self.remove()                               # never leave a half-made cluster behind
+            raise
+
+    @classmethod
+    def leftovers(cls) -> list[Path]:
+        """Folders of earlier restore tests that did not reach their end. They may hold restored rows."""
+        return sorted(p for p in Path(tempfile.gettempdir()).glob(f"{cls.PREFIX}*") if p.is_dir() and not p.is_symlink())
+
+    @classmethod
+    def clear(cls, pg_bin: Path) -> int:
+        """Stop and remove every leftover; returns how many are still there."""
+        for folder in cls.leftovers():
+            subprocess.run([str(pg_bin / "pg_ctl"), "-D", str(folder / "data"), "-m", "immediate", "-w", "stop"],
+                           capture_output=True, check=False, env=TOOL_ENV)
+            shutil.rmtree(folder, ignore_errors=True)
+        return len(cls.leftovers())
 
     def _run(self, name: str, *args: str) -> None:
         r = subprocess.run([str(self.pg_bin / name), *args], capture_output=True, text=True, check=False, env=TOOL_ENV)
@@ -602,6 +626,10 @@ def cmd_restore(a: argparse.Namespace) -> int:
         pg_restore, version, major = tool(pg_bin, "pg_restore")
         if major is None or major != record.get("pg_major") or any(tool(pg_bin, t)[2] != major for t in ("initdb", "pg_ctl")):
             raise TargetRefused(f"--pg-bin must hold PostgreSQL {record.get('pg_major')}: the version that wrote the dump")
+        left = len(Throwaway.leftovers())
+        if left and (not a.clear_leftovers or Throwaway.clear(pg_bin)):
+            raise TargetRefused(f"{left} folder(s) of an earlier restore test that did not finish are still in the temporary "
+                                "folder and may hold restored rows; run again with --clear-leftovers to stop and remove them first")
     except TargetRefused as e:
         say(f"REFUSED: {e}")
         return 2
@@ -713,6 +741,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--repo-root", help="the InternPilot checkout whose private/ folder holds the evidence (a live backup)")
     r.add_argument("--files", help="the folder with the downloaded stored files, one sub-folder per bucket (default: <backup>/files)")
     r.add_argument("--no-files", action="store_true", help="do not check stored files in this run; the record says so")
+    r.add_argument("--clear-leftovers", action="store_true",
+                   help="first stop and remove what an earlier restore test that was cut off left in the temporary folder")
     r.add_argument("--evidence-dir", help="rehearsal backups only, and required there")
     a = ap.parse_args(argv)
     sv.RESULTS.clear()
