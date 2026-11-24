@@ -119,7 +119,7 @@ started by hand or by a scheduler the owner sets up after review.
 
 | Step | Needs |
 |---|---|
-| Hosted storage | Proposal 007 reviewed; staging validation (section 11) passed on a disposable project; then applied to the live project on the owner's instruction, after a backup (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`) |
+| Hosted storage | Proposal 007 reviewed; staging validation (section 11) passed on a disposable project; then applied to the live project on the owner's instruction, after a backup (see `03_DATA_MODEL_AND_MIGRATION_PLAN.md`). The plan for that last step is `31_P45_LIVE_ROLLOUT_REVIEW_PLAN.md`; it is not approved |
 | Real discovery | `ENABLE_REAL_JOB_FETCH=true` on the owner's instruction; sources reviewed; a postings adapter from `jobs` rows to the daily run |
 | A schedule at 09:00 SGT | A reviewed scheduler entry on a machine that is on at that time; one supervised run first |
 | Real email | Provider, secret in a secret manager, allowlist entry, a live sender with tests, one supervised message |
@@ -232,6 +232,11 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
   - `retire --execute-retire` (owner-run): removes `staging.env`, the login files and the synthetic file folders,
     only after a passing `gone` record and a covering archive. Afterwards every staging command refuses.
   No tool deletes the Supabase project: that is the owner's act in the dashboard (docs/v2/28, section 8).
+- **After P4.4: the live project (docs/v2/31).** A review plan only, written on 24 Nov 2026 and not approved. 009,
+  007 and 008 are not applied to the live project, and no tool in this repository can target it: every staging tool
+  refuses production identifiers, by design. The plan proposes a separate live target and tool, the owner's backup
+  first, two read-only steps before any write, and one gate per migration on the instructions "EXECUTE 009 ON
+  LIVE", "EXECUTE 007 ON LIVE" and "EXECUTE 008 ON LIVE". None of that is built or run.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.
