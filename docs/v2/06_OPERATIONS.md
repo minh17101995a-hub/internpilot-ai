@@ -145,8 +145,8 @@ plan), `20_P44_GATE_D_TOOLING_REPORT.md` (the 007 gate tooling and its dry run),
 `23_P44_008_TOOLING_REPORT.md` (the 008 gate tooling, offline), `24_P44_008_COMPLETION_REPORT.md` (008 applied to
 staging), `25_P44_GATE_E_REVIEW_PLAN.md` (the G-E plan), `26_P44_GATE_E_TOOLING_REPORT.md` (the G-E tooling and each
 hosted step), `27_P44_GATE_E_COMPLETION_REPORT.md` (G-E done), `28_P44_GATE_F_REVIEW_PLAN.md` (the G-F plan:
-evidence, then deleting the staging project) and `29_P44_GATE_F_TOOLING_REPORT.md` (its tooling). Nothing here
-touches the live project.
+evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` (its tooling) and
+`30_P44_GATE_F_CLOSURE_REPORT.md` (the project deleted, 24 Nov 2026). Nothing here touches the live project.
 
 - **Targets.** Every tool that can write to a database proves its target first (`agents/src/internpilot/targets.py`).
   Local means this machine, as the server reports it. Staging means the owner's disposable project:
@@ -219,8 +219,10 @@ touches the live project.
   export (after `npm ci` there) on 127.0.0.1 with only the browser-safe settings. `scripts/ge_rehearsal.py` runs
   every G-E phase offline against `scripts/ge_emulator.py`, which runs each request inside a local database as
   Supabase's API would; status codes, Auth, signed URLs and the bucket limits are modelled there.
-- **G-F, closing the staging project (docs/v2/28 and 29).** `scripts/staging_close.py`, with `--repo-root` and
-  `--expect-ref`. Only `gone` contacts anything, and only the staging endpoints.
+- **G-F, closing the staging project (docs/v2/28 to 30).** The disposable staging project was deleted by the owner
+  on 24 Nov 2026 and the deletion confirmed. No staging project exists now: a later one starts again at G-B with a
+  new approval, and once `staging.env` is retired every staging command refuses. `scripts/staging_close.py`, with
+  `--repo-root` and `--expect-ref`: only `gone` contacts anything, and only the staging endpoints.
   - `index --out <file>`: names, sizes and SHA-256 of the evidence, for `docs/v2/P44_EVIDENCE_INDEX.json`.
   - `archive` and `bundle` (owner-run): the private archive and a `git bundle` of the branch, under
     `private/internpilot2/archive/`. The archive refuses while any file holds a secret and never takes `staging.env`.

@@ -265,3 +265,9 @@ At about 01:44 UTC the owner stated that the staging project was deleted, and ga
 
 **Next:** the owner reads the project list. Then either the deletion is done with the four checks of plan 28,
 section 8, or `gone` is run again. The local clean-up waits for a passing `gone`.
+
+## 12. Pointer, 24 Nov 2026: the deletion is confirmed
+
+Three more `gone` runs followed. The fourth, at 01:56:44 UTC, passed 11 of 11: the pooler no longer knows the tenant,
+and the API host answers HTTP 410, "Project removed." The evidence, the clean-up and what remains are in
+`30_P44_GATE_F_CLOSURE_REPORT.md`.

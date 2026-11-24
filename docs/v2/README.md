@@ -34,6 +34,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [27_P44_GATE_E_COMPLETION_REPORT.md](27_P44_GATE_E_COMPLETION_REPORT.md) | P4.4 Gate E done: every hosted run (preflight 82/82, write runs 229/229 and 226/226, status 78/78), what it showed, the end state on staging, the browser part and its traces, agreement with the rehearsal, findings, open items |
 | [28_P44_GATE_F_REVIEW_PLAN.md](28_P44_GATE_F_REVIEW_PLAN.md) | P4.4 plan for Gate F (save the evidence, delete the staging project): starting point, findings, what saving the evidence means, design options, tooling, gate procedure, the deletion checklist, risks, owner checklist |
 | [29_P44_GATE_F_TOOLING_REPORT.md](29_P44_GATE_F_TOOLING_REPORT.md) | P4.4 tooling for Gate F (offline): the six commands of `staging_close.py`, their safeguards, the evidence index, test results, the exports, the next steps in order with their commands |
+| [30_P44_GATE_F_CLOSURE_REPORT.md](30_P44_GATE_F_CLOSURE_REPORT.md) | P4.4 Gate F closure: the staging project is deleted and the deletion confirmed (identity, the four checks, "Project removed"), the live project outside the scope, what is saved, the local clean-up, P4.4 in one table, what remains before live use |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
