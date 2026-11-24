@@ -297,10 +297,12 @@ the owner's Terminal, on its own go-ahead. None is approved yet.
 - **During and after a push.** The tool's own session is read-only; the CLI writes in its own. A statement of the
   pushed file that waits more than 30 seconds for a lock is cancelled, and its one transaction rolls back. When the
   CLI is stopped (a timeout, Ctrl-C) or a push ends badly, the push's own server session is ended first: the CLI
-  sends a migration in one go, so that session could otherwise finish it later. Then the CLI is stopped with every
-  process it started. "Not committed" is concluded only when no other session of the connecting role is busy;
-  otherwise the outcome stays unknown. An intent record is filed before every push, and the run's
-  record is written whatever ends it. A push of unknown outcome means STOP and exit code 3: `validate-NNN`, named
+  sends a migration in one go, so that session could otherwise finish it later. If the tool's own connection is gone
+  at that moment, a new one, proven like the first (the approved endpoint, the application's own database, the bound
+  fingerprint) and read-only, ends the session; if none can be opened, the outcome stays unknown. A push that writes
+  cannot start without this step. Then the CLI is stopped with every process it started. "Not committed" is
+  concluded only when no other session of the connecting role is busy; otherwise the outcome stays unknown. An
+  intent record is filed before every push, and the run's record is written whatever ends it. A push of unknown outcome means STOP and exit code 3: `validate-NNN`, named
   with either record, finds out from the history; for a revert, the same revert run again as a dry run. Nothing
   retries, resets or rolls back by itself.
 - **The backup.** `scripts/live_backup.py dump` (one read-only transaction, then `pg_dump` 17 with that transaction's

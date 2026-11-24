@@ -1,18 +1,21 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
-24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `61db6d8`, the last of seventeen from `1bd0cfc`; this
+24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `a3be365`, the last of eighteen from `1bd0cfc`; this
 report is in the docs commits that follow. Offline only: no hosted connection was opened, to the live project or
 anywhere else. Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live
 project.
 
-**Decision: L1 IS BUILT AND REVIEWED; READY FOR GATE L2, PENDING THE OWNER'S GO-AHEAD.** The P4.4 session's
-independent review found nothing that blocks L2 to L5. The one finding that blocked L6 is fixed, and the owner
-decided on every finding (section 14.5). L2 itself is not approved and was not run.
+**Decision: L1 IS BUILT. GATE L2 IS ON HOLD UNTIL THE REVIEWER HAS CHECKED THE FIX; THEN IT NEEDS THE OWNER'S
+GO-AHEAD.** The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed,
+and so is the case the reviewer added to it: the tool's own connection gone when the push's session must be ended
+(sections 14.5 and 14.6). The owner decided that the findings are fixed before L2. The reviewer checks the fix
+from its own copy, and until that check is back no L2 command is prepared (section 11). L2 itself is not approved
+and was not run.
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
-eight decisions on the interim review and the documentation reading (section 14), and for the final review
-(section 14.5).*
+eight decisions on the interim review and the documentation reading (section 14), for the final review
+(section 14.5), and for the case the reviewer added (section 14.6).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -52,12 +55,12 @@ offline tooling of the plan's section 9.
 | Rehearsal | Built: every command through the pinned CLI on a cluster with the older grants and synthetic rows; the refusals; pushes made to fail; each revert; the model check of L4 | `scripts/live_rehearsal.py` |
 | Backup helpers | Built: the dump, its record, the restore test, the check of the owner's copy of the stored files | `scripts/live_backup.py` |
 | The app in use against the 009 matrix | Built, and required by the 009 phase itself | `scripts/live_app_check.py` |
-| Tests | 115 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
+| Tests | 116 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
 | Not changed | Confirmed by git: from `77b2da1` to the code commit, 13 code and test files were added and none that existed was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were | |
 
 ## 3. The commands
 
-Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`, code `61db6d8`). "Read-only"
+Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`, code `a3be365`). "Read-only"
 means a session the server itself keeps read-only; since the eight decisions, the tool's own session is read-only
 during executions too, and the CLI writes in its own. On the live project every command of this table asks for a
 terminal (section 4, line 0).
@@ -110,6 +113,11 @@ every line below, and the tool checks each one.
 - **Nothing keeps running unseen, on the server either.** The CLI sends a migration in one go, so its server session
   could finish it alone after the CLI is gone. When the CLI is stopped (a timeout, Ctrl-C) or a push ends badly, the
   push's server session is ended first, then the CLI and every process it started are stopped.
+  - If the tool's own connection is gone at that moment, a new one ends the session. It is proven first exactly like
+    the first one (the approved endpoint, the application's own database, the bound fingerprint), and it is
+    read-only.
+  - If no such connection can be opened, nothing is ended and the outcome stays unknown.
+  - A push that writes cannot start without this step.
 - **"Not committed" only when certain.** It needs the history to lack the migration and no other session of the
   connecting role to be busy. Otherwise the outcome stays unknown.
 - **A record whatever happens.** An intent record is filed before the push. The run's own record is written whatever
@@ -160,22 +168,22 @@ the owner's own stays a rule for whoever runs the tools; the code cannot enforce
 Python 3.14.6, PostgreSQL 17.12 and 16.15, pinned Supabase CLI 2.122.0 from the local cache, telemetry off. Clean
 environment, no cache written, temporary files in a scratch folder outside the repository.
 
-All numbers below are from runs on the code commit `61db6d8`.
+All numbers below are from runs on the code commit `a3be365`.
 
 | What | Result |
 |---|---|
-| The whole worker suite, PostgreSQL 17.12, the older grants | **1150 passed, 35 skipped, 0 failed** |
-| The same without the database tests | 837 passed, 16 skipped |
+| The whole worker suite, PostgreSQL 17.12, the older grants | **1151 passed, 35 skipped, 0 failed** |
+| The same without the database tests | 838 passed, 16 skipped |
 | Database tests, 17.12, the older grants plus 009 | 329 passed, 3 skipped |
 | Database tests, 17.12, the 2026 grants plus 009 | 329 passed, 3 skipped |
 | Database tests, PostgreSQL 16.15, the older grants | 307 passed, 25 skipped |
 | Database tests, 17.12, the 2026 grants **without** 009 | 293 passed, 19 skipped, **20 failed**: see below |
-| The 115 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
-| Rehearsal, profile `legacy` | 108 of 108 |
-| Rehearsal, profile `legacy-functions` | 108 of 108 |
-| Rehearsal, `legacy-functions`, locale `C.UTF-8` | 108 of 108 |
-| Rehearsal, profile `mixed` (older grants, the new defaults of 30 Oct 2026) | 108 of 108 |
-| Rehearsal, `--model` built from the `mixed` run's recorded inventory (the L4 situation) | 108 of 108 |
+| The 116 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
+| Rehearsal, profile `legacy` | 110 of 110 |
+| Rehearsal, profile `legacy-functions` | 110 of 110 |
+| Rehearsal, `legacy-functions`, locale `C.UTF-8` | 110 of 110 |
+| Rehearsal, profile `mixed` (older grants, the new defaults of 30 Oct 2026) | 110 of 110 |
+| Rehearsal, `--model` built from the `mixed` run's recorded inventory (the L4 situation) | 110 of 110 |
 | `ruff` on the 13 new files | clean |
 | `mypy`, project settings, on the two new modules | clean |
 | `mypy` on the five new scripts | no finding of their own. It reports only the older ones of two modules they import, which this work did not touch: 3 in `staging_validate.py`, 12 in `gc0_rehearsal.py` |
@@ -184,7 +192,7 @@ All numbers below are from runs on the code commit `61db6d8`.
 
   | Suite | At `77b2da1` | Now | Difference |
   |---|---|---|---|
-  | Without the database tests | 740 passed, 16 skipped | 837 passed, 16 skipped | the 97 new offline tests |
+  | Without the database tests | 740 passed, 16 skipped | 838 passed, 16 skipped | the 98 new offline tests |
   | Database tests, 2026 grants plus 009 | 312 passed, 2 skipped | 329 passed, 3 skipped | the 18 new database tests, one of which skips there |
   | Database tests, 2026 grants without 009 | 276 passed, 18 skipped, 20 failed | 293 passed, 19 skipped, 20 failed | the same 18; the same 20 failures |
 
@@ -195,7 +203,8 @@ All numbers below are from runs on the code commit `61db6d8`.
   section 9.
 - **What the rehearsal drives:** every command of section 3 through the pinned CLI over TLS with `verify-full`, as a
   `postgres` that is not a superuser, on a database with synthetic rows, an Auth user and stored-object records.
-- **More than half of its 108 steps are refusals and failures made on purpose** (59 of them):
+- **More than half of its 110 steps are refusals and failures made on purpose** (60 of them; the new one is the run
+  whose own connection drops):
   - a wrong or missing reference, fingerprint, phrase, backup record or rollback digest;
   - a staging marker, or an object of another owner;
   - an app outside the matrix;
@@ -203,7 +212,8 @@ All numbers below are from runs on the code commit `61db6d8`.
   - a table the role may not read, or row-level security that would stop the dump;
   - a backup that no longer holds the data there is now;
   - a lock or a writing transaction held when the push is due, and a lock taken just as it starts;
-  - runs cut off before and after their commit, and pushes stopped while they wait for a lock.
+  - runs cut off before and after their commit, and pushes stopped while they wait for a lock: by the timeout, by
+    Ctrl-C, and by the tool's own connection dropping.
 - **Each revert was executed** in reverse order (008, 007, 009), and the state after it compared with the state
   before the gate: schema inventory, exact grants, default privileges, everything outside `public`, buckets,
   rows, users and stored objects.
@@ -252,7 +262,8 @@ All numbers below are from runs on the code commit `61db6d8`.
 - **The watchdog through the pooler.** The push's session is recognised by the statement it runs, not by its client
   name, which a pooler may change. The cancel, and the end of a stopped push's session, go from the tool's own
   session, as the same role, to the server. Not tried through Supabase's pooler. If the end of a session fails there,
-  the tool says so and the outcome stays unknown.
+  the tool says so and the outcome stays unknown. If the tool's own connection has dropped, the session is ended over
+  a new one, proven like the first; that was not tried through the pooler either.
 - **How often Supabase's own services write at the moment of a push.** The check right before the push refuses
   while any other writing transaction has lasted more than a second, whatever role runs it. Locally there are none.
   On the live project an occasional refusal is possible, and a retry is the owner's decision.
@@ -275,6 +286,10 @@ All numbers below are from runs on the code commit `61db6d8`.
 - **Another session of the same role keeps an outcome open.** That includes a query in the dashboard's SQL editor,
   which runs as `postgres`. While one is busy, a push is refused, and `validate-NNN` will not settle an unknown
   outcome until it has ended.
+- **A dropped connection with no way back.** The tool's own connection may drop while no new one can be proven: the
+  network is down, or the server is not the approved one. Then the push's session is not ended, and it may still
+  commit once its lock is let go. The outcome is unknown: STOP, exit 3. `validate-NNN` settles it, and waits while
+  any session of the role is busy (section 14.6, case C of the probe).
 - **The look at the app after 009** spoils that day's backup only if a document is downloaded: the download logs an
   event. Then a new backup is needed before 007.
 - **The evidence of the app check holds the path of the owner's checkout.** It stays in the private evidence folder.
@@ -285,15 +300,15 @@ All numbers below are from runs on the code commit `61db6d8`.
 
 ## 10. The export
 
-`build/p44-gate-d-tooling/build/p45-live-tools/61db6d8` under the main checkout's folder, on this Mac. Both `build/`
+`build/p44-gate-d-tooling/build/p45-live-tools/a3be365` under the main checkout's folder, on this Mac. Both `build/`
 folders are git-ignored. It lies inside this branch's own work folder, so nothing was written into the main checkout
 itself.
 
 | Check | Result |
 |---|---|
-| Files | 499, byte-identical to the code commit `61db6d8`: content and file modes, none missing, none extra |
+| Files | 499, byte-identical to the code commit `a3be365`: content and file modes, none missing, none extra |
 | Env files and private data | none, apart from the committed `.env.example`, whose secret keys are empty |
-| The four offline P4.5 test files, run from the export | 97 passed |
+| The four offline P4.5 test files, run from the export | 98 passed |
 | `--help` of the five scripts, run from the export | each exits 0 |
 | Where the code loads from | the export, scripts and `internpilot` package alike |
 | The app check started from the export | `p3/eligibility-scoring` against 009: 8 of 8 |
@@ -301,12 +316,16 @@ itself.
 | After these runs | still byte-identical; no cache file was written into it |
 
 The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far. The earlier
-exports of `ba9b9f3`, `8feac09`, `fefd537` and `cf5db8c` were removed.
+exports of `ba9b9f3`, `8feac09`, `fefd537`, `cf5db8c` and `61db6d8` were removed.
 
 ## 11. The package for gate L2 (prepared; not approved; not run)
 
-**Run nothing of this section before your go-ahead for L2.** The independent review is complete and its findings
-are settled (section 14.5). The commands are valid only for the export named in them.
+**On hold: run nothing of this section.**
+- The commands below were written for the export of `61db6d8`. That export was removed when `a3be365` replaced it,
+  so as they stand they would fail.
+- The owner decided that the review's findings are fixed before L2. The reviewer checks the fix from its own copy
+  (section 14.6). Until that check is back, no L2 command is prepared.
+- Afterwards this section is rewritten for the code commit that was checked, and L2 still needs your go-ahead.
 
 L2 is two things: the live target, made and approved by the owner on this Mac, and the first contact, one
 read-only transaction. Nothing below was run. The pre-connection checks could not be tried against the real files:
@@ -368,7 +387,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" bind-fingerprint
 
 | Gate | Who | Needs |
 |---|---|---|
-| L2 | the owner | a go-ahead for L2; section 11 |
+| L2 | the owner | the reviewer's check of the fix (section 14.6); then a go-ahead for L2; section 11, rewritten for the checked commit |
 | L3 `inventory` | the owner | its own go-ahead; the bound fingerprint |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
@@ -460,3 +479,40 @@ needed a change.
 Found while fixing finding 1: inside an open transaction, PostgreSQL keeps showing `pg_stat_activity` as it was at
 its first read. The tool's gate phases run without an open transaction, but the busy check now drops that cached view
 before every read. An older database test of mine had passed only because of it, and was corrected.
+
+### 14.6 The case the reviewer added, and its fix (24 Nov 2026)
+
+The owner answered "Yes, fix them first" to the P4.4 session's box "Have the builder fix the findings before L2?"
+(relayed by that session). That covers finding 1, parts a to d, and finding 2 (section 14.5). The reviewer added one
+case to finding 1: *if the tool's own connection is gone when it has to end the push's session (a dropped connection
+is one of the paths), it needs a new one, or it reports "unknown".* Before this fix the tool did report unknown,
+which was honest, but nothing ended the push's session, and that session could still commit later.
+
+| What | Now (`a3be365`) |
+|---|---|
+| The tool's own connection is gone when the push's session must be ended | A new connection ends it. It is proven first exactly like the first one: the approved endpoint over TLS (or this machine, in a rehearsal), the application's own database with its one owner row and its history, and the server fingerprint the approval binds. It is read-only. The record says so (`push_sessions_ended_over_a_new_connection`) |
+| No new connection can be opened, or it reaches another server | Nothing is ended. The outcome stays unknown: STOP, exit 3. `validate-NNN` settles it, and waits while any session of the role is busy |
+| A push that writes, started without the step that ends its session | Refused before the CLI starts |
+| The CLI's timeout message | Says only what was done. Without that step it no longer claims that the server session was ended |
+
+It is shown three ways.
+- **The rehearsal.** A new step ends the tool's own session from another session while the push waits for a lock.
+  The run says STOP and exits with 3, the push's session was ended over a new connection, and 009 does not land once
+  the lock is let go. Then `validate-009`, named with that run's record, settles it: not committed.
+- **Offline tests.** The fallback, an unreachable server, no way to reconnect, another server; the guard; the
+  message with and without the step.
+- **A local probe** built on the reviewer's `orphan_tool_probe.py`, with the tool's own wiring added. It was run
+  against the export of `a3be365` on PostgreSQL 17.12 and 16.15, with the same result on both. The probe and its
+  output are in the side sessions' notes folder (`p45-L1-fix-probe.py`, `p45-L1-fix-probe-output.txt`).
+
+| Case of the probe | The push's session after the stop | Committed once the lock is let go |
+|---|---|---|
+| A. The tool's timeout stops the CLI while the push waits | ended | no |
+| B. The tool's own connection drops while the push waits | ended, over a new connection | no |
+| C. As B, but no new connection can be proven (a wrong fingerprint) | still there; the outcome is unknown | **yes**: what `validate-NNN` is for |
+| D. The reviewer's original call: the CLI runner without the step that ends the session | still there | **yes**, as the reviewer showed. The tool never pushes that way (E) |
+| E. A push that writes, without that step | refused before the CLI starts | n/a |
+
+The reviewer's own `orphan_tool_probe.py`, unchanged and run against the same export, gives the result of case D: it
+calls the CLI runner without the step that ends the session. Its timeout message now says that no such step was
+given. Its other probe, `orphan_probe.py`, exercises PostgreSQL alone, so no change to the tool can alter its result.

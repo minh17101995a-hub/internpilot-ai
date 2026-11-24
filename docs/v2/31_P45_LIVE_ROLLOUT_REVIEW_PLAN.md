@@ -609,3 +609,16 @@ answered "Yes, fix both" to the two that needed a change. Report 32, section 14.
 | 2 | **Correction to 15.5, item 6.** With `--model` the recorded grants are copied in, so the L4 check is true for them by construction | It shows that the model is the recorded picture, not that the defaults explain the grants |
 | 3 | **For the owner's look after 009** (no change). Opening pages writes nothing; downloading a document logs an event | If a document is downloaded during the look, a new backup is needed before 007 |
 | 4 | The documentation facts were not verified by the reviewer (no change) | No tool depends on them; L3 measures |
+
+### 15.7 The case the reviewer added to finding 1, and its fix (24 Nov 2026)
+
+The owner decided that the review's findings are fixed before L2 ("Yes, fix them first", relayed by the P4.4
+session). The reviewer added one case to finding 1: the tool's own connection may be what is gone when the push's
+session must be ended.
+- **Now** a new connection ends that session. It is proven like the first one: the approved endpoint, the
+  application's own database, the bound fingerprint. It is read-only.
+- **If none can be opened,** the outcome stays unknown, and `validate-NNN` settles it.
+- **A push that writes cannot start** without the step that ends its session.
+
+Report 32, section 14.6, has the details. **L2 waits for the reviewer's check of this fix, then for the owner's
+go-ahead.**
