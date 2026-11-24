@@ -198,3 +198,43 @@ The owner gave the go-ahead for both and reported both done. Read from the files
 | The index is committed | done, with this addendum |
 | The first archive verifies against the index | waits for the owner's `archive` |
 | The bundle verifies | waits for the owner's `bundle` |
+
+## 10. Addendum 2, 24 Nov 2026: step 4, the first archive and the bundle (owner-run)
+
+| When (UTC) | File, under `private/internpilot2/archive/` | Size | Mode |
+|---|---|---|---|
+| 01:41:16 | `p44_staging_20261124T014116Z.tar.gz`, with its `.sha256` | 299,796 bytes | 600 |
+| 01:41:25 | `p44_branch_20261124T014125Z.bundle`, with its `.sha256` | 3,754,784 bytes | 600 |
+
+The folder has mode 700. Checked afterwards, read-only:
+
+- **`verify`, against the index committed in `ee467af`: 9 of 9.**
+  - The archive equals its recorded SHA-256 (`77a0f5673e51…`).
+  - It holds only `evidence/`, `config/`, `INDEX.json` and `README.txt`, and no env or login file.
+  - All 39 evidence files and both config files of the index are in it, byte for byte, and nothing else.
+  - The index inside it equals the committed one.
+  - Nothing in it has the shape of a secret.
+  - The bundle equals its SHA-256 (`003893898941…`), and git accepts it as a complete bundle.
+- **Independently of the tool:**
+  - the 39 evidence files and the 2 config files in the archive equal the files on disk, name by name and byte by
+    byte;
+  - no entry holds a secret by value (6 values) or by shape;
+  - the archive's headers carry no account name;
+  - the bundle's only head is this branch at `ee467af`, the head at that moment.
+- **Nothing else changed** under `private/`: the four files above are the only new ones since the final record.
+
+**Decision: READY TO DELETE.**
+
+| Condition | State |
+|---|---|
+| The final record passed and equals the recorded end state | done (section 9) |
+| The index is committed | done (`ee467af`) |
+| The first archive verifies against the index | done |
+| The bundle verifies | done |
+
+- **Still the owner's, before deleting:** a second copy of the two files and their `.sha256` files, in a place of the
+  owner's choosing. If that place is reachable from the Mac, `verify --archive <path>` checks the copy.
+- **The deletion** is the owner's own act in the dashboard, with the four checks of plan 28, section 8. No tool here
+  performs it, and none can see the dashboard or the live project.
+- **Afterwards,** on the owner's go-ahead: `gone` (11 checks expected), then `retire`.
+- **Later commits are not in this bundle,** this addendum included. Step 8 writes the final one.
