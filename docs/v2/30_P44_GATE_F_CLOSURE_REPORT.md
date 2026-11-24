@@ -248,3 +248,21 @@ Read from the files afterwards:
 - a second copy of the final archive and bundle with their checksum files, on another medium;
 - a look at the dashboard: `internpilot-dev` is still listed;
 - the decisions of section 9, the first being whether and how to plan the live project.
+
+## 13. Note, 24 Nov 2026: the optional bundle run was made
+
+| When (UTC) | Step (local) | Result | File |
+|---|---|---|---|
+| 02:18:20 | `bundle`, a third time | written; `verify` 2 of 2 | `p44_branch_20261124T021820Z.bundle` |
+
+- **It holds this branch at `5b109ad`,** the commit of the closing addendum. The P4.4 record is now complete in
+  bundle form: reports 11 to 30, all tooling and the final index.
+- **Checked afterwards, offline:** `verify` passes 9 of 9 for the final archive and this bundle, and all five
+  checksum files match.
+- **The archive folder now holds** two archives, three bundles and five checksum files. The table in section 12 was
+  written before this run.
+- **Found on disk, not reported.** The command had been offered to the owner as optional. The file's name and time
+  are the trace; the run was not announced in the conversation.
+- **Written after that bundle, and in the repository only:** this note, and the P4.5 review plan
+  (`31_P45_LIVE_ROLLOUT_REVIEW_PLAN.md`, commit `d984f74`), which was written in a separate planning session and is
+  not approved. No further bundle is needed for P4.4.
