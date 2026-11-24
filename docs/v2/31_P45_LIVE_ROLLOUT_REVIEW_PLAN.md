@@ -633,3 +633,10 @@ L2 still needs the owner's go-ahead, and nothing is prepared for it until then.
 - **A note.** The pinned CLI looks up its latest version on GitHub whenever it runs, even with `DO_NOT_TRACK=1`.
 
 Report 32, section 14.7, has the details.
+
+### 15.9 The point before L6, fixed (25 Nov 2026)
+
+The owner said "Yes, fix it now" to the point of 15.8. In `79aeb9d` a revert's dry run, which is how a revert of
+unknown outcome is settled, says "not settled yet" while another session of the connecting role is busy, as
+`validate-NNN` does. It is run again once that session has ended. Report 32, section 14.8, has the details. The
+reviewer has not checked that commit yet.

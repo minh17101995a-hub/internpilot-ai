@@ -1,22 +1,23 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
-24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `a3be365`, the last of eighteen from `1bd0cfc`; this
+24-25 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `79aeb9d`, the last of nineteen from `1bd0cfc`; this
 report is in the docs commits that follow. Offline only: no connection was opened to the live project or to any
 Supabase project. The one outside contact is the pinned CLI's own lookup of its latest version on GitHub (section
 13). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT AND THE FIX IS CHECKED: NOTHING BLOCKS L2. L2 NEEDS THE OWNER'S GO-AHEAD, WHICH HAS NOT
-BEEN GIVEN.** The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed,
+**Decision: L1 IS BUILT AND THE FIX IS CHECKED: NOTHING BLOCKS L2. THE L2 COMMANDS ARE PREPARED (SECTION 11); THE
+OWNER RUNS THEM WHEN THEY CHOOSE.** The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed,
 and so is the case the reviewer added to it: the tool's own connection gone when the push's session must be ended
 (sections 14.5 and 14.6). The reviewer checked the fix from its own copy (section 14.7). It raised one more point,
-to be fixed before L6: how a revert's dry run reads an unknown outcome. Nothing is prepared for L2 until the owner
-says so (section 11). L2 itself is not approved and was not run.
+to be fixed before L6: how a revert's dry run reads an unknown outcome. The owner said "Yes, fix it now", and it is
+fixed in `79aeb9d` (section 14.8); the reviewer has not checked that commit yet. At the owner's "Yes, prepare L2",
+section 11 holds the L2 commands for the export of `79aeb9d`. Nothing of L2 was run.
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
 eight decisions on the interim review and the documentation reading (section 14), for the final review
-(section 14.5), for the case the reviewer added (section 14.6), and for the reviewer's check of the fix
-(section 14.7).*
+(section 14.5), for the case the reviewer added (section 14.6), for the reviewer's check of the fix
+(section 14.7), and for the point it raised before L6 (section 14.8, 25 Nov).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -56,12 +57,12 @@ offline tooling of the plan's section 9.
 | Rehearsal | Built: every command through the pinned CLI on a cluster with the older grants and synthetic rows; the refusals; pushes made to fail; each revert; the model check of L4 | `scripts/live_rehearsal.py` |
 | Backup helpers | Built: the dump, its record, the restore test, the check of the owner's copy of the stored files | `scripts/live_backup.py` |
 | The app in use against the 009 matrix | Built, and required by the 009 phase itself | `scripts/live_app_check.py` |
-| Tests | 116 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
+| Tests | 117 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
 | Not changed | Confirmed by git: from `77b2da1` to the code commit, 13 code and test files were added and none that existed was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were | |
 
 ## 3. The commands
 
-Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`, code `a3be365`). "Read-only"
+Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`, code `79aeb9d`). "Read-only"
 means a session the server itself keeps read-only; since the eight decisions, the tool's own session is read-only
 during executions too, and the CLI writes in its own. On the live project every command of this table asks for a
 terminal (section 4, line 0).
@@ -74,11 +75,11 @@ terminal (section 4, line 0).
 | `--phase migrate-009` | read-only | Dry run: entry state, the app in use, the generated rollback, exactly 009 pending | 40 |
 | `--phase migrate-009 --execute-009` | the CLI writes: one transaction | The checks again, the phrase, the checks right before the push, the watched push, every post-check | 105 |
 | `--phase validate-009` | read-only | The post-checks again, from the record of the execution | 23 |
-| `--phase revert-009` | read-only; with `--execute-revert-009` the CLI writes, one transaction | The generated rollback as a new migration | 18; 40 |
+| `--phase revert-009` | read-only; with `--execute-revert-009` the CLI writes, one transaction | The generated rollback as a new migration | 19; 40 |
 | `--phase preflight-007`, `migrate-007`, `--execute-007`, `validate-007` | as for 009 | The same for the 2.0 pipeline tables | 21; 24; 105; 56 |
-| `--phase revert-007` | as for 009 | `007_rollback` as a new migration; the six tables are exported first | 18; 41 |
+| `--phase revert-007` | as for 009 | `007_rollback` as a new migration; the six tables are exported first | 19; 41 |
 | `--phase preflight-008`, `migrate-008`, `--execute-008`, `validate-008` | as for 009 | The same for upload verification. In the rehearsal the execution is cut off on purpose right after its commit; `validate-008` then finds out | 26; 28; cut off; 31 |
-| `--phase revert-008` | as for 009 | `008_rollback` as a new migration. In the rehearsal its execution is cut off on purpose; the same revert as a dry run finds out | 17; cut off; 10 |
+| `--phase revert-008` | as for 009 | `008_rollback` as a new migration. In the rehearsal its execution is cut off on purpose; the same revert as a dry run finds out | 18; cut off; 10 |
 | `live_backup.py dump` | one REPEATABLE READ, READ ONLY transaction, then `pg_dump` with its snapshot | The backup and its record; first the tables it could not read and those where row-level security would stop it | 12 |
 | `live_backup.py restore-test` | none: offline | The dump restored into a throwaway cluster and compared with the record; the copy of the stored files | 12 |
 | `live_app_check.py --ref <branch> --matrix 009` | none: git objects only | The app's statements against the matrix | 8 (11 with `--checkout`) |
@@ -125,7 +126,8 @@ every line below, and the tool checks each one.
   ends the run.
 - **An unknown outcome stops everything.** When the push may or may not have committed, the tool says STOP and exits
   with code 3. `validate-NNN`, named with either record, finds out from the history. For a revert, the same revert
-  run again without its execute flag does that.
+  run again without its execute flag does that. Neither reads "not in the history" as "not committed" while another
+  session of the connecting role is busy: both then say "not settled yet", and are run again once it has ended.
 - **Nothing retries, resets, repairs or rolls back by itself.**
 
 ## 5. What L1 found, and what was done about it
@@ -169,22 +171,22 @@ the owner's own stays a rule for whoever runs the tools; the code cannot enforce
 Python 3.14.6, PostgreSQL 17.12 and 16.15, pinned Supabase CLI 2.122.0 from the local cache, telemetry off. Clean
 environment, no cache written, temporary files in a scratch folder outside the repository.
 
-All numbers below are from runs on the code commit `a3be365`.
+All numbers below are from runs on the code commit `79aeb9d`.
 
 | What | Result |
 |---|---|
-| The whole worker suite, PostgreSQL 17.12, the older grants | **1151 passed, 35 skipped, 0 failed** |
-| The same without the database tests | 838 passed, 16 skipped |
+| The whole worker suite, PostgreSQL 17.12, the older grants | **1152 passed, 35 skipped, 0 failed** |
+| The same without the database tests | 839 passed, 16 skipped |
 | Database tests, 17.12, the older grants plus 009 | 329 passed, 3 skipped |
 | Database tests, 17.12, the 2026 grants plus 009 | 329 passed, 3 skipped |
 | Database tests, PostgreSQL 16.15, the older grants | 307 passed, 25 skipped |
 | Database tests, 17.12, the 2026 grants **without** 009 | 293 passed, 19 skipped, **20 failed**: see below |
-| The 116 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
-| Rehearsal, profile `legacy` | 110 of 110 |
-| Rehearsal, profile `legacy-functions` | 110 of 110 |
-| Rehearsal, `legacy-functions`, locale `C.UTF-8` | 110 of 110 |
-| Rehearsal, profile `mixed` (older grants, the new defaults of 30 Oct 2026) | 110 of 110 |
-| Rehearsal, `--model` built from the `mixed` run's recorded inventory (the L4 situation) | 110 of 110 |
+| The 117 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
+| Rehearsal, profile `legacy` | 113 of 113 |
+| Rehearsal, profile `legacy-functions` | 113 of 113 |
+| Rehearsal, `legacy-functions`, locale `C.UTF-8` | 113 of 113 |
+| Rehearsal, profile `mixed` (older grants, the new defaults of 30 Oct 2026) | 113 of 113 |
+| Rehearsal, `--model` built from the `mixed` run's recorded inventory (the L4 situation) | 113 of 113 |
 | `ruff` on the 13 new files | clean |
 | `mypy`, project settings, on the two new modules | clean |
 | `mypy` on the five new scripts | no finding of their own. It reports only the older ones of two modules they import, which this work did not touch: 3 in `staging_validate.py`, 12 in `gc0_rehearsal.py` |
@@ -193,7 +195,7 @@ All numbers below are from runs on the code commit `a3be365`.
 
   | Suite | At `77b2da1` | Now | Difference |
   |---|---|---|---|
-  | Without the database tests | 740 passed, 16 skipped | 838 passed, 16 skipped | the 98 new offline tests |
+  | Without the database tests | 740 passed, 16 skipped | 839 passed, 16 skipped | the 99 new offline tests |
   | Database tests, 2026 grants plus 009 | 312 passed, 2 skipped | 329 passed, 3 skipped | the 18 new database tests, one of which skips there |
   | Database tests, 2026 grants without 009 | 276 passed, 18 skipped, 20 failed | 293 passed, 19 skipped, 20 failed | the same 18; the same 20 failures |
 
@@ -204,8 +206,8 @@ All numbers below are from runs on the code commit `a3be365`.
   section 9.
 - **What the rehearsal drives:** every command of section 3 through the pinned CLI over TLS with `verify-full`, as a
   `postgres` that is not a superuser, on a database with synthetic rows, an Auth user and stored-object records.
-- **More than half of its 110 steps are refusals and failures made on purpose** (60 of them; the new one is the run
-  whose own connection drops):
+- **More than half of its 113 steps are refusals and failures made on purpose** (62 of them; the newest are the
+  revert left waiting with no way to end it, and its dry run while it waits):
   - a wrong or missing reference, fingerprint, phrase, backup record or rollback digest;
   - a staging marker, or an object of another owner;
   - an app outside the matrix;
@@ -214,7 +216,8 @@ All numbers below are from runs on the code commit `a3be365`.
   - a backup that no longer holds the data there is now;
   - a lock or a writing transaction held when the push is due, and a lock taken just as it starts;
   - runs cut off before and after their commit, and pushes stopped while they wait for a lock: by the timeout, by
-    Ctrl-C, and by the tool's own connection dropping.
+    Ctrl-C, and by the tool's own connection dropping;
+  - a revert left waiting with nobody able to end it, whose dry run then says "not settled yet".
 - **Each revert was executed** in reverse order (008, 007, 009), and the state after it compared with the state
   before the gate: schema inventory, exact grants, default privileges, everything outside `public`, buckets,
   rows, users and stored objects.
@@ -285,13 +288,11 @@ All numbers below are from runs on the code commit `a3be365`.
   is the owner's.
 - **The terminal rule is a guard, not a barrier** (section 5, row 10).
 - **Another session of the same role keeps an outcome open.** That includes a query in the dashboard's SQL editor,
-  which runs as `postgres`. While one is busy, a push is refused, and `validate-NNN` will not settle an unknown
-  outcome until it has ended.
+  which runs as `postgres`. While one is busy, a push is refused, and neither `validate-NNN` nor a revert's dry run
+  will settle an unknown outcome until it has ended.
 - **A push whose waiting statement is not one of the file's** (for example one the CLI adds itself) is not
   recognised as the push's: its session is not ended, and the outcome stays unknown until `validate-NNN` settles it.
   The reviewer's probe showed exactly that, and that such a push may commit later (section 14.7).
-- **A revert's dry run reads "pending" without checking for busy sessions** (to fix before L6, section 14.7). Until
-  then, a revert of unknown outcome counts as not committed only when no other session of the role is busy.
 - **A dropped connection with no way back.** The tool's own connection may drop while no new one can be proven: the
   network is down, or the server is not the approved one. Then the push's session is not ended, and it may still
   commit once its lock is let go. The outcome is unknown: STOP, exit 3. `validate-NNN` settles it, and waits while
@@ -306,98 +307,164 @@ All numbers below are from runs on the code commit `a3be365`.
 
 ## 10. The export
 
-`build/p44-gate-d-tooling/build/p45-live-tools/a3be365` under the main checkout's folder, on this Mac. Both `build/`
+`build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d` under the main checkout's folder, on this Mac. Both `build/`
 folders are git-ignored. It lies inside this branch's own work folder, so nothing was written into the main checkout
 itself.
 
 | Check | Result |
 |---|---|
-| Files | 499, byte-identical to the code commit `a3be365`: content and file modes, none missing, none extra |
+| Files | 499, byte-identical to the code commit `79aeb9d`: content and file modes, none missing, none extra |
 | Env files and private data | none, apart from the committed `.env.example`, whose secret keys are empty |
-| The four offline P4.5 test files, run from the export | 98 passed |
+| The four offline P4.5 test files, run from the export | 99 passed |
 | `--help` of the five scripts, run from the export | each exits 0 |
-| Where the code loads from | the export, scripts and `internpilot` package alike |
+| Where the code loads from | the export, scripts and `internpilot` package alike, also when a script runs as the owner runs it (no `PYTHONPATH`) |
 | The app check started from the export | `p3/eligibility-scoring` against 009: 8 of 8 |
 | The live commands started from the export in my shell, with made-up paths | `live_target.py check`, `live_rollout.py --phase connect` and `live_backup.py dump` each refuse: "run this in a terminal"; nothing was read |
+| The L2 commands of section 11, exactly as written, with made-up values | all six (and `set-key`) parse their options and refuse without a terminal; a misspelled option, as a control, is rejected; nothing was created |
 | After these runs | still byte-identical; no cache file was written into it |
 
 The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far. The earlier
-exports of `ba9b9f3`, `8feac09`, `fefd537`, `cf5db8c` and `61db6d8` were removed.
+exports of `ba9b9f3`, `8feac09`, `fefd537`, `cf5db8c`, `61db6d8` and `a3be365` were removed.
 
-## 11. The package for gate L2 (prepared; not approved; not run)
+## 11. Gate L2: the owner's commands (prepared 25 Nov 2026; not run)
 
-**On hold: run nothing of this section.**
-- The commands below were written for the export of `61db6d8`. That export was removed when `a3be365` replaced it,
-  so as they stand they would fail.
-- The owner decided that the review's findings are fixed before L2. The reviewer has checked the fix: nothing
-  blocks L2 (section 14.7).
-- Nothing is prepared for L2 until you say so. Then this section is rewritten for the checked code commit.
+**Prepared at the owner's "Yes, prepare L2"** (relayed by the P4.4 session). That covers preparation only. Run these
+when you choose to start L2, in your own Terminal: every command below refuses anywhere else. The P4.4 session reads
+them against the tools before you run the first hosted step.
 
-L2 is two things: the live target, made and approved by the owner on this Mac, and the first contact, one
-read-only transaction. Nothing below was run. The pre-connection checks could not be tried against the real files:
-they read the production env file and `private/`, which I do not open. Each command must be started in the
-owner's Terminal: it refuses anywhere else. `approve` and `bind-fingerprint` ask for the ref again at their own
-prompt.
+- **The code they name: `79aeb9d`**, export `build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d`, byte-identical
+  (section 10). The reviewer checked `a3be365` (section 14.7). The only change since then is the revert fix of
+  section 14.8, in `live_rollout.py`'s revert phase, the rehearsal and one test. `live_target.py` and the connect
+  phase are as checked.
+- **What L2 is:** the live target, made and approved by you on this Mac, then the first contact, one read-only
+  transaction, then the fingerprint bound. Only step 5 contacts the live project.
+- **Steps 2 to 6 first prove that the target is the production project.** Each reads your denylist file
+  `private/internpilot2/targets/production_targets.json` and the host, port, user and database of the production
+  connection in `agents/.env` and `apps/web/.env.local`, never the passwords there. The reads listed per step come on
+  top of that.
+- **The full live ref never goes into a tracked file.** You type it into `REF` below and at two prompts.
+- **What I could not try:** the steps read `agents/.env`, `apps/web/.env.local` and `private/`, which I do not open.
+  In my shell, from the export, with made-up values, each command parses its options and refuses before it reads
+  anything, because there is no terminal.
+
+Set these once in the Terminal window you use for L2:
 
 ```bash
 REPO=~/code/internpilot-ai
-TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/61db6d8
+TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d
 PY=$REPO/agents/.venv/bin/python
-REF=    # after the equals sign: the live project's ref, typed by you; it is never written into a tracked file
-CA=     # after the equals sign: the path of the CA certificate downloaded from the project's Database Settings
+REF=
+CA=
 ```
 
-Left empty, `REF` and `CA` make every command below refuse.
+- After `REF=`, type the live project's ref. It is never written into a tracked file.
+- After `CA=`, type the path of the certificate you download in step 1. Put it in double quotes if it contains a
+  space.
+- Left empty, `REF` and `CA` make every command below refuse.
+- The block has no comments on purpose: zsh, the Mac's default shell, does not treat `#` as a comment when typed at
+  its prompt unless `interactive_comments` is set.
 
-Step 1, local, nothing is contacted. `init` asks for the database password at a hidden prompt.
+**Step 1. The CA certificate (in your browser).** In the live project's dashboard: Project Settings, Database, SSL
+configuration, Download certificate. Save the file and put its path into `CA`.
+- Contacts: the Supabase dashboard, signed in as you. Nothing in the project changes.
+- Writes: the downloaded file, where you save it.
+
+**Step 2. `init`: the live configuration.** It asks for the database password at a hidden prompt.
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" init --repo-root "$REPO" --confirm-ref "$REF" --ca "$CA"
 ```
 
+- Reads: the certificate. The password in `agents/.env` is dropped, never used.
+- Refuses unless `REF` is the production project of `agents/.env` and of your denylist, and the connection is the
+  Session pooler on port 5432.
+- Writes: a copy of the certificate and `live.env`, both in `private/internpilot2/live/`, mode 600. `live.env` holds
+  `LIVE_*` names only, with the password you type, `sslmode=verify-full`.
+- Contacts: nothing.
+- Type the password the worker already uses. **Do not reset it for L2**: Supabase's guides list a reset as a step,
+  but a reset would cut the worker off.
+
+**Step 3. `check`: the configuration, read back.**
+
 ```bash
 PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" check --repo-root "$REPO"
 ```
+
+- Reads: `live.env`, the certificate copy; the approval, if any.
+- Writes: nothing. Contacts: nothing.
+- Expected now: "live configuration OK", the redacted summary (ref shortened, password "set", no secret key), and
+  "approved: NO", with exit code 3. That is right before step 4.
+
+**Step 4. `approve`: you approve exactly this target.** It asks you to type the ref again at its own prompt.
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" approve --repo-root "$REPO" --confirm-ref "$REF"
 ```
 
-Step 2, the first contact: one READ ONLY transaction.
+- Reads: `live.env`, the certificate copy.
+- Writes: `private/internpilot2/live/APPROVED_LIVE_TARGET.json`: ref, host, port, user, database, TLS mode, the
+  certificate's SHA-256. No secret.
+- Contacts: nothing.
+- Then run step 3 again: expected "approved: yes", "server fingerprint bound: no", "ready to connect: yes", exit 0.
+
+**Step 5. `connect`: the first contact, one READ ONLY transaction.**
 
 ```bash
-DO_NOT_TRACK=1 PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$REPO" --live-env "$REPO/private/internpilot2/live/live.env" --expect-ref "$REF" --phase connect
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$REPO" --live-env "$REPO/private/internpilot2/live/live.env" --expect-ref "$REF" --phase connect
 ```
 
-Step 3, local: bind the fingerprint the database reported. Then I read the record in
-`private/internpilot2/live_evidence/` and report.
+- Before it opens anything, it prints six checks against the approval: ref, user, pooler host, port and database,
+  TLS against the approved certificate, and the production denylist.
+- Contacts: the live database only, through the Session pooler, port 5432, TLS `verify-full`, as `postgres`. It starts
+  no CLI and calls no API.
+- In the database: one READ ONLY transaction, rolled back. It reads identity, version, the migration history and the
+  fingerprint, and checks that nothing changed and no transaction ID was assigned.
+- Writes: `private/internpilot2/live_evidence/live-connect_<time>.json`: the checks, the server version, the history
+  as names, the fingerprint. No row content, no secret.
+- Expected: 18 checks, all passing. These are the six above plus the ten of the rehearsal and two that apply only to a
+  Supabase project. It ends with the server version, the history and the fingerprint.
+
+**Step 6. `bind-fingerprint`: the fingerprint into the approval.** It asks for the ref at its own prompt.
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" bind-fingerprint --repo-root "$REPO" --confirm-ref "$REF"
 ```
 
-- **What to expect from `connect`:** 10 checks in the rehearsal. On the live project 18, by my count of the code:
-  the same ten, the six before connecting, and two that apply only to a Supabase project. It ends with the server
-  version, the migration history as names, and the fingerprint. It writes nothing: the transaction is read-only
-  and is rolled back.
-- **If the project is paused,** `connect` fails to reach it and stops. Restoring it is the owner's act in the
-  dashboard.
+- Reads: `live.env` and the newest passing connect record in `private/internpilot2/live_evidence/`.
+- Writes: the fingerprint into `APPROVED_LIVE_TARGET.json`. From then on every command must reach that same database
+  cluster.
+- Contacts: nothing.
+
+Afterwards I read the connect record in `private/internpilot2/live_evidence/` and report. L2 counts as done only
+with that record.
+
+- **If the project is paused,** `connect` fails to reach it and stops. Restoring it is your act in the dashboard.
 - **If `init` refuses because `agents/.env` does not name the Session pooler on port 5432,** stop there and tell me.
   Which connection the worker uses is your decision, and it is not part of L2.
-- **Do not reset the database password for L2.** Supabase's guides list a reset as a step. Here the password is the
-  one the worker already uses, and a reset would cut the worker off.
-- **Optional, before L3:** `live_target.py set-key` adds the publishable key at a hidden prompt, for the one read of
-  the sign-up setting during `inventory`.
+- **If any check fails,** stop and keep the output; nothing is retried.
+
+**Not needed for L2: the publishable key (`set-key`).** Plan 31 uses it once, at L3: `inventory` reads whether new
+sign-ups are on, with one GET of `https://<ref>.supabase.co/auth/v1/settings` (rule 11; item 5, approved). Without
+the key, L3 runs and notes that sign-ups were not read. If you want that read, do this before L3, at a hidden prompt:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-root "$REPO" --confirm-ref "$REF"
+```
+
+- The key: Project Settings, API Keys, the publishable key (`sb_publishable_…`). A secret key or a legacy key is
+  refused. If the project shows no publishable key, creating one is a settings change and your decision; L3 then
+  runs without the read.
+- Writes: `LIVE_PUBLISHABLE_KEY` into `live.env`, mode 600; every other line unchanged. Contacts: nothing.
 
 ## 12. Next steps (prepared; none approved)
 
 | Gate | Who | Needs |
 |---|---|---|
-| L2 | the owner | a go-ahead for L2 (the reviewer's check is back: section 14.7); section 11, rewritten for the checked commit |
-| L3 `inventory` | the owner | its own go-ahead; the bound fingerprint |
+| L2 | the owner | section 11, prepared on 25 Nov; the P4.4 session reads it against the tools; then you run it when you choose |
+| L3 `inventory` | the owner | its own go-ahead; the bound fingerprint; the publishable key only if you want the sign-up read (section 11) |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
-| L6 009 | the owner | first, the fix of the revert dry run's reading (section 14.7); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
+| L6 009 | the owner | the reviewer's check of `79aeb9d` (section 14.8); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
 
@@ -555,7 +622,33 @@ until the owner says so, and it is asking the owner.
 - Nothing goes out twice: a second execution is refused while such a session is busy, and once the revert has
   committed it is in the history. Only the reading is wrong.
 - The reviewer suggests that the dry run say "not settled yet" while a session of the role is busy, as
-  `validate-NNN` does. Not done yet: it waits for the owner's decision.
+  `validate-NNN` does. Done in `79aeb9d` at the owner's "Yes, fix it now" (section 14.8).
 
 **A note, with no change asked:** the pinned CLI's lookup of its latest version on GitHub. The header and section 13
 are corrected for it.
+
+### 14.8 The point before L6, fixed (25 Nov 2026)
+
+The owner answered "Yes, fix it now" in this session to "Fix the revert dry run's reading of an unknown outcome now,
+offline?". Fixed in `79aeb9d`, a new commit on top of `0adbc62`.
+
+| What | Now (`79aeb9d`) |
+|---|---|
+| A revert's dry run, when the revert is not in the history | It passes only if no other session of the connecting role is running a statement or sits in an open transaction. Otherwise it says "not settled yet", records that as its outcome, and stops (exit 1). It is run again once that session has ended |
+| A revert that is in the history | Committed, whatever else is busy: a commit is final, as in `validate-NNN` |
+| An execution | Unchanged: it checks busy sessions right before its push |
+| The STOP message for a revert of unknown outcome, and the module's own description | Say so |
+| Check counts | Each revert dry run that gets that far has one check more (`revert-009` and `revert-007`: 19; `revert-008`: 18). Nothing else changed |
+
+**Shown in the rehearsal, before the real revert of 009:**
+1. The revert's push is left waiting for a lock with nobody able to end it: the tool's own connection is ended from
+   another session, and no new connection can be opened. The run says STOP and exits with 3, and its record says
+   why the session could not be ended.
+2. The same revert's dry run, while that session still waits, says "not settled yet", with that one check failed.
+3. Once the session has ended without committing, the same dry run passes: the revert is still pending, so it was
+   not committed.
+
+Then the real revert of 009 runs as before. An offline test covers the new check, with a busy session and with none.
+
+**Results on `79aeb9d`:** the whole suite 1152 passed, 35 skipped, 0 failed; the five rehearsal modes 113 of 113 each;
+lint and types as before (section 6). The reviewer has not checked this commit yet.

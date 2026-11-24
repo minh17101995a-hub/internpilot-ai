@@ -303,9 +303,9 @@ the owner's Terminal, on its own go-ahead. None is approved yet.
   cannot start without this step. Then the CLI is stopped with every process it started. "Not committed" is
   concluded only when no other session of the connecting role is busy; otherwise the outcome stays unknown. An
   intent record is filed before every push, and the run's record is written whatever ends it. A push of unknown outcome means STOP and exit code 3: `validate-NNN`, named
-  with either record, finds out from the history; for a revert, the same revert run again as a dry run. Until that
-  dry run checks for busy sessions itself (to be fixed before L6), its "pending" means "not committed" only when no
-  other session of the connecting role is busy. Nothing retries, resets or rolls back by itself.
+  with either record, finds out from the history; for a revert, the same revert run again as a dry run. While
+  another session of the connecting role is busy, both say "not settled yet" instead of "not committed", and are run
+  again once it has ended. Nothing retries, resets or rolls back by itself.
 - **The backup.** `scripts/live_backup.py dump` (one read-only transaction, then `pg_dump` 17 with that transaction's
   snapshot; password in the environment, never an argument) and `restore-test` (offline, a throwaway cluster without
   a network address, removed at the end). The owner downloads the stored files into `files/<bucket>/` of the backup
