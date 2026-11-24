@@ -537,3 +537,8 @@ section 18: the repeat did not reach it.
 
 Next, at the owner's choice: the launcher runs in the app's Terminal panel (tab "G-E browser test", opened at
 10:08 UTC in the repository folder, nothing typed in it), so its request lines can be read there.
+
+## 20. Pointer, 24 Nov 2026: completion
+
+A third browser attempt on 24 Nov reached staging, and a third `ge-status` (78 of 78) shows its upload, download and
+rejection. The runs, the end state and the open items are in `27_P44_GATE_E_COMPLETION_REPORT.md`.
