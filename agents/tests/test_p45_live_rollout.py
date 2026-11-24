@@ -211,8 +211,8 @@ def test_the_phrase_is_typed_at_the_tools_own_prompt_exactly(repo):
     phrase = lt.INSTRUCTIONS["009"]
     target = lt.resolve_live(repo / lt.LIVE_ENV_FILE, repo, expect_ref=PROD_REF)
     ns = lr.argparse.Namespace(rehearsal_phrase=None)
-    assert lr.typed_instruction(target, phrase, ns, None, False) == (False, "run this in a terminal: the owner's instruction is "
-                                                                     "typed at the prompt, never piped")
+    piped = "run this in a terminal: the owner's instruction is typed at the prompt, never piped"
+    assert lr.typed_instruction(target, phrase, ns, None, False) == (False, piped)
     asked: list[str] = []
     for typed, matched in (("", False), ("yes", False), ("execute 009 on live", False), ("EXECUTE 007 ON LIVE", False),
                            ("EXECUTE REVERT 009 ON LIVE", False), (" EXECUTE 009 ON LIVE \n", True)):
