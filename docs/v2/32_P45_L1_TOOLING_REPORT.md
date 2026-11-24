@@ -1,11 +1,16 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
-24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `ba9b9f3`, the last of six from `1bd0cfc`; this report
-is in the following docs commit. Offline only: no hosted connection was opened, to the live project or anywhere
-else. Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
+24 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `8feac09`, the last of seven from `1bd0cfc`; this
+report is in the docs commits that follow. Offline only: no hosted connection was opened, to the live project or
+anywhere else. Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live
+project.
 
-**Decision: READY FOR GATE L2.** L2 is the owner's: the live target configured and approved, then the read-only
-`connect`. It is not approved and was not run. Section 11 is its package.
+**Decision: L1 IS BUILT; GATE L2 WAITS FOR THE INDEPENDENT REVIEW.** The owner asked the P4.4 session for a review of
+this tooling before any hosted step. Until that review is back and its findings are settled, nothing of section 11
+is to be run. L2 itself is not approved and was not run.
+
+*This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
+early review of the first commit (section 5, rows 10 to 15) and for the review that is now pending.*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -16,13 +21,20 @@ offline tooling of the plan's section 9.
 |---|---|
 | 1 to 6, 8 to 11, 14 | approved as recommended |
 | 7 | the backup as the owner's step, with the restore test and the owner's copy of the stored files: approved. **Where its copies are kept: not decided** |
-| 12 | **not decided.** No documentation of Supabase was read |
+| 12 | not decided in this session; yes by the P4.4 session's relay (below). No documentation of Supabase was read |
 | 13 | the owner's own look at the dashboard: open |
 
-- **How it was given.** Two answers in the session that wrote the plan. The first, "Approve recommended", came in
-  the same minute as the plan's revision (11:37 SGT). Nothing was built on it: I asked which text was meant. The
-  second, "Approve here", answered "Approve the revised 14-item plan 31 here, with its recommended choices?". The
-  first code commit is from 11:58 SGT.
+- **How it was given.** Two answers in the session that wrote the plan, by that session's transcript. The first,
+  "Approve recommended", came at 11:32 SGT, five minutes before the plan's revision was committed (11:37 SGT).
+  Nothing was built on it: I asked which text was meant. The second, "Approve here", came at 11:42 SGT and answered
+  "Approve the revised 14-item plan 31 here, with its recommended choices?". The first code commit is from 11:58
+  SGT.
+- **What the P4.4 session relays** (its own record; I did not see these answers):
+  - at about 11:45 SGT the owner also answered its box with "Approve as recommended". That box defined the phrase
+    as the plan's marked choices, plus yes on the unmarked items 3, 6, 8, 11 and 12, for gate L1 only;
+  - by that definition **item 12 is answered with yes**: Supabase's public documentation may be read. I have not
+    relied on it. Nothing was read for L1, and I ask the owner before reading anything;
+  - the owner asked there for an independent review of L1 before any hosted step ("Yes, review it").
 - **Not approved:** L2, L3, L5, every dry run and every execution; anything on the live project; GitHub push,
   deployment, email, scheduling and automation.
 
@@ -38,17 +50,18 @@ offline tooling of the plan's section 9.
 | Rehearsal | Built: every command through the pinned CLI on a cluster with the older grants and synthetic rows; the refusals; pushes made to fail; each revert; the model check of L4 | `scripts/live_rehearsal.py` |
 | Backup helpers | Built: the dump, its record, the restore test, the check of the owner's copy of the stored files | `scripts/live_backup.py` |
 | The app in use against the 009 matrix | Built, and required by the 009 phase itself | `scripts/live_app_check.py` |
-| Tests | 97 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
-| Not changed | Confirmed by git: from `77b2da1` to the code commit, 13 files were added and none was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were | |
+| Tests | 101 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
+| Not changed | Confirmed by git: from `77b2da1` to the code commit, 13 code and test files were added and none that existed was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were | |
 
 ## 3. The commands
 
 Check counts are from the rehearsal on PostgreSQL 17.12 (profile `legacy-functions`). "Read-only" means a session
-the server itself keeps read-only.
+the server itself keeps read-only. On the live project every command of this table runs only at a terminal
+(section 4, line 0).
 
 | Command | Session | What it does | Checks |
 |---|---|---|---|
-| `live_target.py init`, `set-key`, `check`, `approve`, `bind-fingerprint`, `retire` | none: local files only | The live configuration, its approval, the bound server fingerprint, and at the end the removal of the password file | n/a |
+| `live_target.py init`, `set-key`, `check`, `approve`, `bind-fingerprint`, `retire` | none: local files only; a terminal only | The live configuration, its approval, the bound server fingerprint, and at the end the removal of the password file. `approve`, `bind-fingerprint` and `retire --execute-retire` ask for the ref at the tool's own prompt | n/a |
 | `live_rollout.py --phase connect` | one READ ONLY transaction | The first contact: proves where it is, records the server fingerprint, writes nothing | 10 |
 | `--phase inventory` | read-only | What the project really looks like: history, schema, owners, exact grants, default privileges, storage, data in counts and digests, the plan of 009 | 16 |
 | `--phase migrate-009` | read-only | Dry run: entry state, the app in use, the generated rollback, exactly 009 pending | 40 |
@@ -68,6 +81,9 @@ the server itself keeps read-only.
 A phase without an execute flag cannot write: the server refuses it. An execution needs every line below, and the
 tool checks each one. The checks of lines 5 to 9 are repeated immediately before the push.
 
+0. A terminal. Every command on the live project, the read-only ones included, and every command of the live
+   target tool refuses before it reads anything when it is started from a pipe, a script or another process
+   (added after the early review; a tightening of plan 31, section 6, rules 9 and 10).
 1. The approved live target, on the production denylist, with the six checks before connecting.
 2. The server fingerprint the owner bound into the approval after the read-only `connect`.
 3. `--expect-ref`, typed for that command, and the execute flag.
@@ -97,33 +113,59 @@ Nothing retries, resets, repairs or rolls back by itself. An uncertain outcome s
 | 8 | Three of my database tests assumed an empty database, and two test files had the same name | They passed alone and failed in the whole suite | Fixed. Found by running the whole suite on four grant pictures and two PostgreSQL versions |
 | 9 | Started from an exported copy that lies inside a checkout, the app check read the app's path relative to the export | It found no file and failed, for the wrong reason | Every path is meant from the top of the repository. The checkout named for the 009 gate must be the top of a git checkout. Found by running the tests from the export |
 
+Rows 10 to 15 are from the P4.4 session's early review of the first commit (`1bd0cfc`). It found nothing blocking.
+All six are done in `8feac09`. Row 10 changes how the tools behave: the owner can ask to have it taken out.
+
+| # | Found by the early review | Done |
+|---|---|---|
+| 10 | "Owner-run" was a rule for me, not a property of the tools: only `init` and `set-key` refused without a terminal. `approve`, `bind-fingerprint`, `retire` and every `live_rollout.py` phase ran from any process | Every command of the live target tool, every phase on the live project (read-only ones included), `dump` on the live project and `restore-test` of a live backup now refuse without a terminal, before they read anything. `approve`, `bind-fingerprint` and `retire --execute-retire` also ask for the ref at the tool's own prompt. Tried from the export with made-up paths: all three tools refuse in my shell |
+| 11 | `init` asked whether `--ca` is a link after resolving the path, so the answer was never yes | It is asked before |
+| 12 | `LIVE_SUPABASE_URL` accepted a user, a password and a fragment | The whole authority must be the host, and nothing may follow it |
+| 13 | `bind-fingerprint` and `retire` took any `--evidence-dir` | The option is gone. A fingerprint is bound only from the live evidence folder |
+| 14 | `retire` removed the password file before it wrote its record; and a `live.env` that was never approved could not be retired | The record is written first, and nothing is removed if it cannot be. Without an approval the ref is checked against the file itself |
+| 15 | The refusal of a connection that is not the production one did not say which part differs | It names the parts (host, port, user, database), never a value |
+
+**The limit of row 10, said plainly.** A terminal check stops a pipe, a script and an agent's shell. It does not
+stop a program that can type into the owner's own Terminal window. The rule that every hosted step is the owner's
+therefore stays a rule for me as well.
+
 ## 6. Offline results on this Mac
 
 Python 3.14.6, PostgreSQL 17.12 and 16.15, pinned Supabase CLI 2.122.0 from the local cache, telemetry off. Clean
 environment, no cache written, temporary files in a scratch folder outside the repository.
 
-All numbers below are from runs on the code commit `ba9b9f3`.
+All numbers below are from runs on the code commit `8feac09`.
 
 | What | Result |
 |---|---|
-| The whole worker suite, PostgreSQL 17.12, the older grants | **1132 passed, 35 skipped, 0 failed** |
+| The whole worker suite, PostgreSQL 17.12, the older grants | **1136 passed, 35 skipped, 0 failed** |
+| The same without the database tests | 826 passed, 16 skipped |
 | Database tests, 17.12, the older grants plus 009 | 326 passed, 3 skipped |
 | Database tests, 17.12, the 2026 grants plus 009 | 326 passed, 3 skipped |
 | Database tests, PostgreSQL 16.15, the older grants | 304 passed, 25 skipped |
 | Database tests, 17.12, the 2026 grants **without** 009 | 290 passed, 19 skipped, **20 failed**: see below |
-| The 97 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
+| The 101 new tests | pass in all five runs. One skips where the grants are not the older ones, and on PostgreSQL 16 |
 | Rehearsal, profile `legacy` | 88 of 88 |
 | Rehearsal, profile `legacy-functions` | 88 of 88 |
 | Rehearsal, `legacy-functions`, locale `C.UTF-8` | 88 of 88 |
 | Rehearsal, `--model` of a recorded inventory (the L4 mode) | 88 of 88 |
 | `ruff` on the 13 new files | clean |
-| `mypy`, project settings, on the two new modules; on the app check script | clean |
+| `mypy`, project settings, on the two new modules; on the app check script and the live target script | clean |
 | `mypy` on the backup script | no finding of its own; it reports three in `staging_validate.py`, which it imports and which this work did not touch |
 
+- **Against the state before this work,** measured the same way from an export of the plan's commit `77b2da1`:
+
+  | Suite | At `77b2da1` | Now | Difference |
+  |---|---|---|---|
+  | Without the database tests | 740 passed, 16 skipped | 826 passed, 16 skipped | the 86 new offline tests |
+  | Database tests, 2026 grants plus 009 | 312 passed, 2 skipped | 326 passed, 3 skipped | the 15 new database tests, one of which skips there |
+  | Database tests, 2026 grants without 009 | 276 passed, 18 skipped, 20 failed | 290 passed, 19 skipped, 20 failed | the same 15; the same 20 failures |
+
+  The two baseline figures are also the ones the P4.4 session gave for comparison.
 - **The 20 failures are not new and not in a P4.5 test.** They are in six older test files. On the 2026 grants
   without 009 the browser role cannot read, which is what P4.4 found and why 009 exists. The same 20 tests fail
-  at the plan's commit `77b2da1`, before any of this code: I exported that commit to a scratch folder and ran it
-  the same way (276 passed, 18 skipped, 20 failed). It is listed as a follow-up in section 9.
+  at the plan's commit `77b2da1`, before any of this code (the table above). It is listed as a follow-up in
+  section 9.
 - **What the rehearsal drives:** every command of section 3 through the pinned CLI over TLS with `verify-full`, as a
   `postgres` that is not a superuser, on a database with synthetic rows, an Auth user and stored-object records. Of
   the 88 steps, 46 are refusals and failures made on purpose: a wrong or missing reference, fingerprint, phrase,
@@ -181,7 +223,8 @@ All numbers below are from runs on the code commit `ba9b9f3`.
 - **"That day" is this Mac's calendar day.** A backup taken before midnight does not count after it.
 - **The restore test holds real rows for a few minutes,** in a private temporary folder that is removed at the end.
   If a run is cut off, the next one refuses to start until `--clear-leftovers` removes what was left.
-- **More conditions mean more refusals.** Each one fails closed, and each refusal names what is missing.
+- **More conditions mean more refusals.** Each one fails closed, and each refusal names what is missing. The
+  terminal rule also means the owner cannot start a live command from a script or with input from a file.
 - **The evidence of the app check holds the path of the owner's checkout.** It stays in the private evidence folder.
 - **Python 3.14 on this Mac.** The owner tools are written for 3.10 to 3.14 and were run on 3.14.6 only.
 - **The P4.4 rehearsals were not run again.** Their files are unchanged.
@@ -190,31 +233,39 @@ All numbers below are from runs on the code commit `ba9b9f3`.
 
 ## 10. The export
 
-`build/p44-gate-d-tooling/build/p45-live-tools/ba9b9f3` under the main checkout's folder, on this Mac. Both `build/`
+`build/p44-gate-d-tooling/build/p45-live-tools/8feac09` under the main checkout's folder, on this Mac. Both `build/`
 folders are git-ignored. It lies inside this branch's own work folder, so nothing was written into the main checkout
 itself.
 
 | Check | Result |
 |---|---|
-| Files | 498, byte-identical to the code commit `ba9b9f3`: content and file modes, none missing, none extra |
+| Files | 499, byte-identical to the code commit `8feac09`: content and file modes, none missing, none extra |
 | Env files and private data | none, apart from the committed `.env.example`, whose secret keys are empty |
-| The four offline P4.5 test files, run from the export | 82 passed |
+| The four offline P4.5 test files, run from the export | 86 passed |
 | `--help` of the five scripts, run from the export | each exits 0 |
 | Where the code loads from | the export, scripts and `internpilot` package alike |
 | The app check started from the export | `p3/eligibility-scoring` against 009: 8 of 8 |
+| The live commands started from the export in my shell, with made-up paths | `live_target.py check`, `live_rollout.py --phase connect` and `live_backup.py dump` each refuse: "run this in a terminal"; nothing was read |
 | After these runs | still byte-identical; no cache file was written into it |
 
-The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far.
+The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far. The earlier
+export of `ba9b9f3` was removed.
 
-## 11. The package for gate L2 (prepared; not approved; not run)
+## 11. The package for gate L2 (ON HOLD for the review; not approved; not run)
+
+**Do not run anything of this section yet.** The owner asked for an independent review before any hosted step. The
+commands stay here for the reviewer to read. They may change with the review's findings, and they are valid only
+for the export named in them.
 
 L2 is two things: the live target, made and approved by the owner on this Mac, and the first contact, one
 read-only transaction. Nothing below was run. The pre-connection checks could not be tried against the real files:
-they read the production env file and `private/`, which I do not open.
+they read the production env file and `private/`, which I do not open. Each command must be started in the
+owner's Terminal: it refuses anywhere else. `approve` and `bind-fingerprint` ask for the ref again at their own
+prompt.
 
 ```bash
 REPO=~/code/internpilot-ai
-TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/ba9b9f3
+TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/8feac09
 PY=$REPO/agents/.venv/bin/python
 REF=    # after the equals sign: the live project's ref, typed by you; it is never written into a tracked file
 CA=     # after the equals sign: the path of the CA certificate downloaded from the project's Database Settings
@@ -262,7 +313,8 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" bind-fingerprint
 
 | Gate | Who | Needs |
 |---|---|---|
-| L2 | the owner | a go-ahead for L2; section 11 |
+| The review of L1 | the P4.4 session; fixes are mine | the commit range `77b2da1..` the head of this branch; the owner decides on each finding |
+| L2 | the owner | the review settled; a go-ahead for L2; section 11 |
 | L3 `inventory` | the owner | its own go-ahead; the bound fingerprint |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |

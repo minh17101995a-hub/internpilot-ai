@@ -282,6 +282,10 @@ the owner's Terminal, on its own go-ahead. None is approved yet.
   then for each of 009, 007 and 008: `preflight-NNN`, `migrate-NNN` (a read-only dry run without `--execute-NNN`),
   `validate-NNN`, `revert-NNN`. Every gate phase names `--reference`, the evidence file whose recorded state it must
   find. Structure must equal that record; data is recorded and must not move during a push.
+- **A terminal only.** Every command of `live_target.py`, every `live_rollout.py` phase on the live project (the
+  read-only ones included), `live_backup.py dump` on it and `restore-test` of a live backup refuse before they read
+  anything when started from a pipe, a script or another process. `approve`, `bind-fingerprint` and
+  `retire --execute-retire` also ask for the ref at the tool's own prompt.
 - **What a write needs, all together:** the approved target and its bound server fingerprint; `--expect-ref`; the
   execute flag; the owner's phrase typed at the tool's own prompt ("EXECUTE 009 ON LIVE", and so on); the reference
   record; `--backup-record`, the record of that day's backup with a passing restore test; a quiet system. For 009

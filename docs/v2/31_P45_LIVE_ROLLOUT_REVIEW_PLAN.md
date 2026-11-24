@@ -561,3 +561,16 @@ The plan states them as rules for the owner and for me. The tooling makes each o
   counts any other error.
 - **Digests of records depend on the session's time zone.** The dump records the settings that shape them, and the
   restore test applies those. The rehearsal restores in another time zone on purpose.
+
+### 15.4 After the early review of the first commit (24 Nov 2026)
+
+- **Rules 9 and 10 of section 6 are tighter than written.** The plan asks for a terminal only where a write needs
+  the owner's phrase. The tools now refuse without a terminal for every command on the live project, the
+  read-only ones included, and for every command of the live target tool. `approve`, `bind-fingerprint` and
+  `retire --execute-retire` also ask for the ref at the tool's own prompt. This came from the P4.4 session's early
+  review; the owner can ask to have it taken out. Report 32, section 5, rows 10 to 15, has all six points.
+- **Item 12 of section 11.** The P4.4 session relays that the owner answered its own box with "Approve as
+  recommended", defined there as including yes on item 12. In the session that built L1 the item was not decided,
+  and no documentation of Supabase was read.
+- **An independent review comes before L2.** The P4.4 session relays the owner's "Yes, review it". No hosted step
+  is prepared or handed over until that review is back and its findings are settled.
