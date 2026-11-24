@@ -169,6 +169,13 @@ def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo,
         (["--phase", "migrate-007", *fp, "--reference", "x.json", "--rehearsal-phrase", "EXECUTE 007 ON LIVE"], "--rehearsal-phrase belongs"),
         (["--phase", "connect", "--rehearsal-phrase", "x"], "--rehearsal-phrase belongs"),
         (["--phase", "migrate-009", *fp, "--reference", "x.json"], "--app-checkout"),
+        (["--phase", "migrate-009", *fp, "--reference", "x.json", "--execute-009", "--rollback-sha256", SHA, "--app-checkout", "/x"],
+         "--backup-record"),
+        (["--phase", "migrate-007", *fp, "--reference", "x.json", "--execute-007"], "--backup-record"),
+        (["--phase", "revert-008", *fp, "--reference", "x.json", "--revert-version", "20270101000000", "--execute-revert-008"],
+         "--backup-record"),
+        (["--phase", "validate-007", *fp, "--reference", "x.json", "--backup-record", "b.json"], "--backup-record does not belong"),
+        (["--phase", "inventory", *fp, "--backup-record", "b.json"], "--backup-record does not belong"),
         (["--phase", "migrate-009", *fp, "--reference", "x.json", "--execute-009", "--rollback-sha256", SHA], "--app-checkout"),
         (["--phase", "migrate-007", *fp, "--reference", "x.json", "--app-checkout", "/x"], "--app-checkout does not belong"),
         (["--phase", "preflight-009", *fp, "--reference", "x.json", "--app-checkout", "/x"], "--app-checkout does not belong"),
@@ -184,7 +191,7 @@ def test_flags_that_do_not_belong_are_refused_before_anything_is_contacted(repo,
 # ---- the owner's phrase ----------------------------------------------------------------------------------------------
 def test_a_write_needs_the_owners_phrase_typed_at_the_prompt(repo, no_connection):
     base = [*live(repo), "--phase", "migrate-009", "--expect-server-fingerprint", FP, "--reference", "x.json",
-            "--rollback-sha256", SHA, "--app-checkout", str(repo), "--execute-009"]
+            "--rollback-sha256", SHA, "--app-checkout", str(repo), "--backup-record", "b.json", "--execute-009"]
     rc, out = run(base)                                                     # not a terminal
     assert rc == 2 and "run this in a terminal" in out and "no connection was opened" in out
     rc, out = run([*base, "--rehearsal-phrase", lt.INSTRUCTIONS["009"]], interactive=True)
@@ -209,7 +216,7 @@ def test_with_the_phrase_the_run_goes_on_to_connect_and_records_the_instruction(
 
     monkeypatch.setattr(lr.psycopg, "connect", connect)
     rc, out = run([*live(repo), "--phase", "revert-008", "--expect-server-fingerprint", FP, "--reference", "x.json",
-                   "--revert-version", "20270101000000", "--execute-revert-008"], interactive=True,
+                   "--revert-version", "20270101000000", "--backup-record", "b.json", "--execute-revert-008"], interactive=True,
                   prompt=lambda _: " EXECUTE REVERT 008 ON LIVE ")
     assert rc == 1 and len(opened) == 1 and opened[0]["application_name"] == "internpilot-live-rollout"
     assert "[PASS] the owner's instruction was typed exactly: EXECUTE REVERT 008 ON LIVE" in out
@@ -270,6 +277,75 @@ def test_009_goes_ahead_only_with_the_app_in_use_inside_its_matrix_read_from_git
         sv.RESULTS.clear()
         with redirect_stdout(io.StringIO()):
             assert lr.app_in_use(ev, nowhere, None) is False
+
+
+# ---- that day's backup (docs/v2/31, section 3) -------------------------------------------------------------------------
+def backup_file(ev_dir: Path, name: str, **changes) -> str:
+    rec = {"phase": "live-backup-restore", "passed": 12, "failed": 0, "server_fingerprint": FP,
+           "dump": {"sha256": SHA, "bytes": 10, "finished_at": "2026-11-24T10:00:00+08:00"},
+           "data": {"storage_objects": [["candidate-originals", 2, "d" * 32]]},
+           "files": {"checked": True, "failed": 0}}
+    for k, v in changes.items():
+        if v is None:
+            rec.pop(k)
+        else:
+            rec[k] = v
+    write(ev_dir / name, json.dumps(rec))
+    return name
+
+
+def test_no_execution_without_a_passing_backup_record_of_today_from_this_server(tmp_path, monkeypatch):
+    import datetime as dt
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-007")
+    day = dt.date(2026, 11, 24)
+
+    def decided(name: str | None, **kw) -> tuple[bool, str]:
+        sv.RESULTS.clear()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            ok = lr.backup_of_today(None, ev, name, FP, need_files=False, today=day, **kw)
+        return ok, buf.getvalue()
+
+    assert decided(backup_file(ev.dir, "ok.json"))[0] is True
+    assert ev.data["backup"] == {"record": "ok.json", "dump_sha256": SHA, "taken_on": "2026-11-24", "files_checked": True}
+    refused = {
+        "failed.json": {"failed": 1}, "refused.json": {"refused": "x"}, "other.json": {"server_fingerprint": OTHER_FP},
+        "dump.json": {"phase": "live-backup"}, "nodump.json": {"dump": None}, "nodata.json": {"data": None},
+    }
+    for name, change in refused.items():
+        ok, out = decided(backup_file(ev.dir, name, **change))
+        assert not ok and "[FAIL] the record of a backup of this server is on file" in out, name
+    for name in (None, "missing.json", "../ok.json", str(ev.dir / "ok.json")):
+        assert decided(name)[0] is False
+    yesterday = backup_file(ev.dir, "old.json", dump={"sha256": SHA, "finished_at": "2026-11-23T23:59:00+08:00"})
+    ok, out = decided(yesterday)
+    assert not ok and "[FAIL] that backup was taken today" in out
+    ok, out = decided(backup_file(ev.dir, "nodate.json", dump={"sha256": SHA, "finished_at": "soon"}))
+    assert not ok and "[FAIL] that backup was taken today" in out
+
+
+def test_008_also_needs_a_current_checked_copy_of_the_stored_files(tmp_path, monkeypatch):
+    import datetime as dt
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-008")
+    day = dt.date(2026, 11, 24)
+    now = {"storage_objects": [["candidate-originals", 2, "d" * 32]]}
+    monkeypatch.setattr(lr.livecheck, "data_record", lambda conn: now)
+
+    def decided(name: str) -> tuple[bool, str]:
+        sv.RESULTS.clear()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            ok = lr.backup_of_today(None, ev, name, FP, need_files=True, today=day)
+        return ok, buf.getvalue()
+
+    assert decided(backup_file(ev.dir, "ok.json"))[0] is True
+    ok, out = decided(backup_file(ev.dir, "nofiles.json", files={"checked": False, "reason": "--no-files"}))
+    assert not ok and "[FAIL] its restore test checked the owner's copy of the stored files" in out and "--no-files" in out
+    ok, out = decided(backup_file(ev.dir, "badfiles.json", files={"checked": True, "failed": 1}))
+    assert not ok and "[FAIL] its restore test checked the owner's copy" in out
+    now["storage_objects"] = [["candidate-originals", 3, "e" * 32]]                 # a file was stored after the copy
+    ok, out = decided("ok.json")
+    assert not ok and "[FAIL] that copy is current" in out
 
 
 def test_which_runs_write():

@@ -21,11 +21,16 @@ inventory, exact grants, default privileges). That is the check of gate L4, and 
 What it drives, each with its own before/after measurement:
 A. connect and inventory, read-only; the refusals (no fingerprint, another server, a staging marker, an object of
    another owner, a rehearsal without its own evidence folder)
+A2. the backup of that day (scripts/live_backup.py): the refusals (a folder that is not empty, a folder git could
+   pick up, another server), the dump with its record, the restore test in a throwaway cluster without a network
+   address and in another time zone, the check of the copy of the stored files (complete, one file missing, one
+   file with other content), a dump that changed after it was recorded, and a run without the files
 B. 009: refusals (no reference, a wrong reference, a change since the reference, a worker session, a wrong rollback
-   digest, a wrong phrase; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
+   digest, a wrong phrase, no backup record, a backup of another day; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
    git holds, an app that changed after the dry run), the dry run, a push that fails before commit, the execution,
    the validation
-C. 007 and 008 the same way; then what every API role can really do, statement by statement
+C. 007 and 008 the same way, 008 also refused on a backup without a checked copy of the stored files and on a copy
+   that is no longer current; then what every API role can really do, statement by statement
 D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before
 E. with --profile only: a second cluster built from the first one's own inventory, to prove the model check itself
 """
@@ -34,11 +39,13 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -54,6 +61,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import gc0_rehearsal as g0
 import gc3_rehearsal as g3
 import gd_rehearsal as gd
+import live_backup as lb
 import live_rollout as lr
 import psycopg
 import staging_validate as sv
@@ -81,6 +89,9 @@ APP_FILES = {
         "export const make = () => createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, "
         "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: {} });\n"),
 }
+# What the owner's downloads of the two stored files would be: synthetic bytes of the registered size, nothing real.
+SYNTHETIC_FILES = {"uploaded": b"%PDF-1.4\n% synthetic uploaded document, no real content\n".ljust(2048, b"u"),
+                   "pending": b"%PDF-1.4\n% synthetic pending document, no real content\n".ljust(2048, b"p")}
 APP_OUTSIDE_009 = 'export const all = async () => await supabase.from("applications").select("*");\n'
 
 
@@ -123,6 +134,19 @@ def run(args: list[str]) -> tuple[int, str, dict[str, Any] | None, str]:
     with contextlib.redirect_stdout(buf):
         rc = lr.main(args)
     new = sorted(set(ev_dir.glob(f"live-{phase}_*.json")) - before, key=lambda p: p.stat().st_mtime) if ev_dir and ev_dir.exists() else []
+    ev = json.loads(new[-1].read_text()) if new else None
+    return rc, buf.getvalue(), ev, (new[-1].name if new else "")
+
+
+def backup(args: list[str]) -> tuple[int, str, dict[str, Any] | None, str]:
+    """One command of the backup tool, in this process: (exit code, output, its evidence record, its file name)."""
+    phase = lb.PHASE_DUMP if args[0] == "dump" else lb.PHASE_RESTORE
+    ev_dir = Path(args[args.index("--evidence-dir") + 1]) if "--evidence-dir" in args else None
+    before = set(ev_dir.glob(f"{phase}_*.json")) if ev_dir and ev_dir.exists() else set()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = lb.main(args)
+    new = sorted(set(ev_dir.glob(f"{phase}_*.json")) - before, key=lambda p: p.stat().st_mtime) if ev_dir and ev_dir.exists() else []
     ev = json.loads(new[-1].read_text()) if new else None
     return rc, buf.getvalue(), ev, (new[-1].name if new else "")
 
@@ -236,7 +260,8 @@ def seed(dsn: str) -> None:
             c.execute("insert into storage.objects(bucket_id, name, owner, metadata) values ('candidate-originals', %s, %s, "
                       "'{\"size\": 2048, \"mimetype\": \"application/pdf\"}'::jsonb)", (doc[1], OWNER_ID))
             if upload:
-                c.execute("select public.mark_candidate_document_uploaded(%s, %s)", (doc[0], "ab" * 32))
+                c.execute("select public.mark_candidate_document_uploaded(%s, %s)",
+                          (doc[0], hashlib.sha256(SYNTHETIC_FILES["uploaded"]).hexdigest()))
         c.execute("reset role")
         c.execute("insert into public.jobs(owner_id, source_id, external_job_id, canonical_key, employer, title, original_url) "
                   "values (%s, %s, 'e1', 'fixture:acme:1', 'Acme Synthetic', 'Intern', 'https://job-boards.greenhouse.io/acme/jobs/1')",
@@ -362,6 +387,81 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              and e["stored_files"]["buckets"]["candidate-originals"].get("over_limit") == 0,
              f"grant model {e.get('grant_model')}; plan {e.get('plan_009', {}).get('before')} -> {e.get('plan_009', {}).get('after')}")
 
+        # ---- A2. the backup of that day and its restore test (plan 31, section 3) ----
+        lb.THROWAWAY_SETTINGS.update(timezone="Pacific/Kiritimati")      # neither this machine's zone nor the server's
+        bdir = base / "backup"
+        dump = ["dump", "--local-dsn", url, "--evidence-dir", str(evd), "--pg-bin", str(pg_bin)]
+        rc, out, ev, _ = backup([*dump, *g, "--out", str(evd)])
+        step("a backup into a folder that is not empty is refused before connecting: it never overwrites anything",
+             rc == 2 and "not empty" in out)
+        tracked = app_checkout(base / "some-checkout")
+        rc, out, ev, _ = backup([*dump, *g, "--out", str(tracked / "backup")])
+        step("a backup into a git checkout, where git could pick it up, is refused before connecting",
+             rc == 2 and "git" in out and not (tracked / "backup").exists())
+        rc, out, ev, _ = backup([*dump, "--expect-server-fingerprint", "1" * 64, "--out", str(bdir)])
+        step("a backup against another server's fingerprint is refused; no folder is made and nothing is dumped",
+             rc == 2 and "fingerprint" in out and not bdir.exists())
+        rc, out, ev, _ = backup([*dump, *g, "--out", str(bdir)])
+        d = ev or {}
+        rec_text = (bdir / lb.RECORD_FILE).read_text() if (bdir / lb.RECORD_FILE).is_file() else ""
+        step("dump: one REPEATABLE READ, READ ONLY transaction that wrote nothing; pg_dump was given its snapshot; the dump "
+             "lists table data for exactly the tables recorded, with every policy and default-privilege entry; folder 0700, "
+             "files 0600; nothing changed in the database",
+             rc == 0 and d.get("shared_snapshot") is True and (bdir / lb.DUMP_FILE).is_file()
+             and stat.S_IMODE(bdir.stat().st_mode) == 0o700 and stat.S_IMODE((bdir / lb.DUMP_FILE).stat().st_mode) == 0o600
+             and stat.S_IMODE((bdir / lb.RECORD_FILE).stat().st_mode) == 0o600 and state(owner) == s_base, counts(ev))
+        private = (pw, "postgresql://", "owner@example.test", "Synthetic claim", str(OWNER_ID))
+        step("neither the output nor the two records hold the password, a connection string, the owner's address, a claim "
+             "or the owner's account id (the start of every storage key)",
+             bool(rec_text) and not any(x in out + rec_text + json.dumps(d) for x in private))
+        down = bdir / lb.FILES_DIR / "candidate-originals"
+        down.mkdir(parents=True)
+        (down / "CV download (1).pdf").write_bytes(SYNTHETIC_FILES["uploaded"])
+        (down / "another name.pdf").write_bytes(SYNTHETIC_FILES["pending"])
+        (bdir / lb.FILES_DIR / ".DS_Store").write_bytes(b"what Finder leaves behind")
+        restore = ["restore-test", "--backup", str(bdir), "--pg-bin", str(pg_bin), "--evidence-dir", str(evd)]
+        rc, out, ev, _ = backup(restore)
+        r = ev or {}
+        step("restore test: in a throwaway cluster without a network address and in another time zone, the restored dump "
+             "equals the record of its snapshot: tables, every row count and record digest, the Auth user, the "
+             "stored-object records, the history, the schema inventory, exact grants, default privileges, buckets, owners "
+             "and policies; the cluster and its folder are removed",
+             rc == 0 and (r.get("restore") or {}).get("errors") == 0 and (r.get("restore") or {}).get("expected_refusals") == 1
+             and not list(Path(tempfile.gettempdir()).glob("ipb-*"))
+             and state(owner) == s_base, counts(ev))
+        f = r.get("files") or {}
+        step("the copy of the stored files matches the restored dump: per bucket as many files as records, the uploaded "
+             "document by SHA-256 and size, the sizes the records hold; the record keeps sizes and digests, never a name",
+             f.get("checked") is True and f.get("failed") == 0 and f.get("documents_matched") == 1
+             and (f.get("buckets") or {}).get("candidate-originals") == {"files": 2, "stored_object_records": 2}
+             and not any(x in out + json.dumps(r) for x in (*private, "CV download", "another name")),
+             f"{f.get('documents_matched')} of {f.get('documents_expected')} documents; {len(f.get('files') or [])} files hashed")
+        held = base / "held.pdf"
+        shutil.move(str(down / "another name.pdf"), held)
+        rc, out, ev, _ = backup(restore)
+        step("a copy with one file missing fails: fewer files than stored-object records", rc == 1
+             and any("as many downloaded files" in n for n in failed(ev)), counts(ev)[:200])
+        shutil.move(str(held), down / "another name.pdf")
+        (down / "CV download (1).pdf").write_bytes(SYNTHETIC_FILES["uploaded"][:-1] + b"X")
+        rc, out, ev, _ = backup(restore)
+        step("a downloaded file with other content fails, at the same size and count: the document's SHA-256 has no file",
+             rc == 1 and any("exactly those" in n for n in failed(ev)) and not any("as many downloaded files" in n for n in failed(ev)),
+             counts(ev)[:200])
+        (down / "CV download (1).pdf").write_bytes(SYNTHETIC_FILES["uploaded"])
+        dump_bytes = (bdir / lb.DUMP_FILE).read_bytes()
+        (bdir / lb.DUMP_FILE).write_bytes(dump_bytes + b"\0")
+        rc, out, ev, _ = backup(restore)
+        step("a dump that changed after it was recorded is not restored at all", rc == 1 and "throwaway" not in out
+             and any("same size, same SHA-256" in n for n in failed(ev)), counts(ev)[:160])
+        (bdir / lb.DUMP_FILE).write_bytes(dump_bytes)
+        rc, out, ev, nofiles = backup([*restore, "--no-files"])
+        step("--no-files: the restore test passes, and its record says the stored files were not checked", rc == 0
+             and ((ev or {}).get("files") or {}).get("checked") is False, counts(ev))
+        rc, out, ev, back1 = backup(restore)
+        bk = ["--backup-record", back1]
+        step("the restore test passes again on the restored folder: this record is that day's backup for the gates below",
+             rc == 0 and bool(back1), counts(ev))
+
         # ---- B. migration 009 ----
         name9 = release.entry("009").filename
         app = app_checkout(base / "app")
@@ -411,9 +511,18 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              used.get("failed") == 0 and used.get("relations_read") == 2 and used.get("functions_called") == 1
              and used.get("writes") == ["update evidence_facts (claim)"] and (evd / str(used.get("file"))).is_file(),
              f"{used.get('passed')} passed; commit {str(used.get('commit'))[:12]}")
-        x9 = ["--phase", "migrate-009", *local, *g, *app9, "--reference", inv, "--execute-009"]
+        x9 = ["--phase", "migrate-009", *local, *g, *app9, "--reference", inv, *bk, "--execute-009"]
         rc, out, ev, _ = run(x9)
         step("migrate-009 --execute-009 without --rollback-sha256 is refused before connecting", rc == 2 and "--rollback-sha256" in out)
+        rc, out, ev, _ = run([*[x for x in x9 if x not in bk], "--rollback-sha256", sha, "--rehearsal-phrase", lt.INSTRUCTIONS["009"]])
+        step("no execution without the record of that day's backup: refused before connecting, even with the phrase",
+             rc == 2 and "--backup-record" in out and state(owner) == s_base)
+        old = variant(evd, back1, "live-backup-restore_another-day.json",
+                      dump={**json.loads((evd / back1).read_text())["dump"], "finished_at": "2026-01-01T09:00:00+08:00"})
+        rc, out, ev, _ = run([*[x for x in x9 if x not in bk], "--backup-record", old, "--rollback-sha256", sha,
+                              "--rehearsal-phrase", lt.INSTRUCTIONS["009"]])
+        step("a backup of another day does not count: 009 is not pushed", rc == 1 and "REFUSED" in out
+             and any(n == "that backup was taken today" for n in failed(ev)) and state(owner) == s_base, counts(ev)[:160])
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha])
         step("without the owner's phrase nothing is written: the execution is refused before connecting", rc == 2
              and "REFUSED" in out and state(owner) == s_base)
@@ -482,9 +591,9 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
             rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, "--reference", inv])
             step(f"migrate-{gate} against the inventory (a state before {prior}) is refused", rc == 1 and "REFUSED" in out
                  and state(owner) == states[prior], counts(ev)[:160])
-            rc, out, ev, _ = run(["--phase", f"preflight-{gate}", *local, *g, *ref])
-            step(f"preflight-{gate}: the entry state without starting the CLI; read-only, nothing changed", rc == 0
-                 and state(owner) == states[prior], counts(ev))
+            rc, out, ev, _ = run(["--phase", f"preflight-{gate}", *local, *g, *ref, *bk])
+            step(f"preflight-{gate}: the entry state without starting the CLI, and that day's backup; read-only, nothing changed",
+                 rc == 0 and bool((ev or {}).get("backup")) and state(owner) == states[prior], counts(ev))
             rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref])
             step(f"migrate-{gate} dry run: every check passes and the CLI lists exactly {name}; nothing changed", rc == 0
                  and "read-only dry run only" in out and state(owner) == states[prior], counts(ev))
@@ -492,14 +601,29 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                 su.execute("alter role postgres set lock_timeout = '3s'")
             with psycopg.connect(cl.admin()) as blocker:
                 blocker.execute(blockers[gate])
-                rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref, f"--execute-{gate}", *phrase])
+                rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase])
                 blocker.rollback()
             with psycopg.connect(cl.admin(), autocommit=True) as su:
                 su.execute("alter role postgres reset lock_timeout")
             step(f"a push of {gate} that fails before commit leaves nothing; the tool confirms it and stops", rc == 1
                  and "STOP: preserve this evidence" in out and not any(n.startswith("nothing was committed") for n in failed(ev))
                  and state(owner) == states[prior], counts(ev)[:200])
-            rc, out, ev, records[gate] = run(["--phase", f"migrate-{gate}", *local, *g, *ref, f"--execute-{gate}", *phrase])
+            if gate == "008":
+                rc, out, ev, _ = run(["--phase", "migrate-008", *local, *g, *ref, "--backup-record", nofiles, "--execute-008", *phrase])
+                step("008 is not pushed on a backup whose restore test did not check the stored files: 008 is the first "
+                     "change that lets a stored file be removed", rc == 1 and "REFUSED" in out
+                     and any("checked the owner's copy of the stored files" in n for n in failed(ev))
+                     and state(owner) == states[prior], counts(ev)[:200])
+                with psycopg.connect(cl.admin(), autocommit=True) as su:
+                    su.execute("insert into storage.objects(bucket_id, name, owner) values ('candidate-originals', %s, %s)",
+                               (f"{OWNER_ID}/stored-after-the-copy.pdf", OWNER_ID))
+                rc, out, ev, _ = run(["--phase", "migrate-008", *local, *g, *ref, *bk, "--execute-008", *phrase])
+                with psycopg.connect(cl.admin(), autocommit=True) as su:
+                    su.execute("delete from storage.objects where name = %s", (f"{OWNER_ID}/stored-after-the-copy.pdf",))
+                step("008 is not pushed when a file was stored after the copy was made: the copy is no longer current",
+                     rc == 1 and "REFUSED" in out and any("that copy is current" in n for n in failed(ev))
+                     and state(owner) == states[prior], counts(ev)[:200])
+            rc, out, ev, records[gate] = run(["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase])
             states[gate] = state(owner)
             step(f"migrate-{gate} --execute-{gate}: pushed in one transaction; every post-check passes", rc == 0
                  and "post-checks (after commit)" in out and bool((ev or {}).get("reference_state")), counts(ev))
@@ -562,7 +686,12 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
             rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, "--revert-version", version])
             step(f"revert-{gate} dry run: read-only, exactly the revert file pending, nothing changed", rc == 0
                  and "read-only dry run only" in out and state(owner) == before, counts(ev))
-            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, "--revert-version", version,
+            if gate == "008":
+                rc, out, ev, _ = run(["--phase", "revert-008", *local, *g, *ref, "--revert-version", version,
+                                      "--execute-revert-008", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]])
+                step("a revert is a migration too: without the record of that day's backup it is refused before connecting",
+                     rc == 2 and "--backup-record" in out and state(owner) == before)
+            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, *bk, "--revert-version", version,
                                   f"--execute-revert-{gate}", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]])
             now = state(owner)
             step(f"revert-{gate} --execute-revert-{gate}: the compensating script pushed as a new migration; every post-check passes",

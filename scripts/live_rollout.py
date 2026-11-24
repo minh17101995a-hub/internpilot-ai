@@ -18,6 +18,11 @@ into the approval (scripts/live_target.py bind-fingerprint). Every gate phase na
 file that holds the state it must find. Structure must equal that record exactly; data is recorded and must not move
 during a push. Nothing is ever taken as the reference automatically.
 
+No migration is executed without that day's backup: an execution names --backup-record, the record of the restore
+test of a dump taken that day from this server (scripts/live_backup.py; plan 31, section 3). For 008, the first
+change that lets a stored file be removed, that record must also hold a passing check of the owner's copy of the
+stored files, and the stored-object records must still be those of the backup.
+
 009 is the one migration that removes rights the web app in use has today. Its dry run and its push therefore read
 that app's statements from git, at the commit the named checkout is at, and refuse unless every one of them is
 inside the 009 matrix and the checkout has no change under apps/web (scripts/live_app_check.py; plan 31, section 8.1).
@@ -86,6 +91,7 @@ PHASES = ("connect", "inventory", *GATE_PHASES)
 OWNER = "postgres"                      # the role that owns the application objects and runs the migrations
 APP_NAME = "internpilot-live-rollout"
 ROLLBACK_009_NAME = "009_rollback_live"
+BACKUP_PHASE = "live-backup-restore"    # the record scripts/live_backup.py restore-test files
 GRANT_PARTS = ("table_grants", "column_grants", "function_grants")
 Target = LocalTarget | lt.LiveTarget
 say, check, report_all = sv.say, sv.check, sv.report_all
@@ -443,6 +449,52 @@ def gate_entry(conn: Any, target: Target, ev: sv.Evidence, gate: str, fp: str, r
     return ok, state
 
 
+def backup_record(ev_dir: Path, name: str | None, fp: str) -> tuple[dict[str, Any] | None, str]:
+    """(record, why not). The record of a restore test this server's backup passed, named on the command line."""
+    if not name or Path(name).name != name:
+        return None, "--backup-record must be the bare name of a record in the evidence folder"
+    try:
+        rec = json.loads((ev_dir / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, f"{name} is not a readable record"
+    if not isinstance(rec, dict) or rec.get("phase") != BACKUP_PHASE:
+        return None, f"{name} is not the record of a restore test"
+    if rec.get("failed") != 0 or not rec.get("passed") or rec.get("refused"):
+        return None, f"{name} did not pass every check"
+    if rec.get("server_fingerprint") != fp:
+        return None, f"{name} belongs to another server"
+    if not isinstance(rec.get("dump"), dict) or not isinstance(rec.get("data"), dict):
+        return None, f"{name} does not say which dump it tested"
+    return rec, ""
+
+
+def backup_of_today(conn: Any, ev: sv.Evidence, name: str | None, fp: str, *, need_files: bool, today: Any = None) -> bool:
+    """Plan 31, section 3: no migration is executed without that day's backup and its restore test. For 008 the
+    backup must also hold a current, checked copy of the stored files: 008 is the first change that lets one be
+    removed, and such a file comes back from nothing else."""
+    rec, why = backup_record(ev.dir, name, fp)
+    ok = check("the record of a backup of this server is on file, and its restore test passed every check", rec is not None,
+               why or str(name))
+    if rec is None:
+        return False
+    try:
+        taken = datetime.fromisoformat(str(rec["dump"].get("finished_at"))).astimezone().date()
+    except ValueError:
+        taken = None
+    day = today or datetime.now().astimezone().date()
+    ok &= check("that backup was taken today", taken == day, str(taken))
+    ev.data["backup"] = {"record": name, "dump_sha256": rec["dump"].get("sha256"), "taken_on": str(taken),
+                         "files_checked": bool((rec.get("files") or {}).get("checked"))}
+    if need_files:
+        files = rec.get("files") or {}
+        ok &= check("its restore test checked the owner's copy of the stored files, and every file check passed",
+                    files.get("checked") is True and files.get("failed") == 0, str(files.get("reason") or ""))
+        now = livecheck.normal(livecheck.data_record(conn)["storage_objects"])
+        ok &= check("that copy is current: the stored-object records are still those of the backup, bucket for bucket",
+                    now == livecheck.normal(rec["data"].get("storage_objects")), f"{len(now) if isinstance(now, list) else 0} bucket(s) with records")
+    return ok
+
+
 def app_in_use(ev: sv.Evidence, checkout: str | None, save_as: str | None) -> bool:
     """Plan 31, section 8.1: the web app in use is inside the 009 matrix. Its statements are read from git, at the
     commit the named checkout is at, and that checkout has no change under apps/web. Offline: git objects only, and
@@ -655,6 +707,8 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
     if gate == "009":
         ok, _ = rollback_009(conn, ev, state, a.rollback_sha256, must_match=execute)
     ok &= sv.readonly_probe_checks(conn, ev, "authorization_before", target=PROBE_BEFORE[gate])
+    if a.backup_record:                                   # required for an execution; a dry run shows whether it would pass
+        ok &= backup_of_today(conn, ev, a.backup_record, fp, need_files=gate == "008")
     if not with_cli:
         if not ok:
             say("REFUSED: a check above failed; nothing was changed")
@@ -694,6 +748,7 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
             again &= rollback_009(conn, ev, state2, a.rollback_sha256, must_match=True)[0]
         if gate == "009":
             again &= app_in_use(ev, a.app_checkout, None)
+        again &= backup_of_today(conn, ev, a.backup_record, fp, need_files=gate == "008")
         again &= report_all(cli_url_checks(target))
         again &= cli_version_ok()
         again &= sv.push_folder_ok(work, entries, before_push=True)
@@ -844,6 +899,8 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
                     str({t: rows.get(t) for t in dbcheck.PIPELINE_TABLES}))
     for c in livecheck.quiet_checks(conn):
         ok &= check(*c)
+    if a.backup_record:
+        ok &= backup_of_today(conn, ev, a.backup_record, fp, need_files=False)
     ok &= report_all(cli_url_checks(target))
     ok &= cli_version_ok()
     if not ok:
@@ -878,6 +935,7 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
                       and not livecheck.data_differences(data, livecheck.data_record(conn)))
         for c in livecheck.quiet_checks(conn):
             again &= check(*c)
+        again &= backup_of_today(conn, ev, a.backup_record, fp, need_files=False)
         again &= sv.push_folder_ok(work, entries, before_push=True)
         if not again:
             say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
@@ -982,6 +1040,11 @@ def refusals_before_connecting(a: argparse.Namespace, fp: str) -> str | None:
     if a.app_checkout and a.phase != "migrate-009":
         return f"--app-checkout does not belong to --phase {a.phase}"
     writes = gate_phase and instruction_for(a.phase, a) is not None
+    if writes and not a.backup_record:
+        return ("--backup-record <the record of today's restore test> is required: no migration is executed without that "
+                "day's backup (docs/v2/31, section 3)")
+    if a.backup_record and kind not in ("preflight", "migrate", "revert"):
+        return f"--backup-record does not belong to --phase {a.phase}"
     if a.rehearsal_phrase is not None and not writes:
         return "--rehearsal-phrase belongs to an executing phase of a local rehearsal"
     return None
@@ -1002,6 +1065,7 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
         ap.add_argument(f"--execute-revert-{g}", action="store_true", help=f"push the revert of {g} ('{lt.REVERT_INSTRUCTIONS[g]}')")
     ap.add_argument("--revert-version", help="14-digit UTC version for a revert migration")
     ap.add_argument("--rollback-sha256", help="SHA-256 of the generated rollback of 009 (from the dry run's record)")
+    ap.add_argument("--backup-record", help="the record of today's restore test of this server's backup (required to execute)")
     ap.add_argument("--app-checkout", help="migrate-009: the checkout the web app in use runs from (read with git, never written)")
     ap.add_argument("--rehearsal-phrase", help="local rehearsal only: the instruction phrase (the live project asks at its prompt)")
     ap.add_argument("--evidence-dir", help="local rehearsal only, and required there; the live project always uses its own folder")
