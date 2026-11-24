@@ -640,3 +640,9 @@ The owner said "Yes, fix it now" to the point of 15.8. In `79aeb9d` a revert's d
 unknown outcome is settled, says "not settled yet" while another session of the connecting role is busy, as
 `validate-NNN` does. It is run again once that session has ended. Report 32, section 14.8, has the details. The
 reviewer has not checked that commit yet.
+
+### 15.10 L2 prepared and checked (25 Nov 2026)
+
+At the owner's "Yes, prepare L2", report 32, section 11, holds the six L2 steps for the export of `79aeb9d`. The P4.4
+session checked them and `79aeb9d`: both are right, and the owner can run L2 when they choose. One cosmetic point
+stays open: the wording of "not settled yet" in a revert's first dry run (report 32, section 14.9).

@@ -5,19 +5,23 @@ report is in the docs commits that follow. Offline only: no connection was opene
 Supabase project. The one outside contact is the pinned CLI's own lookup of its latest version on GitHub (section
 13). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT AND THE FIX IS CHECKED: NOTHING BLOCKS L2. THE L2 COMMANDS ARE PREPARED (SECTION 11); THE
-OWNER RUNS THEM WHEN THEY CHOOSE.** The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed,
-and so is the case the reviewer added to it: the tool's own connection gone when the push's session must be ended
-(sections 14.5 and 14.6). The reviewer checked the fix from its own copy (section 14.7). It raised one more point,
-to be fixed before L6: how a revert's dry run reads an unknown outcome. The owner said "Yes, fix it now", and it is
-fixed in `79aeb9d` (section 14.8); the reviewer has not checked that commit yet. At the owner's "Yes, prepare L2",
-section 11 holds the L2 commands for the export of `79aeb9d`. Nothing of L2 was run.
+**Decision: L1 IS BUILT AND CHECKED: NOTHING BLOCKS L2. THE L2 COMMANDS ARE PREPARED AND CHECKED (SECTION 11);
+THE OWNER RUNS THEM WHEN THEY CHOOSE.**
+- The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
+  the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
+  14.5 and 14.6). The reviewer checked that fix (section 14.7).
+- It raised one more point, to be fixed before L6: how a revert's dry run reads an unknown outcome. The owner said
+  "Yes, fix it now", and it is fixed in `79aeb9d` (section 14.8).
+- At the owner's "Yes, prepare L2", section 11 holds the L2 commands for the export of `79aeb9d`. The reviewer
+  checked both the commit and the commands (section 14.9).
+- Nothing of L2 was run.
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
 eight decisions on the interim review and the documentation reading (section 14), for the final review
 (section 14.5), for the case the reviewer added (section 14.6), for the reviewer's check of the fix
-(section 14.7), and for the point it raised before L6 (section 14.8, 25 Nov).*
+(section 14.7), for the point it raised before L6 (section 14.8, 25 Nov), and for the reviewer's check of that
+fix and of the L2 commands (section 14.9).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -290,6 +294,9 @@ All numbers below are from runs on the code commit `79aeb9d`.
 - **Another session of the same role keeps an outcome open.** That includes a query in the dashboard's SQL editor,
   which runs as `postgres`. While one is busy, a push is refused, and neither `validate-NNN` nor a revert's dry run
   will settle an unknown outcome until it has ended.
+- **A revert's first dry run can speak of an earlier revert that does not exist** (open, wording only). While
+  another session of the role is busy, every revert dry run says "not settled yet … an earlier revert … whose outcome
+  is unknown", even when there was no earlier execution. It fails closed; only the wording is off (section 14.9).
 - **A push whose waiting statement is not one of the file's** (for example one the CLI adds itself) is not
   recognised as the push's: its session is not ended, and the outcome stays unknown until `validate-NNN` settles it.
   The reviewer's probe showed exactly that, and that such a push may commit later (section 14.7).
@@ -329,13 +336,12 @@ exports of `ba9b9f3`, `8feac09`, `fefd537`, `cf5db8c`, `61db6d8` and `a3be365` w
 ## 11. Gate L2: the owner's commands (prepared 25 Nov 2026; not run)
 
 **Prepared at the owner's "Yes, prepare L2"** (relayed by the P4.4 session). That covers preparation only. Run these
-when you choose to start L2, in your own Terminal: every command below refuses anywhere else. The P4.4 session reads
-them against the tools before you run the first hosted step.
+when you choose to start L2, in your own Terminal: every command below refuses anywhere else. The P4.4 session read
+them against the tools on 25 Nov and found them right (section 14.9).
 
 - **The code they name: `79aeb9d`**, export `build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d`, byte-identical
-  (section 10). The reviewer checked `a3be365` (section 14.7). The only change since then is the revert fix of
-  section 14.8, in `live_rollout.py`'s revert phase, the rehearsal and one test. `live_target.py` and the connect
-  phase are as checked.
+  (section 10). The reviewer checked it (section 14.9). Since `a3be365`, which it checked before, only the revert fix
+  of section 14.8 changed: `live_rollout.py`'s revert phase, the rehearsal and one test.
 - **What L2 is:** the live target, made and approved by you on this Mac, then the first contact, one read-only
   transaction, then the fingerprint bound. Only step 5 contacts the live project.
 - **Steps 2 to 6 first prove that the target is the production project.** Each reads your denylist file
@@ -460,11 +466,11 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 
 | Gate | Who | Needs |
 |---|---|---|
-| L2 | the owner | section 11, prepared on 25 Nov; the P4.4 session reads it against the tools; then you run it when you choose |
+| L2 | the owner | section 11, prepared and checked on 25 Nov; you run it when you choose; then I read the connect record |
 | L3 `inventory` | the owner | its own go-ahead; the bound fingerprint; the publishable key only if you want the sign-up read (section 11) |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
-| L6 009 | the owner | the reviewer's check of `79aeb9d` (section 14.8); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
+| L6 009 | the owner | a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
 
@@ -651,4 +657,26 @@ offline?". Fixed in `79aeb9d`, a new commit on top of `0adbc62`.
 Then the real revert of 009 runs as before. An offline test covers the new check, with a busy session and with none.
 
 **Results on `79aeb9d`:** the whole suite 1152 passed, 35 skipped, 0 failed; the five rehearsal modes 113 of 113 each;
-lint and types as before (section 6). The reviewer has not checked this commit yet.
+lint and types as before (section 6). The reviewer checked it on 25 Nov (section 14.9).
+
+### 14.9 The reviewer's check of `79aeb9d` and of the L2 commands (25 Nov 2026)
+
+The P4.4 session checked section 11 (at `fba9881`) and `79aeb9d` from its own clone at `79aeb9d`, writing nothing in
+the worktree. **Both are right, and the owner can run L2 when they choose.** It asked for no change.
+
+| What it checked | Its result |
+|---|---|
+| The export of `79aeb9d` | byte-identical |
+| Since `a3be365` | only `live_rollout.py`'s revert phase, the rehearsal and one test changed; `live_target.py`, the `live_target` and `livecheck` modules and `live_backup.py` are unchanged |
+| The revert fix | correct: after the "already in the history" branch, the dry run refuses to read "pending" while a session of the role is busy; an execution still checks this right before its push |
+| Suites, rehearsal, lint, types | 839/16 without the database; whole suite 1152/35; the `legacy` rehearsal 113 of 113, the new revert steps included; `ruff` clean; `mypy` only the 15 older findings |
+| The six L2 command lines, taken from the report itself, on a fictional repository with a made-up ref, password and certificate, each in a real pseudo-terminal with its prompts answered | `init`: exit 0, `live.env` and the certificate copy mode 600 in a 700 folder. `check`: exit 3 with "approved: NO", as written. `approve`, with the ref at its prompt: exit 0. `check` again: exit 0, "ready to connect: yes". `connect`: run only without a terminal, refused before reading anything, no evidence folder made (with a terminal it would contact a Supabase pooler host). `bind-fingerprint`, on a connect record written by hand: exit 0, then `check` says bound. `set-key` given a secret key: refused. A misspelled option: rejected by the parser. The password is in no record and not in the approval |
+| Preconditions on the real checkout, by name only | the denylist file exists; `private/` is git-ignored; `supabase/migrations` exists |
+
+**One cosmetic point, no change needed before L2.** In an ordinary first dry run of a revert, any busy session of
+the role (the dashboard's SQL editor, say) makes it say "not settled yet … an earlier revert whose outcome is
+unknown", although there is none. It fails closed; only the wording is off. Left open (section 9). Changing it would
+mean a new code commit after this check.
+
+**Who reads the connect record:** I do, after the owner runs step 5, as section 11 says. The P4.4 session does not
+report it as well.
