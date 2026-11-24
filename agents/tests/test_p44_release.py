@@ -56,12 +56,17 @@ def test_a_007_version_that_sorts_before_009_makes_the_manifest_unsound():
     assert any("not strictly increasing" in x for x in release.problems({**m, "sequence": early8}))
 
 
-def test_the_manifest_says_how_far_staging_is():
+def test_the_manifest_says_what_was_validated_on_the_staging_project_that_no_longer_exists():
     raw = json.loads(release.MANIFEST.read_text(encoding="utf-8"))
     status = {e["id"]: e["status"] for e in raw["sequence"]}
-    assert all(status[i].startswith("applied on staging") for i in ("001", "002", "003", "004", "005", "006", "009", "007", "008"))
-    assert "G-D" in status["007"] and "not applied to the live project" in status["007"]    # staging only (docs/v2/21)
-    assert "008 gate" in status["008"] and "not applied to the live project" in status["008"]  # staging only (docs/v2/24)
+    baseline, later = ("001", "002", "003", "004", "005", "006"), ("009", "007", "008")
+    for i in (*baseline, *later):                                                           # G-F, docs/v2/30
+        assert status[i].startswith("validated on the disposable staging project") and "deleted at G-F (24 Nov 2026)" in status[i]
+    assert all("not applied to the live project" in status[i] for i in later)              # staging only
+    assert all("not applied" not in status[i] and "on the live project" in status[i] for i in baseline)   # 001-006 are live
+    assert "G-C3" in status["009"] and "G-D" in status["007"] and "008 gate" in status["008"]
+    assert "applied on staging" not in json.dumps(raw) and "how far staging is" not in raw["about"]      # no such project now
+    assert all("on staging" not in e["status"] for e in raw["reverts"])
     assert {e["id"]: e["reverts"] for e in raw["reverts"]}["008_rollback"] == "008"
     assert {e["id"]: e["reverts"] for e in raw["reverts"]} == {"009_rollback": "009", "007_rollback": "007", "008_rollback": "008"}
 

@@ -1,5 +1,5 @@
 {
- "about": "InternPilot deployment sequence (P4.4 G-C3, G-D, 008). Proposal ids (NNN_slug) are stable names; the 14-digit UTC version is the deployment order, assigned when a proposal is approved and always later than every version already deployed. Deployment file name: <version>_<name>.sql; the Supabase CLI history row is (version, name). Files are staged byte-identical from 'source' into a temporary push folder; supabase/migrations keeps 001-006 until the production decision. Never 'db push --include-all', never 'migration repair' to reorder. See docs/v2/17. 'sequence' is the approved order: entries are applied one gate at a time, and 'status' says how far staging is. A revert is a new migration with a later version, chosen when it is needed.",
+ "about": "InternPilot deployment sequence (P4.4 G-C3, G-D, 008). Proposal ids (NNN_slug) are stable names; the 14-digit UTC version is the deployment order, assigned when a proposal is approved and always later than every version already deployed. Deployment file name: <version>_<name>.sql; the Supabase CLI history row is (version, name). Files are staged byte-identical from 'source' into a temporary push folder; supabase/migrations keeps 001-006 until the production decision. Never 'db push --include-all', never 'migration repair' to reorder. See docs/v2/17. 'sequence' is the approved order: entries are applied one gate at a time, and 'status' says where each one was validated. The disposable staging project of gates B to E was deleted at G-F on 24 Nov 2026 (docs/v2/30); a later staging project starts again at G-B. A revert is a new migration with a later version, chosen when it is needed.",
  "sequence": [
   {
    "id": "001",
@@ -7,7 +7,7 @@
    "version": "20261025000000",
    "source": "supabase/migrations/20261025000000_001_initial.sql",
    "sha256": "aff772c12d0c76406bcf440a9ac67040cdbbbea067fa392faa5b3f202700381e",
-   "status": "applied on staging (G-C2)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
    "cli_statements_sha256": "ca1273697e44faf6ed9ad90a69fdd315a2a1781aefba7e25d653e5d4ba1c4ed7"
   },
   {
@@ -16,7 +16,7 @@
    "version": "20261025000100",
    "source": "supabase/migrations/20261025000100_002_p0_review.sql",
    "sha256": "d2fd33912ca4d9d874926c49b9497ddf21bc2105748cb9179ccf330828511c1a",
-   "status": "applied on staging (G-C2)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
    "cli_statements_sha256": "34a803dd0064402c2ea981b31b1491ed5ba390f9acfcd8625ce1aff4dad64b26"
   },
   {
@@ -25,7 +25,7 @@
    "version": "20261025000200",
    "source": "supabase/migrations/20261025000200_003_p2_scout.sql",
    "sha256": "b2f36738ce0f1a4a86a4d6aef7d4f48502ccbda3ef771834129b6c020df5d73e",
-   "status": "applied on staging (G-C2)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
    "cli_statements_sha256": "6872b8c37daeb90f3a9f9599bd4ac9dad9d09079c224bd3e745f06f8ae464d3c"
   },
   {
@@ -34,7 +34,7 @@
    "version": "20261027000000",
    "source": "supabase/migrations/20261027000000_004_p3_candidate_history.sql",
    "sha256": "46359acd9ea70a28a91591dd8ac83ee5adecd2d9bf63fc6d2437594f522611c6",
-   "status": "applied on staging (G-C2)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
    "cli_statements_sha256": "dc149410e0a4f719479d37b2bb49a084fa42cec934545795c8112196f375ef6d"
   },
   {
@@ -43,7 +43,7 @@
    "version": "20261028000000",
    "source": "supabase/migrations/20261028000000_005_fact_review_audit.sql",
    "sha256": "d10039040336ce91ca0e6cb613fc629fd4fd41f2ee32acd3f05775c99c1fcd41",
-   "status": "applied on staging (G-C2)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
    "cli_statements_sha256": "1880c9a16d37558cdc1443ae86558b60047647abdccfc2268af740464074be75"
   },
   {
@@ -52,7 +52,7 @@
    "version": "20261029000000",
    "source": "supabase/migrations/20261029000000_006_origin_trust.sql",
    "sha256": "0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15",
-   "status": "applied on staging (G-C2)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
    "cli_statements_sha256": "ac8f53f1656d23d496d567f7f167d613abadd7f29c9667386b5134238ea8a3f2"
   },
   {
@@ -61,7 +61,7 @@
    "version": "20261121090000",
    "source": "db/proposals/009_least_privilege.proposed.sql",
    "sha256": "1e1749cdd63a762982d307ae6005066bf8c30d46a4346656491a70b18d66b14f",
-   "status": "applied on staging (G-C3, 21 Nov 2026)",
+   "status": "validated on the disposable staging project (G-C3, 21 Nov 2026), deleted at G-F (24 Nov 2026); not applied to the live project",
    "cli_statements_sha256": "133ded4707e41783e271564d714f6a5ec10fb5c6317cec83c65cefd965b4c7bc"
   },
   {
@@ -70,7 +70,7 @@
    "version": "20261123050000",
    "source": "db/proposals/007_internpilot2_pipeline.proposed.sql",
    "sha256": "c98959387730fea352886f36fdd135630356a98c5a55bbdbc17f404f8e239ab8",
-   "status": "applied on staging (G-D, 23 Nov 2026); not applied to the live project",
+   "status": "validated on the disposable staging project (G-D, 23 Nov 2026), deleted at G-F (24 Nov 2026); not applied to the live project",
    "cli_statements_sha256": "a39a7839e13e66ef878c2edadc4fdb84eb7f5dbbfe9f7534c0a213e1c3d135b4"
   },
   {
@@ -79,7 +79,7 @@
    "version": "20261123070000",
    "source": "db/proposals/008_upload_verification.proposed.sql",
    "sha256": "6e65e2a48706205dfb51b51948880f89168b1cdf7bdfe2806c6a3e683fe56df3",
-   "status": "applied on staging (008 gate, 23 Nov 2026); not applied to the live project",
+   "status": "validated on the disposable staging project (008 gate, 23 Nov 2026), deleted at G-F (24 Nov 2026); not applied to the live project",
    "cli_statements_sha256": "26b4ad807e05f7f4a34308165f2ea8b937d882b2a236fcd9267f83b4cd2796c8"
   }
  ],
@@ -91,7 +91,7 @@
    "source": "db/proposals/009_rollback.proposed.sql",
    "sha256": "7bed685c73b22bf68ac15e5ac36342bc453b887110b2dcc17458dcbfba5fe006",
    "reverts": "009",
-   "status": "only if 009 must be undone on staging: pushed as a new migration with a later version (roll forward)"
+   "status": "only if 009 must be undone where it was applied: pushed as a new migration with a later version (roll forward)"
   },
   {
    "id": "007_rollback",
@@ -99,7 +99,7 @@
    "source": "db/proposals/007_rollback.proposed.sql",
    "sha256": "c1a60c914002443c20310df82602928ec8a71d41f794804f0737b1bd3d74946c",
    "reverts": "007",
-   "status": "only if 007 must be undone on staging: pushed as a new migration with a later version (roll forward); it refuses while an owner-confirmed submission is recorded"
+   "status": "only if 007 must be undone where it was applied: pushed as a new migration with a later version (roll forward); it refuses while an owner-confirmed submission is recorded"
   },
   {
    "id": "008_rollback",
@@ -107,7 +107,7 @@
    "source": "db/proposals/008_rollback.proposed.sql",
    "sha256": "f1dfd94c92ff17cb5e145ec84cf93f59e02b6f0b761626332855b03d8aa9b450",
    "reverts": "008",
-   "status": "only if 008 must be undone on staging: pushed as a new migration with a later version (roll forward); rows already marked failed stay failed"
+   "status": "only if 008 must be undone where it was applied: pushed as a new migration with a later version (roll forward); rows already marked failed stay failed"
   }
  ]
 }

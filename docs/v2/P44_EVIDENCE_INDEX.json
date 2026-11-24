@@ -297,6 +297,42 @@
    "started_at": "2026-11-21T09:55:28+00:00",
    "passed": 83,
    "failed": 0
+  },
+  {
+   "name": "staging-gone_20261124T014450Z.json",
+   "bytes": 2162,
+   "sha256": "4d39a6455ea6fb6bf2e081e0be6528c4da26aa48f60c27d5f22312d70c6c4ee6",
+   "phase": "staging-gone",
+   "started_at": "2026-11-24T01:44:48+00:00",
+   "passed": 9,
+   "failed": 2
+  },
+  {
+   "name": "staging-gone_20261124T014626Z.json",
+   "bytes": 2162,
+   "sha256": "cd1860e02870b551d2c0d888eb321559da31370b0a8aca6235309726fe43ec96",
+   "phase": "staging-gone",
+   "started_at": "2026-11-24T01:46:25+00:00",
+   "passed": 9,
+   "failed": 2
+  },
+  {
+   "name": "staging-gone_20261124T015327Z.json",
+   "bytes": 2162,
+   "sha256": "a2225398bad1050b1bc1a68fca9282d2d81e098abde4357b86d0c1b61682aa51",
+   "phase": "staging-gone",
+   "started_at": "2026-11-24T01:53:26+00:00",
+   "passed": 9,
+   "failed": 2
+  },
+  {
+   "name": "staging-gone_20261124T015653Z.json",
+   "bytes": 2477,
+   "sha256": "57cd38e7cca99cebf6f48469179eb1212abf01dff4146f66d2146bb14df6db37",
+   "phase": "staging-gone",
+   "started_at": "2026-11-24T01:56:44+00:00",
+   "passed": 11,
+   "failed": 0
   }
  ],
  "config": [
@@ -312,8 +348,8 @@
   }
  ],
  "totals": {
-  "files": 41,
-  "bytes": 2092734,
-  "run_records": 25
+  "files": 45,
+  "bytes": 2101697,
+  "run_records": 29
  }
 }
