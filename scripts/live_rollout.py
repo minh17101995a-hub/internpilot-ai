@@ -37,6 +37,13 @@ refuses a pipe). One migration file is pushed as one transaction by the pinned S
 checks and the history row inside it. Never `db reset`, `migration repair`, `--include-all` or a force option. There
 is no automatic retry, reset or rollback: an undo is a new migration, in reverse order (008, then 007, then 009).
 
+A push never waits long for a lock, and nobody queues long behind it. Right before it, the push is refused while
+another session has had a writing transaction open for more than a second, or holds a lock on a table in public or on
+the two storage tables. Both are read from pg_locks, which shows every role's sessions; pg_stat_activity hides the
+details of other roles' sessions from a role without pg_read_all_stats. During it, the tool's own session watches: a statement of the file being pushed that waits longer
+than 30 seconds for a lock is cancelled (pg_cancel_backend), and the file's one transaction rolls back. A timeout or
+Ctrl-C stops the CLI together with every process it started.
+
 A record is written whatever happens. Immediately before a push the tool files an intent record (what is about to be
 pushed, onto which state); the run's own record is written at its end even after Ctrl-C, a closed terminal, a timeout
 or an error. When a push may or may not have committed, the outcome is "unknown": the tool says STOP and exits with
@@ -54,11 +61,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import signal
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -104,31 +113,133 @@ APP_NAME = "internpilot-live-rollout"
 ROLLBACK_009_NAME = "009_rollback_live"
 BACKUP_PHASE = "live-backup-restore"    # the record scripts/live_backup.py restore-test files
 GRANT_PARTS = ("table_grants", "column_grants", "function_grants")
+CLI_TIMEOUT_S = 900                     # the CLI and every process it started are stopped after this
+LOCK_WAIT_LIMIT_S = 30                  # the owner's decision of 24 Nov 2026: a push waiting longer on a lock is cancelled
+OPEN_TRANSACTION_S = 1                  # another session's writing transaction open longer than this refuses a push
 Target = LocalTarget | lt.LiveTarget
 say, check, report_all = sv.say, sv.check, sv.report_all
 
 
 # ---- the pinned CLI, with telemetry off for these runs (docs/v2/31, section 11, item 10) ------------------------------
-def run_cli(args: list[str], password: str | None = None) -> tuple[int, str]:
+def stop_group(proc: subprocess.Popen[str]) -> None:
+    """Stop the CLI and every process it started: npx runs the binary as a child, so a kill of npx alone could leave
+    the binary running, and committing, unseen. TERM to the whole process group, then KILL."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):     # macOS says "not permitted" when only a zombie is left
+            return
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            proc.poll()                                   # reap the leader, so that a dead process does not count as alive
+            try:
+                os.killpg(proc.pid, 0)
+            except (ProcessLookupError, PermissionError):
+                return
+            time.sleep(0.1)
+
+
+def run_cli(args: list[str], password: str | None = None, *, timeout: float = CLI_TIMEOUT_S,
+            watch: Callable[[], None] | None = None) -> tuple[int, str]:
+    """The pinned CLI in its own process group. `watch` runs about twice a second while it works. Exit 124: the CLI did
+    not finish in time, and it was stopped together with every process it started. Ctrl-C or an error while it works
+    stops it the same way: nothing goes on running unseen."""
     env = supabase_cli_env()                 # drops every SUPABASE_*, PG*, INTERNPILOT_* and DATABASE_URL variable
     env["DO_NOT_TRACK"] = "1"
     if password:
         env["PGPASSWORD"] = password         # the one variable added back: the password, never on the command line
     try:
-        r = subprocess.run(sv.cli_base() + args, capture_output=True, text=True, timeout=900, check=False,
-                           stdin=subprocess.DEVNULL, env=env)
+        proc = subprocess.Popen(sv.cli_base() + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                stdin=subprocess.DEVNULL, env=env, start_new_session=True)
     except FileNotFoundError as e:
         return 127, str(e)
-    return r.returncode, scrub((r.stdout or "") + (r.stderr or ""), sv.SECRETS)
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                out, _ = proc.communicate(timeout=0.5)
+                return proc.returncode, scrub(out or "", sv.SECRETS)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() > deadline:
+                    stop_group(proc)
+                    out, _ = proc.communicate()
+                    return 124, scrub((out or "") + f"\n(the CLI did not finish within {timeout:.0f} s: it and every process "
+                                      "it started were stopped)", sv.SECRETS)
+                if watch is not None:
+                    watch()
+    except BaseException:
+        stop_group(proc)
+        proc.communicate()
+        raise
 
 
-def push(dsn: str, workdir: Path, *, dry_run: bool) -> tuple[int, str]:
+def push(dsn: str, workdir: Path, *, dry_run: bool, watch: Callable[[], None] | None = None) -> tuple[int, str]:
     url, password = sv.cli_db_url(dsn)
     args = ["db", "push", "--db-url", url, "--workdir", str(workdir), "--dry-run" if dry_run else "--yes"]
     forbidden = {"reset", "repair", "--include-all", "--include-roles", "--include-seed", "--force", "-f"}
     assert not forbidden & set(args)
     assert not password or all(password not in a for a in args), "the password must never be a process argument"
-    return run_cli(args, password)
+    return run_cli(args, password, watch=watch)
+
+
+WAITING_SQL = """
+    select a.pid, extract(epoch from now() - min(l.waitstart))::float8, a.query
+      from pg_stat_activity a join pg_locks l on l.pid = a.pid and not l.granted
+     where a.pid <> pg_backend_pid() and a.datname = current_database() and a.usename = current_user
+       and a.backend_type = 'client backend' and a.state = 'active'
+     group by a.pid, a.query"""
+
+
+def lock_watch(conn: Any, pushed_file: Path, ev: sv.Evidence, limit: float) -> Callable[[], None]:
+    """The tool's own session watches the push. When a statement of the file being pushed has waited longer than
+    `limit` seconds for a lock, it is cancelled: the file's one transaction rolls back, and nobody queues behind the
+    push any longer. The push's session is recognised by what it runs, whatever name its client gives and whatever
+    pooler is in between."""
+    text = " ".join(pushed_file.read_text(encoding="utf-8").split())
+
+    def watch() -> None:
+        if ev.data.get("lock_wait_cancelled"):
+            return
+        for pid, waited, query in conn.execute(WAITING_SQL).fetchall():
+            statement = " ".join(str(query or "").split())[:120]
+            if len(statement) >= 20 and statement in text and waited is not None and float(waited) >= limit:
+                cancelled = bool(conn.execute("select pg_cancel_backend(%s)", (pid,)).fetchone()[0])
+                ev.data["lock_wait_cancelled"] = {"after_seconds": round(float(waited), 1), "limit_seconds": limit,
+                                                  "cancelled": cancelled}
+                say(f"  the push waited {float(waited):.0f} s for a lock (limit {limit:.0f} s): its statement was cancelled, "
+                    "and the file's one transaction rolls back")
+                return
+    return watch
+
+
+def writing_transactions(conn: Any) -> set[tuple[int, str]]:
+    """(pid, transaction id) of every other session's writing transaction: each holds the lock on its own transaction
+    id. Read from pg_locks, which every role sees in full. A prepared transaction counts with pid 0."""
+    return {(int(pid or 0), str(xid)) for pid, xid in conn.execute("""
+        select pid, transactionid::text from pg_locks
+         where locktype = 'transactionid' and mode = 'ExclusiveLock' and granted
+           and pid is distinct from pg_backend_pid()""").fetchall()}
+
+
+def push_preconditions(conn: Any) -> list[tuple[str, bool, str]]:
+    """Right before a push: nothing it would have to wait for. A writing transaction that is still the same one a
+    second later has lasted longer than that, whatever role runs it. Names of roles and tables only, never a query."""
+    first = writing_transactions(conn)
+    time.sleep(OPEN_TRANSACTION_S)
+    lasting = sorted(first & writing_transactions(conn))
+    who = {int(r[0]): f"{r[1] or '(role hidden)'} {r[2] or ''}".strip() for r in conn.execute(
+        "select pid, usename, application_name from pg_stat_activity where pid = any(%s)", ([pid for pid, _ in lasting],)).fetchall()}
+    locks = conn.execute("""
+        select distinct n.nspname || '.' || c.relname, l.mode, l.granted
+          from pg_locks l join pg_class c on c.oid = l.relation join pg_namespace n on n.oid = c.relnamespace
+         where l.pid is distinct from pg_backend_pid() and l.locktype = 'relation'
+           and l.database = (select oid from pg_database where datname = current_database())
+           and (n.nspname = 'public' or (n.nspname = 'storage' and c.relname in ('objects', 'buckets'))) order by 1, 2""").fetchall()
+    writers = "; ".join(who.get(pid, "a prepared transaction" if not pid else "(session hidden)") for pid, _ in lasting[:3])
+    return [((f"no other session has had a writing transaction open for more than {OPEN_TRANSACTION_S} s: nothing the push "
+              "would wait for"), not lasting, writers),
+            ("no other session holds or awaits a lock on a table in public or on storage.objects or storage.buckets", not locks,
+             "; ".join(f"{r[0]} {r[1]}" + ("" if r[2] else " (waiting)") for r in locks[:3]))]
 
 
 def cli_version_ok() -> bool:
@@ -809,6 +920,7 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
         again &= report_all(cli_url_checks(target))
         again &= cli_version_ok()
         again &= sv.push_folder_ok(work, entries, before_push=True)
+        again &= report_all(push_preconditions(conn))
         if not again:
             say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
             return
@@ -818,7 +930,8 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
             ev, "migrate", gate, stamp, server_fingerprint=fp, reference=a.reference, before_state=ev.data["before_state"],
             data_before=data, push={"version": str(e.version), "name": e.name, "file": name},
             **{k: ev.data[k] for k in ("rollback_009_file", "rollback_009_sha256") if k in ev.data})
-        code, out = push(target.dsn, work, dry_run=False)
+        watch = lock_watch(conn, work / "supabase" / "migrations" / name, ev, LOCK_WAIT_LIMIT_S)
+        code, out = push(target.dsn, work, dry_run=False, watch=watch)
         ev.data["cli_push_output"] = out.strip()[-4000:]
         if not check(f"supabase db push --yes exit 0 ({gate} with its own checks in one transaction)", code == 0, f"exit {code}"):
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
@@ -1046,13 +1159,15 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
             again &= check(*c)
         again &= backup_of_today(conn, ev, a.backup_record, fp, need_files=False)
         again &= sv.push_folder_ok(work, entries, before_push=True)
+        again &= report_all(push_preconditions(conn))
         if not again:
             say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
             return
         ev.data.update(push_started=datetime.now(UTC).isoformat(timespec="seconds"), outcome="unknown")
         ev.data["intent_record"] = intent_record(ev, "revert", gate, stamp, server_fingerprint=fp, reference=a.reference,
                                                  revert={"version": str(a.revert_version), "name": revert_name(gate), "file": name})
-        code, out = push(target.dsn, work, dry_run=False)
+        watch = lock_watch(conn, work / "supabase" / "migrations" / name, ev, LOCK_WAIT_LIMIT_S)
+        code, out = push(target.dsn, work, dry_run=False, watch=watch)
         ev.data["cli_push_output"] = out.strip()[-4000:]
         if not check("supabase db push --yes exit 0 (the revert in one transaction)", code == 0, f"exit {code}"):
             say("    " + out.strip().replace("\n", "\n    ")[:1500])

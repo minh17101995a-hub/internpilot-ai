@@ -26,9 +26,9 @@ A2. the backup of that day (scripts/live_backup.py): the refusals (a folder that
    address and in another time zone, the check of the copy of the stored files (complete, one file missing, one
    file with other content), a dump that changed after it was recorded, and a run without the files
 B. 009: refusals (no reference, a wrong reference, a change since the reference, a worker session, a wrong rollback
-   digest, a wrong phrase, no backup record, a backup of another day; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
-   git holds, an app that changed after the dry run), the dry run, a push that fails before commit, the execution,
-   the validation
+   digest, a wrong phrase, no backup record, a backup of another day, a transaction another session left open; no checkout of the web app in use, an app outside the 009 matrix, an app that is not what
+   git holds, an app that changed after the dry run), the dry run, a lock taken just as the push starts (the tool's
+   watchdog cancels the push; the rehearsal waits 3 s, not 30), the execution, the validation
 C. 007 and 008 the same way, 008 also refused on a backup without a checked copy of the stored files and on a copy
    that is no longer current; then what every API role can really do, statement by statement. Runs cut off on
    purpose: 009 the moment its push starts, 008 right after its commit; validate-NNN then finds out what happened,
@@ -160,6 +160,29 @@ def first(conn: Any, query: str, args: Any = None) -> tuple[Any, ...]:
     if row is None:
         raise RuntimeError("a query that must return a row returned none")
     return tuple(row)
+
+
+@contextlib.contextmanager
+def lock_taken_as_push_starts(admin_dsn: str, statement: str) -> Any:
+    """While active, another session takes a lock the moment a push that writes starts, after the checks right before
+    the push have passed, as in a real race. It lets go once the push has returned."""
+    real = lr.push
+
+    def push_into_a_lock(dsn: str, workdir: Path, *, dry_run: bool, **kw: Any) -> tuple[int, str]:
+        if dry_run:
+            return real(dsn, workdir, dry_run=dry_run, **kw)
+        with psycopg.connect(admin_dsn) as blocker:
+            blocker.execute(statement)
+            try:
+                return real(dsn, workdir, dry_run=dry_run, **kw)
+            finally:
+                blocker.rollback()
+
+    lr.push = push_into_a_lock
+    try:
+        yield
+    finally:
+        lr.push = real
 
 
 @contextlib.contextmanager
@@ -338,6 +361,8 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         print("set INTERNPILOT_SUPABASE_CLI to the pinned supabase 2.122.0 binary")
         return 2
     model = json.loads(model_file.read_text(encoding="utf-8")) if model_file else None
+    lr.LOCK_WAIT_LIMIT_S = 3                              # the rehearsal waits 3 s for a lock, the live project 30
+    EVIDENCE["lock_wait_limit_s"] = lr.LOCK_WAIT_LIMIT_S
     base = Path(tempfile.mkdtemp(prefix="live-"))
     g0.make_pki(base)
     pw = secrets.token_urlsafe(18)
@@ -564,18 +589,22 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         rc, out, ev, _ = run([*x9, "--rollback-sha256", "0" * 64, *ok9])
         step("a rollback digest that is not the one generated from the grants as they are is refused; nothing changed",
              rc == 1 and any("--rollback-sha256" in n for n in failed(ev)) and state(owner) == s_base, counts(ev)[:160])
-        with psycopg.connect(cl.admin(), autocommit=True) as su:
-            su.execute("alter role postgres set lock_timeout = '3s'")
-        with psycopg.connect(cl.admin()) as blocker:              # an open change of jobs' grants: 009 has to wait for it
-            blocker.execute("grant select on public.jobs to dashboard_user")
+        grant_in_progress = "grant select on public.jobs to dashboard_user"     # an open change of jobs' grants: 009 would wait
+        with psycopg.connect(cl.admin()) as blocker:
+            blocker.execute(grant_in_progress)
             rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
             blocker.rollback()
-        with psycopg.connect(cl.admin(), autocommit=True) as su:
-            su.execute("alter role postgres reset lock_timeout")
-        step("a push that fails before commit leaves nothing: the server cancels 009 (lock timeout), the tool confirms that "
-             "history, structure and data are as before, and stops", rc == 1 and "STOP: preserve this evidence" in out
-             and any(n.startswith("supabase db push --yes exit 0") for n in failed(ev))
-             and not any(n.startswith("nothing was committed") for n in failed(ev)) and state(owner) == s_base, counts(ev)[:200])
+        step("a writing transaction another role left open refuses the push right before it, although it holds no lock on a "
+             "table and pg_stat_activity hides its details: nothing was pushed", rc == 1 and "REFUSED: a check repeated immediately before the push failed" in out
+             and any(n.startswith("no other session has had a writing transaction open") for n in failed(ev))
+             and not (ev or {}).get("push_started") and state(owner) == s_base, counts(ev)[:200])
+        with lock_taken_as_push_starts(cl.admin(), grant_in_progress):
+            rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
+        e = ev or {}
+        step(f"a lock taken just as the push starts: the tool's watchdog cancels 009 after {lr.LOCK_WAIT_LIMIT_S} s of waiting, "
+             "confirms that history, structure and data are as before, and stops", rc == 1 and "STOP: preserve this evidence" in out
+             and (e.get("lock_wait_cancelled") or {}).get("cancelled") is True and e.get("outcome") == "not committed"
+             and state(owner) == s_base, counts(ev)[:200])
         good_app = (app / "apps/web/src/lib/db/jobs.ts").read_text()
         app_commit(app, "apps/web/src/lib/db/jobs.ts", good_app + APP_OUTSIDE_009, "after the dry run: a statement 009 closes")
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])
@@ -640,16 +669,19 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
             rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref])
             step(f"migrate-{gate} dry run: every check passes and the CLI lists exactly {name}; nothing changed", rc == 0
                  and "read-only dry run only" in out and state(owner) == states[prior], counts(ev))
-            with psycopg.connect(cl.admin(), autocommit=True) as su:
-                su.execute("alter role postgres set lock_timeout = '3s'")
             with psycopg.connect(cl.admin()) as blocker:
                 blocker.execute(blockers[gate])
                 rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase])
                 blocker.rollback()
-            with psycopg.connect(cl.admin(), autocommit=True) as su:
-                su.execute("alter role postgres reset lock_timeout")
-            step(f"a push of {gate} that fails before commit leaves nothing; the tool confirms it and stops", rc == 1
-                 and "STOP: preserve this evidence" in out and not any(n.startswith("nothing was committed") for n in failed(ev))
+            step(f"a lock another session holds on a table {gate} needs refuses the push right before it: nothing was pushed",
+                 rc == 1 and any(n.startswith("no other session holds or awaits a lock") for n in failed(ev))
+                 and not (ev or {}).get("push_started") and state(owner) == states[prior], counts(ev)[:200])
+            with lock_taken_as_push_starts(cl.admin(), blockers[gate]):
+                rc, out, ev, _ = run(["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase])
+            e = ev or {}
+            step(f"a lock taken just as the push of {gate} starts: the watchdog cancels it after {lr.LOCK_WAIT_LIMIT_S} s, nothing "
+                 "was committed, and the tool stops", rc == 1 and "STOP: preserve this evidence" in out
+                 and (e.get("lock_wait_cancelled") or {}).get("cancelled") is True and e.get("outcome") == "not committed"
                  and state(owner) == states[prior], counts(ev)[:200])
             if gate == "008":
                 rc, out, ev, _ = run(["--phase", "migrate-008", *local, *g, *ref, "--backup-record", nofiles, "--execute-008", *phrase])

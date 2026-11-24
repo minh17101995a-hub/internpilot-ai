@@ -462,6 +462,96 @@ def test_a_push_of_unknown_outcome_is_an_execution_to_validate_and_one_not_commi
     assert lr.revert_name("009") == "009_rollback_live" and lr.revert_name("008") == "008_rollback"
 
 
+# ---- a push never waits long, and nothing it started keeps running (the interim review, point 2) ---------------------
+def _fake_cli(tmp_path: Path) -> tuple[Path, Path]:
+    """A stand-in for npx: it starts a child that would keep running, as the CLI binary would, and waits for it."""
+    pid_file = tmp_path / "child.pid"
+    script = tmp_path / "fake-cli.sh"
+    script.write_text(f"#!/bin/sh\nsleep 300 &\necho $! > '{pid_file}'\necho started\nwait\n", encoding="utf-8")
+    script.chmod(0o755)
+    return script, pid_file
+
+
+def _gone(pid: int, seconds: float = 5) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def _child(pid_file: Path) -> int:
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not (pid_file.exists() and pid_file.read_text().strip()):
+        time.sleep(0.05)
+    return int(pid_file.read_text())
+
+
+def test_a_timeout_stops_the_cli_and_every_process_it_started(tmp_path, monkeypatch):
+    script, pid_file = _fake_cli(tmp_path)
+    monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])
+    code, out = lr.run_cli(["db", "push"], timeout=1)
+    assert code == 124 and "started" in out and "it and every process it started were stopped" in out
+    assert _gone(_child(pid_file)), "the CLI's child kept running after the timeout"
+
+
+def test_ctrl_c_while_the_cli_works_stops_it_too(tmp_path, monkeypatch):
+    script, pid_file = _fake_cli(tmp_path)
+    monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])
+
+    def ctrl_c() -> None:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        lr.run_cli(["db", "push"], watch=ctrl_c)
+    assert _gone(_child(pid_file)), "the CLI's child kept running after Ctrl-C"
+
+
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def fetchall(self):
+        return self.rows
+
+    def fetchone(self):
+        return self.rows[0]
+
+
+class _Watched:
+    """A connection that reports sessions waiting for a lock, and records which ones were cancelled."""
+
+    def __init__(self, waiting):
+        self.waiting, self.cancelled = waiting, []
+
+    def execute(self, sql, params=None):
+        if "pg_cancel_backend" in sql:
+            self.cancelled.append(params[0])
+            return _Rows([(True,)])
+        return _Rows(self.waiting)
+
+
+def test_the_watchdog_cancels_only_a_statement_of_the_pushed_file_that_waited_too_long(tmp_path):
+    pushed = tmp_path / "20261121090000_009_least_privilege.sql"
+    pushed.write_text("-- 1. Remove every privilege\nrevoke all on table public.jobs,\n    public.app_owner from anon;\n", encoding="utf-8")
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-009")
+    conn = _Watched([(11, 99.0, "select pg_sleep(1000) -- someone else's statement, waiting as long as it likes"),
+                     (12, 5.0, "revoke all on table public.jobs,   public.app_owner from anon;"),
+                     (13, 31.0, "revoke all on table public.jobs,\n public.app_owner from anon;"),
+                     (14, 99.0, "revoke"), (15, None, "-- 1. Remove every privilege revoke all on table public.jobs,")])
+    watch = lr.lock_watch(conn, pushed, ev, 30)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        watch()
+        watch()
+    assert conn.cancelled == [13], "only the statement of the pushed file that waited longer than the limit is cancelled, once"
+    assert ev.data["lock_wait_cancelled"] == {"after_seconds": 31.0, "limit_seconds": 30, "cancelled": True}
+    assert "waited 31 s for a lock (limit 30 s)" in buf.getvalue()
+
+
 def test_which_runs_write():
     ns = lr.argparse.Namespace(**{f"execute_{g}": False for g in lr.GATES}, **{f"execute_revert_{g}": False for g in lr.GATES})
     assert [lr.instruction_for(p, ns) for p in lr.GATE_PHASES] == [None] * len(lr.GATE_PHASES)
@@ -479,11 +569,15 @@ def test_the_cli_gets_no_password_argument_keeps_verify_full_and_has_telemetry_o
     assert len(checks) == 2 and all(ok for _, ok, _ in checks)
     seen: dict = {}
 
-    def fake_run(cmd, **kwargs):
-        seen.update(cmd=cmd, env=kwargs["env"])
-        return subprocess.CompletedProcess(cmd, 0, stdout="2.122.0\n", stderr="")
+    class FakePopen:                                      # the CLI as the tool starts it: its own process group, no stdin
+        def __init__(self, cmd, **kwargs):
+            seen.update(cmd=cmd, env=kwargs["env"], new_session=kwargs.get("start_new_session"), stdin=kwargs.get("stdin"))
+            self.pid, self.returncode = 0, 0
 
-    monkeypatch.setattr(lr.subprocess, "run", fake_run)
+        def communicate(self, timeout=None):
+            return "2.122.0\n", None
+
+    monkeypatch.setattr(lr.subprocess, "Popen", FakePopen)
     monkeypatch.setenv("SUPABASE_ACCESS_TOKEN", "sbp_should_never_reach_the_cli")
     monkeypatch.setenv("PGHOST", "elsewhere.example")
     sv.SECRETS.clear()
@@ -491,7 +585,7 @@ def test_the_cli_gets_no_password_argument_keeps_verify_full_and_has_telemetry_o
     code, _ = lr.push(target.dsn, Path("/nonexistent"), dry_run=True)
     assert code == 0 and "--dry-run" in seen["cmd"] and "--yes" not in seen["cmd"]
     assert not any(PROD_PW in str(a) for a in seen["cmd"]) and seen["env"]["PGPASSWORD"] == PROD_PW
-    assert seen["env"]["DO_NOT_TRACK"] == "1"
+    assert seen["env"]["DO_NOT_TRACK"] == "1" and seen["new_session"] is True and seen["stdin"] == subprocess.DEVNULL
     assert not any(k.startswith(("SUPABASE_", "PGHOST", "INTERNPILOT_")) for k in seen["env"])
     url = seen["cmd"][seen["cmd"].index("--db-url") + 1]
     assert "sslmode=verify-full" in url and "sslrootcert=" in url and PROD_HOST in url

@@ -14,6 +14,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from internpilot import dbcheck, livecheck, privileges, release
@@ -235,3 +236,23 @@ def test_a_live_database_has_no_staging_marker_one_owner_row_and_a_history(db, a
     db.execute("drop schema internpilot_env")
     db.execute("delete from public.app_owner")
     assert "exactly one app_owner row" in refused()
+
+
+# ---- right before a push (the interim review, point 2) ---------------------------------------------------------------
+def test_right_before_a_push_a_lasting_writing_transaction_or_a_lock_on_a_table_refuses_it(db, pg_dsn):
+    def failing(checks):
+        return [n.split(":")[0] for n, ok, _ in checks if not ok]
+
+    assert failing(lr.push_preconditions(db)) == []
+    with psycopg.connect(pg_dsn) as other:
+        other.execute("select pg_current_xact_id()")             # a writing transaction that touches no table at all
+        writing = f"no other session has had a writing transaction open for more than {lr.OPEN_TRANSACTION_S} s"
+        assert failing(lr.push_preconditions(db)) == [writing]
+        other.rollback()
+        other.execute("lock table public.jobs in access share mode")           # a reader of a table 007 changes
+        checks = lr.push_preconditions(db)
+        lock = "no other session holds or awaits a lock on a table in public or on storage.objects or storage.buckets"
+        assert failing(checks) == [lock]
+        assert "public.jobs AccessShareLock" in next(d for n, ok, d in checks if not ok)
+        other.rollback()
+    assert failing(lr.push_preconditions(db)) == []
