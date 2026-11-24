@@ -32,6 +32,7 @@ Evidence-based, human-supervised internship workflow on top of the P0–P3 syste
 | [25_P44_GATE_E_REVIEW_PLAN.md](25_P44_GATE_E_REVIEW_PLAN.md) | P4.4 plan for Gate E (behaviour on staging with synthetic users): starting point, findings on the existing tools, the corrected access matrix, design options, tooling changes, gate procedure, risks, owner checklist |
 | [26_P44_GATE_E_TOOLING_REPORT.md](26_P44_GATE_E_TOOLING_REPORT.md) | P4.4 tooling for Gate E (offline): the three G-E commands, the emulator and its limits, the rehearsal, the web launcher and fix, test results, the missing API keys, the export and package install, next steps; addendum: the hidden-input key helper and the owner's key step |
 | [27_P44_GATE_E_COMPLETION_REPORT.md](27_P44_GATE_E_COMPLETION_REPORT.md) | P4.4 Gate E done: every hosted run (preflight 82/82, write runs 229/229 and 226/226, status 78/78), what it showed, the end state on staging, the browser part and its traces, agreement with the rehearsal, findings, open items |
+| [28_P44_GATE_F_REVIEW_PLAN.md](28_P44_GATE_F_REVIEW_PLAN.md) | P4.4 plan for Gate F (save the evidence, delete the staging project): starting point, findings, what saving the evidence means, design options, tooling, gate procedure, the deletion checklist, risks, owner checklist |
 
 Code map: `agents/src/internpilot/screening` (language gate, requirement checks, relevance, decision),
 `pipeline` (state machine, policy, identity, daily run), `cv` (registry, tailoring, render, QA, packages),
