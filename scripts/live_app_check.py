@@ -37,6 +37,8 @@ What it does not cover, stated so that nobody reads more into a pass:
   - privileges only: whether a function still has the arguments the app sends is not a question 009 can change.
 
 It contacts nothing and writes nothing but the optional report. Exit code 0: every statement is inside the matrix.
+Paths are always meant from the top of the repository, so the check gives the same answer from an exported copy of the
+tools that lies inside a checkout.
 """
 
 from __future__ import annotations
@@ -682,8 +684,14 @@ def git(repo: Path, *args: str) -> str:
     return r.stdout
 
 
+def top_of(folder: Path) -> Path:
+    """The top folder of the git checkout that holds `folder`. Every path this check gives git is then meant from the
+    top of the repository, wherever the command was started (an exported copy of the tools may lie inside one)."""
+    return Path(git(folder, "rev-parse", "--show-toplevel").strip())
+
+
 def files_at(repo: Path, commit: str, path: str = APP_PATH) -> dict[str, str]:
-    names = [n for n in git(repo, "ls-tree", "-r", "--name-only", commit, "--", path).splitlines()
+    names = [n for n in git(repo, "ls-tree", "-r", "--full-tree", "--name-only", commit, "--", path).splitlines()
              if n.endswith(SOURCE) and not n.startswith(NOT_THE_APP)]
     return {n: git(repo, "show", f"{commit}:{n}") for n in names}
 
@@ -691,14 +699,17 @@ def files_at(repo: Path, commit: str, path: str = APP_PATH) -> dict[str, str]:
 def checkout_state(checkout: Path, commit: str, path: str = APP_PATH) -> list[Check]:
     """The checkout the app runs from is at this commit and has no change under apps/web. Read-only: git is told not
     to take optional locks, so not even the index is refreshed."""
-    head = git(checkout, "rev-parse", "HEAD").strip()
-    dirty = [line for line in git(checkout, "status", "--porcelain", "--", path).splitlines() if line.strip()]
-    return [("the checkout the app runs from is at the commit that was checked", head == commit, head[:12]),
+    top = top_of(checkout)
+    head = git(top, "rev-parse", "HEAD").strip()
+    dirty = [line for line in git(top, "status", "--porcelain", "--", path).splitlines() if line.strip()]
+    return [("the folder named is the top of a git checkout, not a folder inside one", top.resolve() == checkout.resolve(), ""),
+            ("the checkout the app runs from is at the commit that was checked", head == commit, head[:12]),
             (f"it has no changed or untracked file under {path}: the app in use is exactly what git holds", not dirty,
              f"{len(dirty)} file(s)" + (": " + "; ".join(line[3:].strip() for line in dirty[:3]) if dirty else ""))]
 
 
 def run_check(repo: Path, ref: str, matrix_name: str, checkout: Path | None = None) -> dict[str, Any]:
+    repo = top_of(repo)
     commit = git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
     sources = files_at(repo, commit)
     matrix, columns = MATRICES[matrix_name], known_columns()
@@ -760,7 +771,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ref", required=True, help="the branch or commit the app in use runs from, as git names it")
     ap.add_argument("--matrix", default="009", choices=sorted(MATRICES), help="the privilege matrix to compare with")
-    ap.add_argument("--repo", default=str(ROOT), help="the repository to read git objects from (default: this one)")
+    ap.add_argument("--repo", default=str(ROOT), help="a folder of the repository to read git objects from (default: the one "
+                    "these tools lie in)")
     ap.add_argument("--checkout", help="the checkout the app runs from: confirm it is at that commit, unchanged under apps/web")
     ap.add_argument("--out", help="write the full report as JSON")
     a = ap.parse_args(argv)

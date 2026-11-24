@@ -224,6 +224,12 @@ def test_the_run_reads_the_commit_and_never_the_working_files(app, tmp_path):
     again = ac.run_check(app, "HEAD", "009")
     assert again["failed"] == 0 and again["relations_read"] == ["jobs"], "the working file was read"
 
+    inside = app / "apps" / "web"                                        # started from a folder inside the repository:
+    assert ac.run_check(inside, "HEAD", "009")["relations_read"] == ["jobs"]          # the same answer, the same 3 files
+    assert ac.run_check(inside, "HEAD", "009")["files"] == 3
+    named_inside = [c["check"] for c in ac.run_check(app, "HEAD", "009", inside)["checks"] if not c["ok"]]
+    assert named_inside[0].startswith("the folder named is the top of a git checkout")
+
     with_checkout = ac.run_check(app, "HEAD", "009", app)
     failed = [c for c in with_checkout["checks"] if not c["ok"]]
     assert len(failed) == 1 and "no changed or untracked file" in failed[0]["check"]
@@ -235,7 +241,7 @@ def test_the_run_reads_the_commit_and_never_the_working_files(app, tmp_path):
     assert code == 1 and "[FAIL] every relation the app reads is readable" in text
     saved = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
     assert saved["failed"] == 1 and saved["checkout"] == str(app.resolve())
-    assert [c["ok"] for c in saved["checks"]][-2:] == [True, True]
+    assert [c["ok"] for c in saved["checks"]][-3:] == [True, True, True]
 
 
 def test_exit_codes_and_an_unknown_ref(app):
