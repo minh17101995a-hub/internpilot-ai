@@ -10,8 +10,10 @@ from __future__ import annotations
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -364,6 +366,100 @@ def test_008_also_needs_a_current_checked_copy_of_the_stored_files(tmp_path, mon
     backup_file(ev.dir, "unreadable.json", data={"storage_objects": {"error": "permission denied"}})
     ok, out = decided("unreadable.json")
     assert not ok and "[FAIL] that copy is current" in out and "could not be read" in out
+
+
+# ---- a record whatever happens (the interim review, point 1) -------------------------------------------------------
+class _FakeConnection:
+    """Stands for an open connection: the phases that would use it are replaced in these tests."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _execute_007(tmp_path: Path) -> list[str]:
+    return ["--local-dsn", "host=127.0.0.1 dbname=x", "--evidence-dir", str(tmp_path / "ev"), "--expect-server-fingerprint", FP,
+            "--phase", "migrate-007", "--reference", "x.json", "--backup-record", "b.json", "--execute-007",
+            "--rehearsal-phrase", lt.INSTRUCTIONS["007"]]
+
+
+def _records(tmp_path: Path) -> list[dict]:
+    return [json.loads(p.read_text()) for p in sorted((tmp_path / "ev").glob("live-migrate-007_*.json"), key=lambda p: p.stat().st_mtime)]
+
+
+def test_a_run_cut_off_after_its_push_started_still_writes_its_record_and_says_stop(tmp_path, monkeypatch):
+    monkeypatch.setattr(lr.psycopg, "connect", lambda *a, **k: _FakeConnection())
+
+    def cut_off_after_the_push_started(conn, target, ev, gate, a, fp, stamp, **kw):
+        ev.data.update(push_started="now", outcome="unknown", intent_record=f"live-intent-migrate-{gate}_{stamp}.json")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(lr, "phase_migrate", cut_off_after_the_push_started)
+    rc, out = run(_execute_007(tmp_path))
+    assert rc == 3 and "STOP: the push may or may not have been committed. Do not run it again." in out
+    assert "intent record: live-intent-migrate-007_" in out
+    record = _records(tmp_path)[-1]
+    assert record["outcome"] == "unknown" and record["interrupted"] == "KeyboardInterrupt"
+    assert [r["ok"] for r in record["results"] if r["check"] == "the run reached its end"] == [False]
+
+    def an_error_before_any_push(conn, target, ev, gate, a, fp, stamp, **kw):
+        raise RuntimeError("a check could not run")
+
+    monkeypatch.setattr(lr, "phase_migrate", an_error_before_any_push)
+    rc, out = run(_execute_007(tmp_path))
+    assert rc == 1 and "STOP" not in out and _records(tmp_path)[-1]["interrupted"] == "RuntimeError"
+
+    def refused_after_the_push_started(conn, target, ev, gate, a, fp, stamp, **kw):
+        ev.data.update(push_started="now", outcome="unknown")
+        raise TargetRefused("the connected server changed")
+
+    monkeypatch.setattr(lr, "phase_migrate", refused_after_the_push_started)
+    rc, out = run(_execute_007(tmp_path))
+    assert rc == 3 and "STOP" in out and _records(tmp_path)[-1]["refused"] == "the connected server changed"
+
+
+def test_a_closed_terminal_ends_the_run_like_ctrl_c_and_the_signal_handlers_are_put_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(lr.psycopg, "connect", lambda *a, **k: _FakeConnection())
+
+    def terminal_closed(conn, target, ev, gate, a, fp, stamp, **kw):
+        ev.data.update(push_started="now", outcome="unknown")
+        os.kill(os.getpid(), signal.SIGHUP)
+        time.sleep(2)
+        pytest.fail("the signal did not end the run")
+
+    monkeypatch.setattr(lr, "phase_migrate", terminal_closed)
+    def harmless(signum, frame):                          # stands in for the default action, which would end the test run
+        return None
+
+    previous = signal.signal(signal.SIGHUP, harmless)
+    try:
+        rc, out = run(_execute_007(tmp_path))
+        assert rc == 3 and "STOP" in out and _records(tmp_path)[-1]["interrupted"] == "Interrupted"
+        assert signal.getsignal(signal.SIGHUP) is harmless                     # what was there before the run is back
+    finally:
+        signal.signal(signal.SIGHUP, previous)
+
+
+def test_a_push_of_unknown_outcome_is_an_execution_to_validate_and_one_not_committed_is_not(tmp_path):
+    ev = sv.Evidence(tmp_path / "ev", "live-validate-007")
+    st = state([["20261121090000", "009_least_privilege", "x"]])
+    (ev.dir / "s.json").write_text(json.dumps(st))
+    base = {"phase": "live-migrate-007", "server_fingerprint": FP, "before_state": {"file": "s.json", "digests": livecheck.state_digests(st)}}
+    for name, extra, counts in (("done.json", {"executed": True, "outcome": "committed"}, True),
+                                ("unknown.json", {"push_started": "t", "outcome": "unknown"}, True),
+                                ("intent.json", {"intent": True, "push_started": "t", "outcome": "unknown"}, True),
+                                ("not.json", {"push_started": "t", "outcome": "not committed"}, False),
+                                ("dry.json", {}, False)):
+        (ev.dir / name).write_text(json.dumps(base | extra))
+        rec, before, after, why = lr.executed_record(ev, "007", name, FP)
+        assert (rec is not None) == counts, (name, why)
+        if counts:
+            assert before == st and after is None
+        else:
+            assert "not the execution of 007" in why
+    assert lr.revert_name("009") == "009_rollback_live" and lr.revert_name("008") == "008_rollback"
 
 
 def test_which_runs_write():

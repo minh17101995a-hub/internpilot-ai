@@ -30,8 +30,11 @@ B. 009: refusals (no reference, a wrong reference, a change since the reference,
    git holds, an app that changed after the dry run), the dry run, a push that fails before commit, the execution,
    the validation
 C. 007 and 008 the same way, 008 also refused on a backup without a checked copy of the stored files and on a copy
-   that is no longer current; then what every API role can really do, statement by statement
-D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before
+   that is no longer current; then what every API role can really do, statement by statement. Runs cut off on
+   purpose: 009 the moment its push starts, 008 right after its commit; validate-NNN then finds out what happened,
+   also from an intent record alone
+D. the reverts in reverse order (008, 007, 009), each as a new migration, back to the state before; the revert of 008
+   cut off right after its commit, found out by the same revert run again as a dry run
 E. with --profile only: a second cluster built from the first one's own inventory, to prove the model check itself
 """
 
@@ -157,6 +160,27 @@ def first(conn: Any, query: str, args: Any = None) -> tuple[Any, ...]:
     if row is None:
         raise RuntimeError("a query that must return a row returned none")
     return tuple(row)
+
+
+@contextlib.contextmanager
+def push_cut_off(when: str) -> Any:
+    """While active, the next push that writes is cut off as if Ctrl-C had been pressed: "before" the CLI starts, or
+    "after" it has committed and returned. Dry runs pass through unchanged."""
+    real = lr.push
+
+    def cut(dsn: str, workdir: Path, *, dry_run: bool, **kw: Any) -> tuple[int, str]:
+        if dry_run:
+            return real(dsn, workdir, dry_run=dry_run, **kw)
+        if when == "before":
+            raise KeyboardInterrupt
+        real(dsn, workdir, dry_run=dry_run, **kw)
+        raise KeyboardInterrupt
+
+    lr.push = cut
+    try:
+        yield
+    finally:
+        lr.push = real
 
 
 def failed(ev: dict[str, Any] | None) -> list[str]:
@@ -560,6 +584,17 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
              and any(n.startswith("app in use: every relation the app reads is readable") for n in failed(ev))
              and state(owner) == s_base, counts(ev)[:200])
         app_commit(app, "apps/web/src/lib/db/jobs.ts", good_app, "back to the app that was checked")
+        with push_cut_off("before"):
+            rc, out, ev, cut9 = run([*x9, "--rollback-sha256", sha, *ok9])
+        e = ev or {}
+        step("an execution cut off the moment its push starts (Ctrl-C) still writes its record and an intent record, says STOP "
+             "and exits with 3: the outcome is unknown, and nothing is retried", rc == 3
+             and "STOP: the push may or may not have been committed" in out and e.get("outcome") == "unknown"
+             and (evd / str(e.get("intent_record"))).is_file() and state(owner) == s_base, counts(ev)[:200])
+        rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", cut9])
+        step("validate-009 named with that record finds out: NOT committed; the history lacks 009 and the structure is exactly "
+             "the state before the push", rc == 0 and str((ev or {}).get("outcome")).startswith("not committed")
+             and state(owner) == s_base, counts(ev))
         rc, out, ev, exe9 = run([*x9, "--rollback-sha256", sha, *ok9])
         s_009 = state(owner)
         step("migrate-009 --execute-009: pushed in one transaction; every post-check passes (history and digest, the 009 "
@@ -631,10 +666,33 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                 step("008 is not pushed when a file was stored after the copy was made: the copy is no longer current",
                      rc == 1 and "REFUSED" in out and any("that copy is current" in n for n in failed(ev))
                      and state(owner) == states[prior], counts(ev)[:200])
-            rc, out, ev, records[gate] = run(["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase])
-            states[gate] = state(owner)
-            step(f"migrate-{gate} --execute-{gate}: pushed in one transaction; every post-check passes", rc == 0
-                 and "post-checks (after commit)" in out and bool((ev or {}).get("reference_state")), counts(ev))
+            execute = ["--phase", f"migrate-{gate}", *local, *g, *ref, *bk, f"--execute-{gate}", *phrase]
+            if gate == "008":
+                with push_cut_off("after"):
+                    rc, out, ev, cut8x = run(execute)
+                states[gate] = state(owner)
+                step("an execution cut off right after its commit (Ctrl-C) writes its record with the outcome unknown and no state "
+                     "after it, says STOP and exits with 3", rc == 3 and "STOP" in out and (ev or {}).get("outcome") == "unknown"
+                     and not (ev or {}).get("after_state") and states[gate] != states[prior], counts(ev)[:200])
+                rc, out, ev, _ = run(["--phase", "revert-008", *local, *g, "--reference", cut8x, "--revert-version",
+                                      str(int(str(release.entry("008").version)) + 5000)])
+                step("an undo cannot start from that record: validate-008 has to find out first", rc == 1
+                     and any("state before and after it" in n for n in failed(ev)), counts(ev)[:200])
+                rc, out, ev, records[gate] = run(["--phase", "validate-008", *local, *g, "--reference", cut8x])
+                step("validate-008 finds out: committed; it repeats the post-checks and records the state, the reference for "
+                     "what follows", rc == 0 and str((ev or {}).get("outcome")).startswith("committed")
+                     and bool((ev or {}).get("reference_state")) and state(owner) == states[gate], counts(ev))
+            else:
+                rc, out, ev, records[gate] = run(execute)
+                states[gate] = state(owner)
+                intent = str((ev or {}).get("intent_record"))
+                step(f"migrate-{gate} --execute-{gate}: pushed in one transaction; every post-check passes", rc == 0
+                     and "post-checks (after commit)" in out and bool((ev or {}).get("reference_state")), counts(ev))
+                rc, out, ev, _ = run(["--phase", f"validate-{gate}", *local, *g, "--reference", intent])
+                step(f"validate-{gate} named with the intent record alone, as if the process had been killed before writing its "
+                     "own record, finds out: committed; it repeats the post-checks and records the state", rc == 0
+                     and str((ev or {}).get("outcome")).startswith("committed") and bool((ev or {}).get("after_state"))
+                     and state(owner) == states[gate], counts(ev))
             rc, out, ev, _ = run(["--phase", f"validate-{gate}", *local, *g, "--reference", records[gate]])
             step(f"validate-{gate} (read-only) repeats the post-checks; nothing changed", rc == 0 and state(owner) == states[gate], counts(ev))
         s_007, s_008 = states["007"], states["008"]
@@ -700,11 +758,26 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
                                       "--execute-revert-008", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]])
                 step("a revert is a migration too: without the record of that day's backup it is refused before connecting",
                      rc == 2 and "--backup-record" in out and state(owner) == before)
-            rc, out, ev, _ = run(["--phase", f"revert-{gate}", *local, *g, *ref, *extra, *bk, "--revert-version", version,
-                                  f"--execute-revert-{gate}", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]])
-            now = state(owner)
-            step(f"revert-{gate} --execute-revert-{gate}: the compensating script pushed as a new migration; every post-check passes",
-                 rc == 0 and "post-checks (after commit)" in out, counts(ev))
+            execute = ["--phase", f"revert-{gate}", *local, *g, *ref, *extra, *bk, "--revert-version", version,
+                       f"--execute-revert-{gate}", "--rehearsal-phrase", lt.REVERT_INSTRUCTIONS[gate]]
+            if gate == "008":
+                with push_cut_off("after"):
+                    rc, out, ev, _ = run(execute)
+                step("a revert cut off right after its commit writes its record with the outcome unknown, says STOP and exits "
+                     "with 3", rc == 3 and "STOP: the revert may or may not have been committed" in out, counts(ev)[:200])
+                rc, out, ev, _ = run(["--phase", "revert-008", *local, *g, *ref, "--revert-version", version])
+                now = state(owner)
+                step("the same revert run again as a dry run finds out: committed; the structure is exactly the state before "
+                     "008, and that state is recorded", rc == 0 and str((ev or {}).get("outcome")).startswith("committed")
+                     and bool((ev or {}).get("reference_state")), counts(ev))
+                rc, out, ev, _ = run(execute)
+                step("pushing that revert again is refused: nothing is pushed twice", rc == 1 and "REFUSED" in out
+                     and state(owner) == now, counts(ev)[:200])
+            else:
+                rc, out, ev, _ = run(execute)
+                now = state(owner)
+                step(f"revert-{gate} --execute-revert-{gate}: the compensating script pushed as a new migration; every post-check "
+                     "passes", rc == 0 and "post-checks (after commit)" in out, counts(ev))
             keep_out = ("history",)
             step(f"after the revert of {gate}: inventory, exact grants, default privileges, everything outside public, buckets, "
                  "rows, users and stored objects equal the state before it; the history keeps it and records its revert",

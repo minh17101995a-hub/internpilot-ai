@@ -37,6 +37,12 @@ refuses a pipe). One migration file is pushed as one transaction by the pinned S
 checks and the history row inside it. Never `db reset`, `migration repair`, `--include-all` or a force option. There
 is no automatic retry, reset or rollback: an undo is a new migration, in reverse order (008, then 007, then 009).
 
+A record is written whatever happens. Immediately before a push the tool files an intent record (what is about to be
+pushed, onto which state); the run's own record is written at its end even after Ctrl-C, a closed terminal, a timeout
+or an error. When a push may or may not have committed, the outcome is "unknown": the tool says STOP and exits with
+code 3, and nothing is ever pushed again blindly. validate-NNN, named with either record, reads the history and says
+whether it was committed; for a revert, the same revert run again without its execute flag does that.
+
 Safety (internpilot.live_target): the target comes only from --live-env (LIVE_* names, owner-approved, and ON the
 production denylist: the inverse of the staging rule) or from --local-dsn (a rehearsal on this machine, confirmed on
 the connection, with its own --evidence-dir). The staging tools keep refusing the live project. A database that
@@ -50,6 +56,7 @@ import hashlib
 import json
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import urllib.error
@@ -691,6 +698,51 @@ def gate_post(conn: Any, ev: sv.Evidence, gate: str, before: dict[str, Any], dat
     return ok, after
 
 
+class Interrupted(Exception):
+    """A signal ended the run (the terminal closed, a TERM): handled like Ctrl-C, so the record is still written."""
+
+
+def arm_signals() -> dict[int, Any]:
+    """SIGTERM and SIGHUP end the run the way Ctrl-C does: as an exception, so the record of the run is written."""
+    def stop(signum: int, frame: Any) -> None:
+        raise Interrupted(signal.Signals(signum).name)
+
+    previous: dict[int, Any] = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            previous[sig] = signal.signal(sig, stop)
+        except (ValueError, OSError):                     # not the main thread: nothing to arm
+            pass
+    return previous
+
+
+def disarm_signals(previous: dict[int, Any]) -> None:
+    for sig, handler in previous.items():
+        signal.signal(sig, handler)
+
+
+def intent_record(ev: sv.Evidence, kind: str, gate: str, stamp: str, **fields: Any) -> str:
+    """The record filed immediately before a push: what is about to be pushed, onto which state. It stays on file
+    whatever happens next. If the run's own record is never written (the process killed hard, the power gone), this one
+    still says that a push was started, and from which state."""
+    name = f"live-intent-{kind}-{gate}_{stamp}.json"
+    ev.save_json(name, {"phase": f"live-{kind}-{gate}", "gate": gate, "intent": True, "push_started": True, "outcome": "unknown",
+                        "started_at": datetime.now(UTC).isoformat(timespec="seconds"), **fields})
+    return name
+
+
+def revert_name(gate: str) -> str:
+    return ROLLBACK_009_NAME if gate == "009" else release.entry(f"{gate}_rollback").name
+
+
+STOP_UNKNOWN = {
+    "migrate": ("STOP: the push may or may not have been committed. Do not run it again. The read-only "
+                "validate-{gate} --reference <the record of this run, or its intent record> finds out, and records the state."),
+    "revert": ("STOP: the revert may or may not have been committed. Do not run it again with its execute flag. The same "
+               "revert-{gate} command WITHOUT --execute-revert-{gate}, a read-only dry run, finds out whether it was committed."),
+}
+
+
 def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argparse.Namespace, fp: str, stamp: str, *,
                   execute: bool, with_cli: bool) -> None:
     say(f"## {'migrate' if with_cli else 'preflight'}-{gate} ({LABEL[gate]})" + ("" if execute else " — read-only"))
@@ -760,17 +812,25 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
         if not again:
             say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
             return
+        e = entries[-1]
+        ev.data.update(push_started=datetime.now(UTC).isoformat(timespec="seconds"), outcome="unknown")
+        ev.data["intent_record"] = intent_record(
+            ev, "migrate", gate, stamp, server_fingerprint=fp, reference=a.reference, before_state=ev.data["before_state"],
+            data_before=data, push={"version": str(e.version), "name": e.name, "file": name},
+            **{k: ev.data[k] for k in ("rollback_009_file", "rollback_009_sha256") if k in ev.data})
         code, out = push(target.dsn, work, dry_run=False)
         ev.data["cli_push_output"] = out.strip()[-4000:]
         if not check(f"supabase db push --yes exit 0 ({gate} with its own checks in one transaction)", code == 0, f"exit {code}"):
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
             diffs = livecheck.state_differences(state, capture_state(conn))
             moved = livecheck.data_differences(data, livecheck.data_record(conn))
-            check("nothing was committed: history, structure and data are exactly as before the push (the file is one "
-                  "transaction)", not diffs and not moved, "; ".join((diffs + moved)[:2]))
-            say("  STOP: preserve this evidence; no automatic retry, reset or rollback")
+            nothing = check("nothing was committed: history, structure and data are exactly as before the push (the file is one "
+                            "transaction)", not diffs and not moved, "; ".join((diffs + moved)[:2]))
+            ev.data["outcome"] = "not committed" if nothing else "unknown"
+            if nothing:
+                say("  STOP: preserve this evidence; no automatic retry, reset or rollback")
             return
-        ev.data["executed"] = True
+        ev.data.update(executed=True, outcome="committed")
         code, out = push(target.dsn, work, dry_run=True)
         check("second dry run: nothing pending", code == 0 and sv.parse_pending(out) == [], f"pending={sv.parse_pending(out)}")
     finally:
@@ -791,10 +851,25 @@ def executed_record(ev: sv.Evidence, gate: str, ref_name: str | None, fp: str
     rec, before, why = load_reference(ev.dir, ref_name, fp, phases=phases, key="before_state", require_pass=False)
     if rec is None or before is None:
         return None, None, None, why
-    if not rec.get("executed"):
-        return None, None, None, f"{ref_name} is a dry run, not the execution of {gate}"
+    if not rec.get("executed") and not (rec.get("push_started") and rec.get("outcome") == "unknown"):
+        return None, None, None, f"{ref_name} is a dry run, or a push that was not committed: not the execution of {gate}"
     _, after, _ = load_reference(ev.dir, ref_name, fp, phases=phases, key="after_state", require_pass=False)
     return rec, before, after, ""
+
+
+def outcome_now(conn: Any, gate: str, before: dict[str, Any]) -> tuple[str, list[str]]:
+    """Whether a push of unknown outcome was committed, from the history as it is now: ("committed", []),
+    ("not committed", []) when the history lacks it and the structure is exactly the state before, or ("neither", why)."""
+    e = release.entry(gate)
+    state = capture_state(conn)
+    rows = [r for r in state["history"] if [str(r[0]), str(r[1])] == [str(e.version), e.name]]
+    if rows:
+        pinned = release.statement_digests().get(str(e.version))
+        if pinned and str(rows[0][2]) == pinned:
+            return "committed", []
+        return "neither", ["the history holds it, but not with its pinned statement digest"]
+    diffs = livecheck.state_differences(before, state)
+    return ("not committed", []) if not diffs else ("neither", diffs)
 
 
 def phase_validate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argparse.Namespace, fp: str, stamp: str) -> None:
@@ -809,6 +884,21 @@ def phase_validate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: arg
     assert rec is not None and before is not None
     ev.data.update(server_fingerprint=fp, gate=gate, executed=True, validated_from=a.reference, before_state=rec.get("before_state"),
                    data_before=rec.get("data_before"), **{k: rec[k] for k in ("rollback_009_file", "rollback_009_sha256") if k in rec})
+    if not rec.get("executed"):                           # a push whose outcome nobody saw: find out from the history now
+        outcome, unexplained = outcome_now(conn, gate, before)
+        if outcome == "not committed":
+            check(f"the outcome of the push is known now: it was NOT committed. The history does not hold {gate}, and the "
+                  "structure is exactly the state before the push", True)
+            ev.data.update(executed=False, outcome="not committed (found by validate)")
+            say(f"  nothing to validate: {gate} can start again with a new dry run, from its original reference "
+                f"({rec.get('reference') or 'the record that started it'})")
+            return
+        if not check(f"the outcome of the push is known now: it was committed (the history holds {gate} with its pinned "
+                     "statement digest)", outcome == "committed", "; ".join(unexplained[:3])):
+            ev.data["outcome"] = "unknown"
+            say("  STOP: the database is neither the state before the push nor one with it committed; keep every record")
+            return
+        ev.data["outcome"] = "committed (found by validate)"
     if after is not None:
         diffs = livecheck.state_differences(after, capture_state(conn))
         check(f"nothing changed in structure since {gate} was applied: the state recorded after it is the state now", not diffs,
@@ -874,6 +964,20 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
     state = capture_state(conn)
     data = livecheck.data_record(conn)
     parts = tuple(p for p in livecheck.STATE_PARTS if p != "history")
+    if a.revert_version and [str(a.revert_version), revert_name(gate)] in names(state["history"]):
+        say(f"  note: the history already holds the revert {a.revert_version} ({revert_name(gate)}): an earlier run committed it")
+        if not check("this revert is not in the history yet: nothing is ever pushed twice", not execute, "it is there already"):
+            say("REFUSED: nothing was pushed")
+            return
+        diffs = livecheck.state_differences(canonical_defaults(before), canonical_defaults(state), parts)
+        found = check(f"the outcome of the earlier revert is known now: it was committed, and the structure is exactly what it "
+                      f"was before {gate}", not diffs, "; ".join(diffs[:3]))
+        ev.data["outcome"] = "committed (found by a dry run of the same revert)"
+        found &= sv.readonly_probe_checks(conn, ev, "authorization_after_revert", target=PROBE_BEFORE[gate])
+        if found and not any(not r[1] for r in sv.RESULTS):
+            ev.data["reference_state"] = reference_record(ev, state, f"live-state_after-revert-{gate}_{stamp}.json",
+                                                          f"after-revert-{gate}")
+        return
     diffs = livecheck.state_differences(after, state, parts)
     ok = check(f"the database is exactly in the state {gate} left: nothing was applied on top of it, or it was reverted first",
                not diffs, "; ".join(diffs[:3]))
@@ -945,15 +1049,20 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
         if not again:
             say("REFUSED: a check repeated immediately before the push failed; nothing was pushed")
             return
+        ev.data.update(push_started=datetime.now(UTC).isoformat(timespec="seconds"), outcome="unknown")
+        ev.data["intent_record"] = intent_record(ev, "revert", gate, stamp, server_fingerprint=fp, reference=a.reference,
+                                                 revert={"version": str(a.revert_version), "name": revert_name(gate), "file": name})
         code, out = push(target.dsn, work, dry_run=False)
         ev.data["cli_push_output"] = out.strip()[-4000:]
         if not check("supabase db push --yes exit 0 (the revert in one transaction)", code == 0, f"exit {code}"):
             say("    " + out.strip().replace("\n", "\n    ")[:1500])
-            check("nothing was committed: structure and data are exactly as before the push", not livecheck.state_differences(
+            nothing = check("nothing was committed: structure and data are exactly as before the push", not livecheck.state_differences(
                 state, capture_state(conn)) and not livecheck.data_differences(data, livecheck.data_record(conn)))
-            say("  STOP: preserve this evidence; no automatic retry, reset or rollback")
+            ev.data["outcome"] = "not committed" if nothing else "unknown"
+            if nothing:
+                say("  STOP: preserve this evidence; no automatic retry, reset or rollback")
             return
-        ev.data["executed"] = True
+        ev.data.update(executed=True, outcome="committed")
         code, out = push(target.dsn, work, dry_run=True)
         check("second dry run: nothing pending", code == 0 and sv.parse_pending(out) == [], f"pending={sv.parse_pending(out)}")
     finally:
@@ -1125,6 +1234,7 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
             ev.finish()
             return 2
     one_transaction = a.phase == "connect"
+    armed = arm_signals()
     try:
         with psycopg.connect(target.dsn, autocommit=not one_transaction, application_name=APP_NAME, connect_timeout=15) as conn:
             if one_transaction:
@@ -1147,15 +1257,26 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
     except TargetRefused as e:
         say(f"REFUSED: {e}")
         ev.data["refused"] = str(e)
-        ev.finish()
-        return 2
+        if not (ev.data.get("push_started") and ev.data.get("outcome") == "unknown"):
+            ev.finish()
+            return 2
+        check("the run reached its end", False, "refused after a push had started")
     except psycopg.Error as e:
         check("database connection and statements", False, str(e).splitlines()[0][:160] if str(e) else type(e).__name__)
+    except BaseException as e:  # noqa: BLE001 - Ctrl-C, a closed terminal, a timeout, any error: the record is still written
+        ev.data["interrupted"] = type(e).__name__
+        check("the run reached its end", False, f"{type(e).__name__}: {str(e).splitlines()[0][:160]}" if str(e) else type(e).__name__)
+    finally:
+        disarm_signals(armed)
+    unknown = bool(ev.data.get("push_started")) and ev.data.get("outcome") == "unknown"
+    if unknown:
+        kind, gate = a.phase.rsplit("-", 1)
+        say("  " + STOP_UNKNOWN[kind].format(gate=gate))
     out = ev.finish()
     failed = [n for n, ok, _ in sv.RESULTS if not ok]
     say(f"## summary: {len(sv.RESULTS) - len(failed)} passed, {len(failed)} failed" + (f" — {failed}" if failed else ""))
-    say(f"evidence: {out}")
-    return 1 if failed else 0
+    say(f"evidence: {out}" + (f"; intent record: {ev.data['intent_record']}" if ev.data.get("intent_record") else ""))
+    return 3 if unknown else (1 if failed else 0)
 
 
 if __name__ == "__main__":
