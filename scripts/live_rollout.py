@@ -28,9 +28,10 @@ file be removed, that record must also hold a passing check of the owner's copy 
 that app's statements from git, at the commit the named checkout is at, and refuse unless every one of them is
 inside the 009 matrix and the checkout has no change under apps/web (scripts/live_app_check.py; plan 31, section 8.1).
 
-Every command on the live project runs only at a terminal, the read-only ones included: started from a pipe, a
-script or any other process without one, it refuses before it reads the live configuration. A hosted step is the
-owner's own; the tool holds that itself.
+Every command on the live project asks for a terminal, the read-only ones included: started from a pipe or a script
+that sets up none, it refuses before it reads the live configuration. This guards against mistakes; it is not a
+barrier, since any process can open a pseudo-terminal. That every hosted step is the owner's own remains a rule for
+whoever runs the tools, not something the code can enforce.
 
 The tool's own session is always one the server keeps read-only; the CLI writes in its own session. A write needs
 three things together: the execute flag, --expect-ref typed for this command, and the owner's phrase typed at this

@@ -2,9 +2,11 @@
 """Owner commands for the P4.5 live target (docs/v2/31, section 6). Nothing here connects to a database or to any
 service: every command is local.
 
-Every command runs only at a terminal: started from a pipe, a script or any other process without one, it refuses
-before it reads a file. `approve`, `bind-fingerprint` and `retire --execute-retire` also ask for the project's ref
-at this tool's own prompt, because an argument can be supplied by any process and a prompt at a terminal cannot.
+Every command asks for a terminal: started from a pipe or a script that sets up none, it refuses before it reads a
+file. `approve`, `bind-fingerprint` and `retire --execute-retire` also ask for the project's ref at this tool's own
+prompt, so that the owner types it, not an argument of some other process. This guards against mistakes; it is not a
+barrier, since any process can open a pseudo-terminal and answer a prompt. That these commands are the owner's own
+remains a rule for whoever runs the tools.
 
     python3 scripts/live_target.py init --repo-root <checkout> --confirm-ref <live ref> --ca <downloaded certificate>
         OWNER ONLY, in a terminal. Writes private/internpilot2/live/live.env (mode 600) with LIVE_* names only. Host,
@@ -345,8 +347,8 @@ def main(argv: list[str] | None = None, *, ask: Callable[[str], str] | None = No
     r.add_argument("--execute-retire", action="store_true", help="remove live.env (otherwise a dry run)")
     a = ap.parse_args(argv)
     if not (sys.stdin.isatty() if interactive is None else interactive):
-        print("REFUSED: run this in a terminal: every command of the live target is the owner's own, and a password, a key "
-              "or an approval is never taken from a pipe, a file or another process; nothing was read or written")
+        print("REFUSED: run this in a terminal: the commands of the live target are the owner's own, and a password, a key "
+              "or an approval is not read from a pipe or a file; nothing was read or written")
         return 2
     try:
         root = checked_repo_root(a.repo_root)

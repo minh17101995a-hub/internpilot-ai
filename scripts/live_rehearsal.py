@@ -87,10 +87,10 @@ ROLES = ("public", "anon", "authenticated", "service_role")
 PROFILES = ("legacy", "legacy-functions", "mixed")
 # Supabase's changelog of 28 Apr 2026, applied to every existing project on 30 Oct 2026 (the `mixed` profile)
 NEW_DEFAULTS_2026 = (
-    "alter default privileges for role postgres in schema public revoke select, insert, update, delete on tables "
-    "from anon, authenticated, service_role",
-    "alter default privileges for role postgres in schema public revoke usage, select on sequences "
-    "from anon, authenticated, service_role")
+    ("alter default privileges for role postgres in schema public revoke select, insert, update, delete on tables "
+     "from anon, authenticated, service_role"),
+    ("alter default privileges for role postgres in schema public revoke usage, select on sequences "
+     "from anon, authenticated, service_role"))
 OWNER_ID = uuid.UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1")
 
 

@@ -8,9 +8,10 @@
         [--files <the folder that holds <bucket>/ sub-folders; default <that folder>/files>] [--no-files]
         [--clear-leftovers]
 
-Both are run by the owner, and for the live project the tool holds that itself: `dump` with --live-env and
-`restore-test` with --repo-root run only at a terminal, and refuse before they read anything when started from a
-pipe, a script or any other process without one. The dump holds the owner's real data: it is never read, copied or
+Both are run by the owner. For the live project, `dump` with --live-env and `restore-test` with --repo-root ask for
+a terminal: started from a pipe or a script that sets up none, they refuse before they read anything. That guards
+against mistakes; it is not a barrier, since any process can open a pseudo-terminal. That the backup is the owner's
+own step remains a rule for whoever runs these tools. The dump holds the owner's real data: it is never read, copied or
 uploaded by anyone else, and it never enters git. What may be read afterwards is the record this tool files in the evidence folder:
 counts, digests, sizes, versions, times and exit codes. No name of a stored file, no row value, no password.
 
