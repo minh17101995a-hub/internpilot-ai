@@ -6,6 +6,14 @@ installed. The live project has still never been contacted, by any tool of P4.4 
 
 **Decision requested:** the owner checklist in section 11. Nothing in this plan is approved yet.
 
+**Revised on 24 Nov 2026, before any approval.** A review in the P4.4 session added two things, on the owner's
+instruction. Each is marked "added in review":
+
+- how the stored files get into the backup (sections 3, 7, 8.3, 9, 10 and 11);
+- the owner's look at the web app as the required close of the 009 gate (sections 7, 8.1, 9, 10 and 11).
+
+The checklist has 14 items instead of 13. Nothing else was changed, and the revision is a document change only.
+
 **In short.**
 
 - **Read before anything is written.** Two read-only steps on the live project come first. Then the owner's backup.
@@ -16,7 +24,7 @@ installed. The live project has still never been contacted, by any tool of P4.4 
   project that the staging tools refuse (section 6).
 - **Three safeguards, in this order:** each migration is one transaction that rolls back by itself; each has a
   roll-forward revert; the backup is the last resort.
-- **Nothing is built yet.** Section 11 asks for 13 decisions.
+- **Nothing is built yet.** Section 11 asks for 14 decisions.
 
 ## 1. What this plan is, and why it needs care
 
@@ -100,6 +108,7 @@ what no check foresaw. It is the last of the three safeguards, not the first.
 | When | On each day a migration is executed, before that day's first write. The first one is gate L5, after the read-only gates |
 | What it must hold | The `public` schema with its data, grants and policies; the migration history; the default privileges; the three bucket rows and the storage policies |
 | What it should also hold | The Auth users, because the owner's account is the key of every row; the storage object records; the stored files themselves, which no database dump contains |
+| How the stored files are copied (added in review) | By the owner, in the dashboard: every file of the three private buckets is downloaded into the backup folder. No tool of this plan reads Storage, and none holds a key that could (section 6, rule 11). The proof is described below |
 | What it cannot hold | Project settings: sign-ups, API keys, the Data API settings. The owner notes these separately, without secrets |
 | Tool | PostgreSQL's own `pg_dump` 17, already on this Mac (report 20, section 11.1). A dump only reads. The exact commands are prepared and rehearsed offline on synthetic data first |
 | Where | A private folder of the owner's choosing, never in git. It holds the owner's real data and the account record: it is the most sensitive file of the project |
@@ -109,6 +118,26 @@ what no check foresaw. It is the last of the three safeguards, not the first.
   table list and the row counts are compared with the inventory of L3. The cluster is then removed. It is owner-run
   and offline, because it handles real data, and it prints counts only. A backup that was never restored is not
   known to work.
+- **The stored files (added in review).**
+  - **Why.** 008 is the first change that lets a stored file be removed: its policy lets the owner delete the files
+    of pending and failed uploads (section 8.3). Such a file comes back only from this copy.
+  - **What.** Every file in `candidate-originals`, `tailored-resumes` and `application-receipts`. L3 gives the
+    number per bucket. On 31 Oct the database recorded one candidate document and no CV version.
+  - **How.** The owner downloads them in the dashboard into `files/<bucket>/` inside the backup folder.
+  - **Proof, in counts only.** The backup tool hashes the downloaded files and compares them with that day's
+    restored dump. Per bucket there must be as many files as stored-object records. For every document that still
+    has a stored file, and whose row records a SHA-256 and a size, there must be a downloaded file with exactly
+    those. The tool prints how many match, never a name or a value.
+  - **The record file** shows each file's size and SHA-256. A storage key begins with the owner's account id, so
+    the record shows a digest of the key, not the key.
+  - **When.** At the first backup. On a later backup day the copy is repeated only if the stored-object records
+    differ from those of the last copy. Before 008, a current copy is a condition (section 8.3).
+  - **If there are too many to copy by hand,** a scripted copy would need a key or the owner's sign-in. It is not
+    planned here and would get its own approval.
+  - **Not verified for this plan:** how the dashboard offers the download; whether a downloaded file keeps its
+    stored name (matching is by content, so the name does not matter); and whether the stored-object records can
+    be dumped. If they cannot, the number per bucket comes from that day's read-only count, and the content check
+    covers the documents marked as uploaded.
 - **A second copy** on another medium is the owner's, as in G-F.
 - **Supabase's own backups.** Whether the live project's plan includes them is not recorded. If it does, they are an
   addition, not a replacement: the owner cannot hash or test them.
@@ -238,8 +267,8 @@ P4.4, and it is not relaxed. The live project gets its own target, its own tool 
 | L2 | The live target configured and approved; `connect` | the owner | the first ever by these tools; read-only | no | nothing to undo |
 | L3 | `inventory` | the owner | read-only | no | nothing to undo |
 | L4 | The local model from the inventory; the expected results; the rollback of 009 generated; the rehearsal; A or B decided again | me, offline | none | no | yes |
-| L5 | The backup and its restore test (section 3) | the owner | a dump, which only reads | no | nothing to undo |
-| L6 | 009: dry run, **"EXECUTE 009 ON LIVE"**, post-checks | the owner | read-only, then one transaction | privileges only | `revert-009` |
+| L5 | The backup, with the owner's copy of the stored files, and its restore test (section 3) | the owner | a dump, which only reads; the owner's downloads in the dashboard | no | nothing to undo |
+| L6 | 009: dry run, **"EXECUTE 009 ON LIVE"**, post-checks, then the owner's look at the web app (section 8.1) | the owner | read-only, then one transaction; then the owner's own app, reading | privileges only | `revert-009` |
 | L7 | 007: dry run, **"EXECUTE 007 ON LIVE"**, post-checks | the owner | read-only, then one transaction | new objects only | `revert-007`, while its tables are empty |
 | L8 | 008: dry run, **"EXECUTE 008 ON LIVE"**, post-checks | the owner | read-only, then one transaction | a function, a policy, three bucket rows | `revert-008` |
 | L9 | Close-out: the manifest's status texts, the operations notes, a completion report; the live password file retired, if one was kept | me, offline; the owner for `retire` | none | no | yes |
@@ -263,8 +292,8 @@ P4.4, and it is not relaxed. The live project gets its own target, its own tool 
   - new sign-ups, if rule 11 is approved.
 - **What stops the rollout at any gate:** a failed check; a fingerprint that differs; a history that is not the
   expected one; a marker; a difference in structure since the last gate that is not explained; data that moves
-  during a push; a missing backup of that day; or the owner's doubt. There is no automatic retry, reset, repair or
-  rollback.
+  during a push; a missing backup of that day; a copy of the stored files that does not match; a page of the web
+  app that fails after 009; or the owner's doubt. There is no automatic retry, reset, repair or rollback.
 - **If the project turns out to be paused,** `connect` records the answer and stops. Restoring it is the owner's
   act in the dashboard.
 
@@ -302,7 +331,24 @@ P4.4, and it is not relaxed. The live project gets its own target, its own tool 
 
 - **The web app in use today.** By a comparison of names on 24 Nov, not a test: the app on `p3/eligibility-scoring`
   reads 13 relations and calls 14 functions, all inside the 009 matrix, and its two direct writes are the column
-  grants. An optional look by the owner after 009 (sign in, open the pages) counts with a trace.
+  grants.
+- **The owner's look at that app closes the gate (added in review; it was optional before).**
+  - **Why.** 009 is the only one of the three that removes rights the app in use has today. That app was never
+    run against 009: G-E ran the newer web code, and on staging.
+  - **Before L6, offline (part of L1).** The comparison of names becomes a repeatable check: every read, write and
+    function call of the app in use, taken from git statement by statement, against the 009 matrix, columns
+    included. A difference stops L6 before it starts.
+  - **After the post-checks of 009.** The owner starts the app as usual, signs in and opens each page. By git on
+    24 Nov the app has 14 page files: sign-in, start, dashboard, activity, history and one entry, jobs and one job,
+    pipeline, profile and its review, review, settings and its sources.
+  - **Nothing is edited for the test,** and no test row is made. The two direct writes and the actions behind
+    buttons are not exercised: the probes as the signed-in role cover their privileges without writing.
+  - **What counts.** Each page shows the owner's data as before, with no error. The trace is the dev server's
+    request lines for the pages and its record of the pages it compiled, read by me only on the owner's go-ahead
+    for that step. The method was proven in G-E on the newer web code (Next.js 16.4.6). The app in use has 16.4.3:
+    if its record differs, the request lines alone are the trace.
+  - **If a page fails:** stop and keep the trace. The owner decides between a small forward fix and the revert of
+    009. Gate L7 is not prepared until the look has passed.
 - **The Data API** may need a schema reload before new grants show in its introspection (report 18, section 7).
 
 **8.2 Migration 007, the 2.0 pipeline tables** (`20261123050000_007_internpilot2_pipeline.sql`)
@@ -321,7 +367,7 @@ P4.4, and it is not relaxed. The live project gets its own target, its own tool 
 | | |
 |---|---|
 | What it does | Adds `reject_candidate_document()` for the signed-in owner; one DELETE policy on `storage.objects`; limits on the three private buckets: 10,485,760 bytes, PDF and DOCX, plus PNG and JPEG for receipts. It is the only one of the three that writes where Supabase owns the tables |
-| Preflight adds | The state 007 left. What 008 needs, read on the live project: the route by which `postgres` may create the policy; UPDATE on the two limit columns; row-level security on `storage.objects`; the signed-in role's read of `candidate_documents`; the helper functions. Exactly three private buckets without limits. New: the triggers on the two storage tables (the open point of report 23, section 13.1); stored files over the limits, by count; documents per status |
+| Preflight adds | The state 007 left. What 008 needs, read on the live project: the route by which `postgres` may create the policy; UPDATE on the two limit columns; row-level security on `storage.objects`; the signed-in role's read of `candidate_documents`; the helper functions. Exactly three private buckets without limits. New: the triggers on the two storage tables (the open point of report 23, section 13.1); stored files over the limits, by count; documents per status. Added in review: that day's backup holds a current, checked copy of the stored files (section 3) |
 | Instruction | **"EXECUTE 008 ON LIVE"** |
 | Post-checks | History ending with 008, digest equal to the pin. The function's definer, search path, owner and body. Exactly one new grant: EXECUTE for `authenticated`. The policy's definition equal to the rehearsed one, and the only policy that lets anyone delete from `storage.objects`. The three bucket rows equal the expected limits. Outside `public` exactly one policy differs. The record fingerprints, the users and the stored files unchanged |
 | What changes for the owner | The limits apply to every new upload at once. Stored files are not re-checked. With the newer web code, a rejected upload is marked failed and its file removed |
@@ -343,7 +389,8 @@ Names are proposals. Nothing below is built.
 | New read-only checks | Object owners; triggers on the two storage tables; stored files against 008's limits; documents per status; open sessions and queued work | the same |
 | Expected results for the live profile | From the L3 record: the inventory, the grants before, the plan of 009, the default-privilege entries after it. The rollback of 009, generated by the existing generator | the private evidence folder; digests in the reports |
 | Rehearsal | A local cluster built from the measured picture, a non-superuser `postgres`, synthetic rows. Every live command through the pinned CLI; the refusals; a push made to fail; each revert | new `scripts/live_rehearsal.py` |
-| Backup helpers | The dump commands, the record file, the restore test; rehearsed on synthetic data | new `scripts/live_backup.py` |
+| Backup helpers | The dump commands, the record file, the restore test; the check of the owner's copy of the stored files against the restored dump (added in review); rehearsed on synthetic data | new `scripts/live_backup.py` |
+| The app in use against the 009 matrix (added in review) | A repeatable offline check: its reads, writes and calls, taken from git statement by statement, never from the working files of the main checkout | new `scripts/live_app_check.py` |
 | Tests | The staging refusal tests unchanged; the new ones of section 6 | `agents/tests/` |
 | Not changed | The three migration files and their pins; the refusal rules of `targets.py`; `staging_validate.py`, `ge_validate.py`, `staging_close.py`; `supabase/migrations` | |
 
@@ -356,11 +403,13 @@ Command lines come with the tooling report, as in reports 20, 23, 26 and 29.
 - **The first contact is the first measurement.** L2 and L3 may show a project that is paused, or one that differs
   from every assumption in section 2. That is their purpose, and both only read.
 - **Something may rely on a privilege that 009 removes.** The browser paths were compared by name only (section
-  8.1). No other client of the Data API is recorded.
+  8.1). No other client of the Data API is recorded. The owner's look after 009 is therefore required (added in
+  review).
 - **The revert of 009 restores a looser state.** It is exact, and it reopens what 009 closed.
 - **The revert of 007 destroys pipeline history** once the six tables hold data. It is clean only while they are
   empty.
-- **008's removals are permanent.** A file removed through the new policy is restored by nothing but the backup.
+- **008's removals are permanent.** A file removed through the new policy is restored by nothing but the backup,
+  which therefore holds a checked copy of the stored files (section 3; added in review).
 - **Maintenance by Supabase between gates** can change its own schemas. A difference blocks for review; a new
   reference is recorded only by a new, approved read.
 - **The backup is the most sensitive file** this project has produced. Where it lives is the owner's decision.
@@ -380,7 +429,8 @@ Command lines come with the tooling report, as in reports 20, 23, 26 and 29.
 - The pooler and the pinned CLI against the Sydney endpoint, with `verify-full` and the live CA certificate.
 - The Data API's schema reload.
 - Storage enforcing the limits on the live project. G-E proved it on staging; here only a real upload would.
-- Behaviour with a signed-in user. No synthetic user is ever created on the live project.
+- Behaviour with a signed-in user. No synthetic user is ever created on the live project. The owner's look after
+  009 is the only signed-in check (section 8.1).
 - A restore into the live project. Only the local restore test is planned.
 
 ## 11. Owner checklist
@@ -397,8 +447,9 @@ Recommended choices are marked.
 - [ ] 5. Decide on the publishable key for one read of the sign-up setting (recommended: yes). No secret key either
   way.
 - [ ] 6. Allow me to read `private/internpilot2/live_evidence/`, and nothing else under `private/`.
-- [ ] 7. Accept the backup as your own step, with the content of section 3 and the restore test (recommended), and
-  decide where its copies are kept.
+- [ ] 7. Accept the backup as your own step, with the content of section 3, the restore test and your own copy of
+  the stored files from the dashboard (recommended), and decide where its copies are kept. The copy of the files
+  was added in review.
 - [ ] 8. Accept the instruction phrases: "EXECUTE 009 ON LIVE", "EXECUTE 007 ON LIVE", "EXECUTE 008 ON LIVE", and
   "EXECUTE REVERT … ON LIVE" for each.
 - [ ] 9. Accept that the rollback of 009 is generated from the live project's own grants, and decide where it is
@@ -409,6 +460,8 @@ Recommended choices are marked.
   None was read for this plan.
 - [ ] 13. Look at the dashboard yourself: `internpilot-dev` is listed and running; note its plan and whether it has
   backups of its own.
+- [ ] 14. Accept your look at the web app as the required close of the 009 gate: you sign in and open each page,
+  nothing is edited, and I read the dev server's trace on your go-ahead (recommended; added in review).
 
 Each hosted step remains a separate go-ahead later: L2, L3, L5, each dry run and each execution. A revert is never
 part of an approval given in advance.
@@ -441,6 +494,8 @@ part of an approval given in advance.
 - For section 2: `checklists/evidence/p2_hosted_20261031.md` in full, and parts of `checklists/P1_PHASE_GATE.md`,
   `P2_PHASE_GATE.md` and `P3_MIGRATION_006_PLAN.md`.
 - For section 8.1: the names of the tables and functions the web app uses on two branches, read from git.
+- For the review additions: the definition of `candidate_documents` and of the three buckets in migrations 002 and
+  004; the page files and the Next.js version of the app in use, read from git; this branch's Next.js version.
 
 No documentation of Supabase was read. What this plan says about Supabase's behaviour is what the reports recorded.
 
@@ -450,3 +505,6 @@ Any hosted connection; any contact with Supabase or GitHub; the live target file
 tooling, code or test; any install; anything on the live project; real data; GitHub push or merge; deployment;
 email; scheduling; automation and applications. `agents/.env`, `agents/.env.save` and `apps/web/.env.local` were
 not read. Under `private/` only file names were listed; no file there was opened or changed.
+
+The revision of 24 Nov changed this document, its README row and the operations note. It read the sources named at
+the end of section 13 and nothing under `private/`.

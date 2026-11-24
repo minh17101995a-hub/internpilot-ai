@@ -237,6 +237,8 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
   refuses production identifiers, by design. The plan proposes a separate live target and tool, the owner's backup
   first, two read-only steps before any write, and one gate per migration on the instructions "EXECUTE 009 ON
   LIVE", "EXECUTE 007 ON LIVE" and "EXECUTE 008 ON LIVE". None of that is built or run.
+  Revised in review the same day: the backup includes the owner's own copy of the stored files, and the 009 gate
+  closes with the owner's look at the web app in use.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.
