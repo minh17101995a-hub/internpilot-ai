@@ -50,8 +50,9 @@ than 30 seconds for a lock is cancelled (pg_cancel_backend), and the file's one 
 Ctrl-C stops the CLI together with every process it started. The CLI sends a migration to the server in one go, so
 its server session could finish it alone, after the CLI is gone, at a moment nobody chose (shown on 24 Nov with the
 pinned CLI). So whenever the CLI is stopped, or ends badly, the push's server session is ended first
-(pg_terminate_backend), and "not committed" is concluded only when no other session of the connecting role is still
-running a statement or sits in an open transaction; otherwise the outcome stays unknown.
+(pg_terminate_backend), over a new connection proven to reach the same server if the tool's own one is gone; and
+"not committed" is concluded only when no other session of the connecting role is still running a statement or sits
+in an open transaction. Otherwise the outcome stays unknown.
 
 A record is written whatever happens. Immediately before a push the tool files an intent record (what is about to be
 pushed, onto which state); the run's own record is written at its end even after Ctrl-C, a closed terminal, a timeout
@@ -175,8 +176,12 @@ def run_cli(args: list[str], password: str | None = None, *, timeout: float | No
                 if time.monotonic() > deadline:
                     stop_everything(proc, on_stop)
                     out, _ = proc.communicate()
-                    return 124, scrub((out or "") + f"\n(the CLI did not finish within {timeout:.0f} s: what it started on the "
-                                      "server was ended, and it and every process it started were stopped)", sv.SECRETS)
+                    server = ("the step that ends its server session ran first, and its own lines say what it found; then "
+                              if on_stop is not None else "")
+                    left = ("" if on_stop is not None else "; no step to end its server session was given, so whatever it "
+                            "sent there was left as it is")
+                    return 124, scrub((out or "") + f"\n(the CLI did not finish within {timeout:.0f} s: {server}it and every "
+                                      f"process it started were stopped{left})", sv.SECRETS)
                 if watch is not None:
                     watch()
     except BaseException:
@@ -199,6 +204,10 @@ def stop_everything(proc: subprocess.Popen[str], on_stop: Callable[[], object] |
 
 def push(dsn: str, workdir: Path, *, dry_run: bool, watch: Callable[[], None] | None = None,
          on_stop: Callable[[], object] | None = None) -> tuple[int, str]:
+    """A push that writes never runs without `on_stop`, the step that ends its server session should the CLI be stopped:
+    the CLI sends a migration in one go, so that session could otherwise finish it alone, later."""
+    if not dry_run and on_stop is None:
+        raise ValueError("a push that writes needs the step that ends its server session (on_stop)")
     url, password = sv.cli_db_url(dsn)
     args = ["db", "push", "--db-url", url, "--workdir", str(workdir), "--dry-run" if dry_run else "--yes"]
     forbidden = {"reset", "repair", "--include-all", "--include-roles", "--include-seed", "--force", "-f"}
@@ -250,8 +259,9 @@ class PushSessions:
     that is still there (pg_terminate_backend): the CLI sends a migration in one go, so such a session could otherwise
     finish it alone, later, at a moment nobody chose."""
 
-    def __init__(self, conn: Any, pushed_file: Path, ev: sv.Evidence, limit: float) -> None:
-        self.conn, self.ev, self.limit = conn, ev, limit
+    def __init__(self, conn: Any, pushed_file: Path, ev: sv.Evidence, limit: float,
+                 reconnect: Callable[[], Any] | None = None) -> None:
+        self.conn, self.ev, self.limit, self.reconnect = conn, ev, limit, reconnect
         self.text = " ".join(pushed_file.read_text(encoding="utf-8").split())
         self.seen: set[int] = set()
 
@@ -274,20 +284,55 @@ class PushSessions:
                     "cancelled, and the file's one transaction rolls back")
                 return
 
+    def _end_on(self, conn: Any) -> tuple[list[int], list[int]]:
+        live = sorted({pid for pid, _, query in busy_sessions(conn) if pid in self.seen or self.of_push(query)})
+        return live, [pid for pid in live if conn.execute("select pg_terminate_backend(%s)", (pid,)).fetchone()[0]]
+
     def end(self) -> list[int]:
-        """End every session of the push that is still running a statement or sits in an open transaction."""
+        """End every session of the push that is still running a statement or sits in an open transaction. If the
+        tool's own connection is gone (a dropped connection is one way a push ends badly), a new one, proven to reach
+        the same server, does it. Without either, the outcome stays unknown."""
         try:
-            live = sorted({pid for pid, _, query in busy_sessions(self.conn) if pid in self.seen or self.of_push(query)})
-            ended = [pid for pid in live if self.conn.execute("select pg_terminate_backend(%s)", (pid,)).fetchone()[0]]
-        except psycopg.Error as e:
-            self.ev.data["push_sessions_end_failed"] = type(e).__name__
-            say("  the push's server session could not be ended: the outcome stays unknown until validate settles it")
-            return []
+            live, ended = self._end_on(self.conn)
+        except psycopg.Error:
+            try:
+                if self.reconnect is None:
+                    raise TargetRefused("no way to open a new connection")
+                fresh = self.reconnect()
+                try:
+                    live, ended = self._end_on(fresh)
+                finally:
+                    fresh.close()
+                self.ev.data["push_sessions_ended_over_a_new_connection"] = True
+                say("  the tool's own connection was gone: a new one, proven to reach the same server, was opened to end "
+                    "the push's server session")
+            except (psycopg.Error, TargetRefused) as e:
+                self.ev.data["push_sessions_end_failed"] = type(e).__name__
+                say("  the push's server session could not be ended: the outcome stays unknown until validate settles it")
+                return []
         if live:
             self.ev.data.setdefault("push_sessions_ended", []).extend(ended)
             say(f"  the push's server session was ended before anything is judged ({len(ended)} of {len(live)}): nothing "
                 "it was sent can commit later")
         return ended
+
+
+def fresh_connection(target: Target, fp: str) -> Any:
+    """A new connection to the same server, proven before it is used: the approved endpoint (or this machine), the
+    application's own database, the expected fingerprint. Read-only. For ending a push's server session when the tool's
+    own connection is gone."""
+    conn = psycopg.connect(target.dsn, autocommit=True, application_name=APP_NAME, connect_timeout=15)
+    try:
+        lt.verify_live_connection(conn, expected_fingerprint=fp)
+        if isinstance(target, lt.LiveTarget):
+            lt.assert_live_connected_as(conn, target)
+        else:
+            assert_local_connection(conn)
+        conn.execute("set session characteristics as transaction read only")
+        return conn
+    except BaseException:
+        conn.close()
+        raise
 
 
 def judge_failed_push(conn: Any, sessions: PushSessions, kind: str, gate: str) -> bool:
@@ -1034,7 +1079,8 @@ def phase_migrate(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argp
             ev, "migrate", gate, stamp, server_fingerprint=fp, reference=a.reference, before_state=ev.data["before_state"],
             data_before=data, push={"version": str(e.version), "name": e.name, "file": name},
             **{k: ev.data[k] for k in ("rollback_009_file", "rollback_009_sha256") if k in ev.data})
-        sessions = PushSessions(conn, work / "supabase" / "migrations" / name, ev, LOCK_WAIT_LIMIT_S)
+        sessions = PushSessions(conn, work / "supabase" / "migrations" / name, ev, LOCK_WAIT_LIMIT_S,
+                                reconnect=lambda: fresh_connection(target, fp))
         code, out = push(target.dsn, work, dry_run=False, watch=sessions.watch, on_stop=sessions.end)
         ev.data["cli_push_output"] = out.strip()[-4000:]
         if not check(f"supabase db push --yes exit 0 ({gate} with its own checks in one transaction)", code == 0, f"exit {code}"):
@@ -1288,7 +1334,8 @@ def phase_revert(conn: Any, target: Target, ev: sv.Evidence, gate: str, a: argpa
         ev.data.update(push_started=datetime.now(UTC).isoformat(timespec="seconds"), outcome="unknown")
         ev.data["intent_record"] = intent_record(ev, "revert", gate, stamp, server_fingerprint=fp, reference=a.reference,
                                                  revert={"version": str(a.revert_version), "name": revert_name(gate), "file": name})
-        sessions = PushSessions(conn, work / "supabase" / "migrations" / name, ev, LOCK_WAIT_LIMIT_S)
+        sessions = PushSessions(conn, work / "supabase" / "migrations" / name, ev, LOCK_WAIT_LIMIT_S,
+                                reconnect=lambda: fresh_connection(target, fp))
         code, out = push(target.dsn, work, dry_run=False, watch=sessions.watch, on_stop=sessions.end)
         ev.data["cli_push_output"] = out.strip()[-4000:]
         if not check("supabase db push --yes exit 0 (the revert in one transaction)", code == 0, f"exit {code}"):

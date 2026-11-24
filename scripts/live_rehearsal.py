@@ -204,8 +204,9 @@ def lock_taken_as_push_starts(admin_dsn: str, statement: str) -> Any:
 @contextlib.contextmanager
 def push_stopped_while_waiting(admin_dsn: str, statement: str, how: str) -> Any:
     """While active, another session takes a lock as the next push that writes starts, and the push is stopped while it
-    waits for it: by the tool's own timeout (6 s here) or by Ctrl-C (after 3 s). The lock is let go only after the run
-    has returned, so that anything the push left on the server would commit then."""
+    waits for it: by the tool's own timeout (6 s here), by Ctrl-C (after 3 s), or because the tool's own connection drops
+    once the push waits ("dropped": that connection is ended from another session). The lock is let go only after the
+    run has returned, so that anything the push left on the server would commit then."""
     real_push, real_timeout, real_limit = lr.push, lr.CLI_TIMEOUT_S, lr.LOCK_WAIT_LIMIT_S
     blocker = psycopg.connect(admin_dsn)
 
@@ -213,8 +214,8 @@ def push_stopped_while_waiting(admin_dsn: str, statement: str, how: str) -> Any:
         if dry_run:
             return real_push(dsn, workdir, dry_run=dry_run, **kw)
         blocker.execute(statement)
+        watch, started = kw.get("watch"), time.monotonic()
         if how == "ctrl-c":
-            watch, started = kw.get("watch"), time.monotonic()
 
             def ctrl_c_after_3_s() -> None:
                 if watch is not None:
@@ -223,6 +224,19 @@ def push_stopped_while_waiting(admin_dsn: str, statement: str, how: str) -> Any:
                     raise KeyboardInterrupt
 
             kw["watch"] = ctrl_c_after_3_s
+        elif how == "dropped":
+
+            def drop_the_tools_connection_once_the_push_waits() -> None:
+                with psycopg.connect(admin_dsn, autocommit=True) as su:
+                    waiting = su.execute("select count(*) from pg_stat_activity where usename = 'postgres' "
+                                         "and wait_event_type = 'Lock'").fetchone()
+                    if waiting and waiting[0]:
+                        su.execute("select pg_terminate_backend(pid) from pg_stat_activity where application_name = %s",
+                                   (lr.APP_NAME,))
+                if watch is not None:
+                    watch()
+
+            kw["watch"] = drop_the_tools_connection_once_the_push_waits
         return real_push(dsn, workdir, dry_run=dry_run, **kw)
 
     lr.push, lr.LOCK_WAIT_LIMIT_S = push_into_a_lock, 600     # the watchdog must not cancel first
@@ -413,8 +427,8 @@ def differs(a: dict[str, Any], b: dict[str, Any]) -> str:
 
 def baseline(cl: gd.Cluster, url: str) -> tuple[int, str]:
     work = sv.staged_project()
-    try:
-        return lr.push(url, work, dry_run=False)
+    try:          # a throwaway cluster only this rehearsal uses: if setting it up is stopped, the cluster is stopped and removed
+        return lr.push(url, work, dry_run=False, on_stop=lambda: None)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -724,6 +738,15 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         step("a push stopped by Ctrl-C while it waits for a lock: its server session is ended, the tool says STOP and exits "
              "with 3, and once the lock is let go 009 still does not land", rc == 3 and bool(e.get("push_sessions_ended"))
              and e.get("outcome") == "unknown" and state(owner) == s_base, counts(ev)[:200])
+        with push_stopped_while_waiting(cl.admin(), grant_in_progress, "dropped"):
+            rc, out, ev, dropped9 = run([*x9, "--rollback-sha256", sha, *ok9])
+        time.sleep(3)
+        e = ev or {}
+        step("the tool's own connection drops while the push waits for a lock: a new connection, proven to reach the same "
+             "server, ends the push's server session; the tool says STOP and exits with 3, and once the lock is let go 009 "
+             "still does not land", rc == 3 and bool(e.get("push_sessions_ended"))
+             and e.get("push_sessions_ended_over_a_new_connection") is True and e.get("outcome") == "unknown"
+             and state(owner) == s_base, counts(ev)[:200])
         with psycopg.connect(owner) as other:             # another session of the same role, in an open transaction
             other.execute("select 1 from public.jobs limit 1")
             rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", stopped9])
@@ -733,6 +756,10 @@ def rehearse(pg_bin: Path, locale: str, profile: str, model_file: Path | None, o
         rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", stopped9])
         step("once that session has ended, validate-009 settles it: NOT committed", rc == 0
              and str((ev or {}).get("outcome")).startswith("not committed") and state(owner) == s_base, counts(ev))
+        rc, out, ev, _ = run(["--phase", "validate-009", *local, *g, "--reference", dropped9])
+        step("validate-009 named with the record of the run whose own connection dropped settles that one too: NOT "
+             "committed", rc == 0 and str((ev or {}).get("outcome")).startswith("not committed") and state(owner) == s_base,
+             counts(ev))
         good_app = (app / "apps/web/src/lib/db/jobs.ts").read_text()
         app_commit(app, "apps/web/src/lib/db/jobs.ts", good_app + APP_OUTSIDE_009, "after the dry run: a statement 009 closes")
         rc, out, ev, _ = run([*x9, "--rollback-sha256", sha, *ok9])

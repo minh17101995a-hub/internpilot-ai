@@ -527,6 +527,7 @@ def test_a_timeout_stops_the_cli_and_every_process_it_started(tmp_path, monkeypa
     monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])
     code, out = lr.run_cli(["db", "push"], timeout=1)
     assert code == 124 and "started" in out and "it and every process it started were stopped" in out
+    assert "no step to end its server session was given" in out, "without on_stop it must not claim the server was handled"
     assert _gone(_child(pid_file)), "the CLI's child kept running after the timeout"
 
 
@@ -618,6 +619,56 @@ def test_ending_the_push_ends_its_own_server_sessions_and_nothing_else(tmp_path)
         assert sessions.end() == []                       # nothing of the push is left
 
 
+class _Gone:
+    """The tool's own connection after it has dropped."""
+
+    def execute(self, sql, params=None):
+        raise psycopg.OperationalError("the connection is gone")
+
+
+class _Fresh(_Watched):
+    closed = False
+
+    def close(self):
+        self.closed = True
+
+
+def test_when_the_tools_own_connection_is_gone_a_new_one_ends_the_push_or_the_outcome_stays_unknown(tmp_path):
+    pushed = tmp_path / "20261121090000_009_least_privilege.sql"
+    pushed.write_text(PUSHED, encoding="utf-8")
+    ev = sv.Evidence(tmp_path / "ev", "live-migrate-009")
+    fresh = _Fresh([], busy=[(13, "active", "revoke all on table public.jobs, public.app_owner from anon;")])
+    opened: list[str] = []
+
+    def reconnect():
+        opened.append("new connection")
+        return fresh
+
+    sessions = lr.PushSessions(_Gone(), pushed, ev, 30, reconnect=reconnect)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        assert sessions.end() == [13]
+    assert opened == ["new connection"] and fresh.terminated == [13] and fresh.closed
+    assert ev.data["push_sessions_ended_over_a_new_connection"] is True and "a new one, proven to reach the same server" in buf.getvalue()
+
+    def unreachable():
+        raise psycopg.OperationalError("the server cannot be reached")
+
+    ev2 = sv.Evidence(tmp_path / "ev2", "live-migrate-009")
+    for broken in (lr.PushSessions(_Gone(), pushed, ev2, 30, reconnect=unreachable), lr.PushSessions(_Gone(), pushed, ev2, 30)):
+        with redirect_stdout(io.StringIO()) as out:
+            assert broken.end() == []
+        assert "the outcome stays unknown" in out.getvalue() and ev2.data["push_sessions_end_failed"]
+
+    def another_server():
+        raise TargetRefused("the server's fingerprint is not the one the owner's approval binds")
+
+    ev3 = sv.Evidence(tmp_path / "ev3", "live-migrate-009")
+    with redirect_stdout(io.StringIO()):
+        assert lr.PushSessions(_Gone(), pushed, ev3, 30, reconnect=another_server).end() == []   # never another server
+    assert ev3.data["push_sessions_end_failed"] == "TargetRefused"
+
+
 def test_a_stopped_cli_has_its_server_work_ended_first_and_its_processes_stopped_whatever_happens(tmp_path, monkeypatch):
     script, pid_file = _fake_cli(tmp_path)
     monkeypatch.setattr(lr.sv, "cli_base", lambda: [str(script)])
@@ -626,8 +677,9 @@ def test_a_stopped_cli_has_its_server_work_ended_first_and_its_processes_stopped
     def on_stop() -> None:
         order.append("server session ended" if not _gone(_child(pid_file), 0) else "too late")
 
-    code, _ = lr.run_cli(["db", "push"], timeout=1, on_stop=on_stop)
+    code, out = lr.run_cli(["db", "push"], timeout=1, on_stop=on_stop)
     assert code == 124 and order == ["server session ended"] and _gone(_child(pid_file))
+    assert "the step that ends its server session ran first" in out and "no step to end" not in out
 
     (tmp_path / "again").mkdir()
     script, pid_file = _fake_cli(tmp_path / "again")
@@ -681,7 +733,11 @@ def test_the_cli_gets_no_password_argument_keeps_verify_full_and_has_telemetry_o
     assert not any(k.startswith(("SUPABASE_", "PGHOST", "INTERNPILOT_")) for k in seen["env"])
     url = seen["cmd"][seen["cmd"].index("--db-url") + 1]
     assert "sslmode=verify-full" in url and "sslrootcert=" in url and PROD_HOST in url
-    lr.push(target.dsn, Path("/nonexistent"), dry_run=False)
+    seen.clear()
+    with pytest.raises(ValueError, match="needs the step that ends its server session"):
+        lr.push(target.dsn, Path("/nonexistent"), dry_run=False)      # a push that writes never runs without on_stop
+    assert not seen, "the CLI was started although the push had no way to end its server session"
+    lr.push(target.dsn, Path("/nonexistent"), dry_run=False, on_stop=lambda: None)
     assert "--yes" in seen["cmd"] and not {"reset", "repair", "--include-all", "--force"} & set(seen["cmd"])
 
 
