@@ -236,6 +236,15 @@
    "failed": 0
   },
   {
+   "name": "ge-status_20261124T013853Z.json",
+   "bytes": 20193,
+   "sha256": "4c0dc111eae88a78dc598470bbeb63b28dbecd586ce24de835fef6f9cf62d457",
+   "phase": "ge-status",
+   "started_at": "2026-11-24T01:38:28+00:00",
+   "passed": 78,
+   "failed": 0
+  },
+  {
    "name": "migrate-007_20261123T063343Z.json",
    "bytes": 12607,
    "sha256": "2ae6ba5ced659b9a7eb55741e00da9c365b7cc26d30f384bcb44b984b6dbe9a0",
@@ -303,8 +312,8 @@
   }
  ],
  "totals": {
-  "files": 40,
-  "bytes": 2072541,
-  "run_records": 24
+  "files": 41,
+  "bytes": 2092734,
+  "run_records": 25
  }
 }

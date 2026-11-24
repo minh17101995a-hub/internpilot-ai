@@ -171,3 +171,30 @@ stored answers.
 The page views, the final record, archiving, deleting the staging project, the check afterwards, removing any local
 file, anything on the live project, real data, GitHub push or merge, deployment, email, scheduling, automation and
 applications.
+
+## 9. Addendum, 24 Nov 2026: steps 2 and 3 (owner-run)
+
+The owner gave the go-ahead for both and reported both done. Read from the files afterwards:
+
+| When (UTC) | Step | Result | Trace |
+|---|---|---|---|
+| 01:37:24 to 01:38:04 | 2. The two page views | **not confirmed**: the app ran for 40 seconds and no page was requested | the app's page list is empty; no page was compiled; its log holds start-up lines only |
+| 01:38:28 | 3. The final record, `ge-status` | **78/78 PASS**, read-only | `ge-status_20261124T013853Z.json` |
+
+- **The final record equals the last one.** The same 78 checks in the same order, and the same end state as report 27,
+  section 3: 4 users, 14 documents (3 uploaded, 3 failed, 8 pending), 7 stored files, 25 audit events. Schema, grants
+  and everything outside `public` are as 008 left them.
+- **The page views stay open,** as in report 27, section 8. They are optional and change no data. They can still be
+  done at any time before the deletion; the trace is the app's page list, and no new record is needed afterwards.
+- **No secret** is in the new record, nor in the 40 files the app wrote in this run.
+- **The launcher's export is clean again** (`b7a6597` matches its commit).
+- **The index was regenerated:** 41 files, 2,092,734 bytes, 25 run records. The only difference is the new record.
+
+**READY TO DELETE, state:**
+
+| Condition | State |
+|---|---|
+| The final record passed and equals the recorded end state | done |
+| The index is committed | done, with this addendum |
+| The first archive verifies against the index | waits for the owner's `archive` |
+| The bundle verifies | waits for the owner's `bundle` |
