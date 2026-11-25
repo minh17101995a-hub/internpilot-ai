@@ -1155,8 +1155,8 @@ def revert_reading_settled(conn: Any, ev: sv.Evidence, gate: str) -> bool:
              f"history says about revert-{gate} is final", not busy, "; ".join(f"pid {p} {st}" for p, st, _ in busy[:3])):
         return True
     ev.data["outcome"] = "not settled yet (another session of the connecting role is busy)"
-    say(f"  not settled yet: such a session could still commit an earlier revert-{gate} whose outcome is unknown. Run "
-        "this dry run again once it has ended")
+    say(f"  not settled yet: another session of this role is busy. If an earlier run of revert-{gate} has an unknown "
+        "outcome, that session could still commit it. Run this dry run again once it has ended")
     return False
 
 
@@ -1493,6 +1493,7 @@ def main(argv: list[str] | None = None, *, prompt: Callable[[str], str] | None =
     sv.RESULTS.clear()
     sv.LINES.clear()
     sv.SECRETS.clear()
+    privprobe.PROGRESS = say                        # the probes say what they are doing: minutes of silence invite a Ctrl-C
     say(f"# P4.5 live rollout — phase={a.phase} — {datetime.now().astimezone().isoformat(timespec='seconds')}")
     if a.live_env and not (sys.stdin.isatty() if interactive is None else interactive):
         say("REFUSED: run this in a terminal: every command on the live project is the owner's own, the read-only ones "

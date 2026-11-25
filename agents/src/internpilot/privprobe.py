@@ -22,11 +22,18 @@ server refuses with "permission denied":
 
 PUBLIC is probed through a throwaway role without grants or memberships, whose rights are exactly PUBLIC's. Everything
 the probe creates or changes is rolled back before it returns, except sequence values (nextval is not transactional).
+
+Only the server's answer to a statement counts. An error that says nothing about the role's privilege is raised, never
+read as "allowed" or "refused": the client's own (no SQLSTATE), or one about the connection, the server's resources, a
+cancel or a shutdown, or an internal error. A probe that is stopped (Ctrl-C, a closing terminal, a lost connection)
+stops with that exception: its clean-up never replaces it. A tool may set PROGRESS to see a line per role and kind of
+object; it is off by default.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 import psycopg
@@ -40,6 +47,31 @@ _DENIED = ("permission denied", "must be owner of", "must be member of")
 _DENIAL = re.compile(r"^(?:permission denied for|must be owner of) "
                      r"(table|view|materialized view|relation|sequence|function|procedure|schema) (.+)$")
 _PROBE_ERRORS = {"42601", "42P01", "42703", "42883", "42725"}   # syntax, undefined table/column/function, ambiguous
+# SQLSTATE classes that answer nothing about a privilege: connection exception, insufficient resources, operator
+# intervention (a cancel, a shutdown), system error, internal error. With no SQLSTATE at all, the error is the client's.
+_NOT_AN_ANSWER = ("08", "53", "57", "58", "XX")
+PROGRESS: Callable[[str], None] | None = None   # a tool sets it to see a line per role and kind of object
+
+
+def _not_an_answer(e: psycopg.Error) -> bool:
+    """True for an error that says nothing about the role's privilege: it must be raised, never counted."""
+    return e.sqlstate is None or e.sqlstate[:2] in _NOT_AN_ANSWER
+
+
+def _progress(text: str) -> None:
+    if PROGRESS is not None:
+        PROGRESS(text)
+
+
+def _back_to(conn: Any, savepoint: str, *, in_flight: bool) -> None:
+    """Roll back to `savepoint` and release it. While another exception is already on its way (a stop, a lost
+    connection), a failure here is dropped, so that exception reaches the caller unchanged; otherwise it is raised."""
+    try:
+        conn.execute(f"rollback to savepoint {savepoint}")
+        conn.execute(f"release savepoint {savepoint}")
+    except psycopg.Error:
+        if not in_flight:
+            raise
 
 
 def _rows(conn: Any, query: str, params: Any = None) -> list[tuple[Any, ...]]:
@@ -81,29 +113,38 @@ class _Session:
     def allowed(self, statement: Any, params: Any = None, *, own: str | None = None, label: str = "") -> bool:
         """True when the server accepted the role's own privilege on `own` (the probed object). A refusal that names
         another object (a security_invoker view's table, a table read inside an invoker function) means the probed
-        privilege was accepted but cannot be used: it counts as present and is listed in `ineffective`."""
+        privilege was accepted but cannot be used: it counts as present and is listed in `ineffective`. Anything that
+        is not the server's answer is raised; the clean-up never replaces it."""
         c = self.conn
         c.execute("savepoint gc3_try")
         try:
-            c.execute(sql.SQL("set local role {}").format(sql.Identifier(self.as_role)))   # a failure here propagates
-            try:
-                c.execute(statement, params)
+            answer = self._answer(statement, params, own, label)
+        except BaseException:
+            _back_to(c, "gc3_try", in_flight=True)
+            raise
+        _back_to(c, "gc3_try", in_flight=False)
+        return answer
+
+    def _answer(self, statement: Any, params: Any, own: str | None, label: str) -> bool:
+        c = self.conn
+        c.execute(sql.SQL("set local role {}").format(sql.Identifier(self.as_role)))   # a failure here propagates
+        try:
+            c.execute(statement, params)
+            return True
+        except psycopg.Error as e:
+            if _not_an_answer(e):                   # not the server's answer about a privilege: never counted
+                raise
+            msg = (e.diag.message_primary or str(e)).strip()
+            if e.sqlstate in _PROBE_ERRORS:         # the probe itself is wrong: never read as "allowed"
+                raise
+            m = _DENIAL.match(msg)
+            if m and m.group(1) != "schema" and own is not None and m.group(2) != own:
+                self.ineffective.append(f"{label}: {msg}")
                 return True
-            except psycopg.Error as e:
-                msg = (e.diag.message_primary or str(e)).strip()
-                if e.sqlstate in _PROBE_ERRORS:     # the probe itself is wrong: never read as "allowed"
-                    raise
-                m = _DENIAL.match(msg)
-                if m and m.group(1) != "schema" and own is not None and m.group(2) != own:
-                    self.ineffective.append(f"{label}: {msg}")
-                    return True
-                if m or msg.startswith(_DENIED):
-                    self.refusals.append(msg)
-                    return False
-                return True     # past the privilege check; failed later (constraint, wrong kind of call, ...)
-        finally:
-            c.execute("rollback to savepoint gc3_try")
-            c.execute("release savepoint gc3_try")
+            if m or msg.startswith(_DENIED):
+                self.refusals.append(msg)
+                return False
+            return True     # past the privilege check; failed later (constraint, wrong kind of call, ...)
 
 
 def _pk(conn: Any, schema: str, table: str) -> list[tuple[str, str]]:
@@ -165,6 +206,7 @@ def probe(conn: Any, role: str, schema: str = "public", *, read_only: bool = Fal
         conn.execute(sql.SQL("create function {}.noop() returns trigger language plpgsql as $f$ begin return null; end $f$")
                      .format(sql.Identifier(SCHEMA)))
         rels = relations(conn, schema)
+        _progress(f"  probing as {role}: {len(rels)} tables and views")
         usage = True
         for rel, kind in rels:
             q = sql.Identifier(schema, rel)
@@ -217,14 +259,18 @@ def probe(conn: Any, role: str, schema: str = "public", *, read_only: bool = Fal
             if s.allowed(sql.SQL("lock table {} in access exclusive mode").format(q), own=rel, label=f"LOCK on {rel}"):
                 out["lock_access_exclusive"].append(rel)
             out["tables"][rel] = sorted(got)
-        for seq in sequences(conn, schema):
+        seqs = sequences(conn, schema)
+        _progress(f"  probing as {role}: {len(seqs)} sequences")
+        for seq in seqs:
             got = []
             if s.allowed(sql.SQL("select last_value from {}").format(sql.Identifier(schema, seq)), own=seq, label=f"SELECT on {seq}"):
                 got.append("SELECT")
             if s.allowed("select nextval(%s::regclass)", (f"{schema}.{seq}",), own=seq, label=f"nextval {seq}"):
                 got.append("NEXTVAL")
             out["sequences"][seq] = got
-        for sig, args, trigger in functions(conn, schema):
+        funcs = functions(conn, schema)
+        _progress(f"  probing as {role}: {len(funcs)} functions")
+        for sig, args, trigger in funcs:
             if trigger:
                 continue
             name = sig.split("(", 1)[0].split(".")[-1]
@@ -237,9 +283,10 @@ def probe(conn: Any, role: str, schema: str = "public", *, read_only: bool = Fal
             out["schema"].append("USAGE")
         if s.allowed(sql.SQL("create table {} (i int)").format(sql.Identifier(schema, "gc3_probe_created"))):
             out["schema"].append("CREATE")
-    finally:
-        conn.execute("rollback to savepoint gc3_probe_all")
-        conn.execute("release savepoint gc3_probe_all")
+    except BaseException:
+        _back_to(conn, "gc3_probe_all", in_flight=True)
+        raise
+    _back_to(conn, "gc3_probe_all", in_flight=False)
     out["refusals"] = len(s.refusals)
     out["ineffective"] = sorted(set(s.ineffective))
     return out
@@ -256,7 +303,9 @@ def _probe_read_only(conn: Any, role: str, schema: str) -> dict[str, Any]:
     usage = True
     conn.execute("savepoint gc3_probe_all")
     try:
-        for rel, kind in relations(conn, schema):
+        rels = relations(conn, schema)
+        _progress(f"  probing as {role}, read-only: {len(rels)} tables and views")
+        for rel, kind in rels:
             q = sql.Identifier(schema, rel)
             cols = _columns(conn, schema, rel)
             got: list[str] = []
@@ -283,14 +332,17 @@ def _probe_read_only(conn: Any, role: str, schema: str) -> dict[str, Any]:
                         if s.allowed(stmt, own=rel, label=f"{priv} ({c}) on {rel}"):
                             out["columns"].append([rel, c, priv])
             out["tables"][rel] = sorted(got)
-        for seq in sequences(conn, schema):
+        seqs = sequences(conn, schema)
+        _progress(f"  probing as {role}, read-only: {len(seqs)} sequences")
+        for seq in seqs:
             ok = s.allowed(sql.SQL("explain select last_value from {}").format(sql.Identifier(schema, seq)), own=seq, label=f"SELECT on {seq}")
             out["sequences"][seq] = ["SELECT"] if ok else []
         if usage:
             out["schema"].append("USAGE")
-    finally:
-        conn.execute("rollback to savepoint gc3_probe_all")
-        conn.execute("release savepoint gc3_probe_all")
+    except BaseException:
+        _back_to(conn, "gc3_probe_all", in_flight=True)
+        raise
+    _back_to(conn, "gc3_probe_all", in_flight=False)
     out["refusals"] = len(s.refusals)
     out["ineffective"] = sorted(set(s.ineffective))
     return out
@@ -298,6 +350,7 @@ def _probe_read_only(conn: Any, role: str, schema: str) -> dict[str, Any]:
 
 def declared(conn: Any, role: str, schema: str = "public") -> dict[str, Any]:
     """What the catalogue grants `role`, in the same shape as `probe()` (views: what a statement could use)."""
+    _progress(f"  reading what the catalogue grants {role}")
     m = privileges.matrix(conn, schema)
     pg17 = m["server_version_num"] >= 170000
     out: dict[str, Any] = {"role": role, "tables": {}, "lock_access_exclusive": [], "columns": [], "sequences": {},
