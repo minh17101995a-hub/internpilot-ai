@@ -3,8 +3,8 @@
 25 Nov 2026 · plan 43, section 3, gate S4.
 - **Prepared** at the owner's approval, relayed: "Yes, prepare S4". **Preparation only:** nothing here has run, and
   the side session contacted nothing: no fetch, no push, no `gh`.
-- **The P4.4 session reviews this package,** with a dry run of its git parts against a throwaway bare repository,
-  before it reaches the owner.
+- **Reviewed by the P4.4 session** (section 8), with a dry run of its git parts against a throwaway bare
+  repository: correct as written; nothing changed.
 - **Every step that contacts GitHub** is run by the owner in their own Terminal, with their own credentials, after
   their own go-ahead at the step. No token ever goes in a command line or the conversation.
 
@@ -196,3 +196,26 @@ Never a force push.
 - **Every block parses** (`zsh -n`); none uses `--force`, `--squash`, `--rebase`, `--admin`, `--auto`, `--delete` or
   `--delete-branch`. The lines that contact GitHub were not run.
 - **This report** was scanned with report 44's patterns, terms and fingerprint test before its commit: no match.
+
+## 8. The P4.4 session's review (25 Nov 2026)
+
+**The verdict** on `ef9c153` (S3's record) and `e9e8236` (this report), relayed: "correct as written, nothing to
+change". It agrees with option A, and with the merge commit with `--match-head-commit`.
+
+**What the reviewer checked,** offline:
+- **`gh` 2.105.0's own help:** `gh pr merge` has `--merge`, `--match-head-commit`, `--delete-branch` (not used),
+  `--admin`, `--auto`, `--squash` and `--rebase`; `gh pr ready` exists.
+- **The zsh trap, in `zsh -f`:** the unbraced form gives "44fc…bed49efs/heads/internpilot-v2", the braced one the
+  refspec. No variable stands unbraced before a colon in any of the 11 blocks; all parse; none uses `--force`,
+  `--squash`, `--rebase`, `--admin`, `--auto` or `--delete`.
+- **Both forms on a throwaway bare repository,** seeded as GitHub is now (`internpilot-v2` at `9f35ce5`, the branch
+  at `44fc212`):
+  - a merge commit made as GitHub makes it (no fast-forward, the base first) has the parents `9f35ce5…` then
+    `44fc2120…`. It gives 131 commits from the base, and all 130 scanned commits keep their SHAs, none missing;
+  - the braced fast-forward prints the fast-forward line with `9f35ce5..44fc212` and `Done`, and moves
+    `internpilot-v2` to `44fc212`;
+  - the real repository's settings stayed unchanged, and the throwaway was removed.
+- **Step 3's expected values** agree: the parents in that order, the compare ahead 131 and behind 0, merged `true`.
+
+**Nothing changed** in the steps. Until S4 is over, nothing pushes `p44/gate-d-tooling` (section 2). The owner runs
+step 1 first; step 2 needs their own go-ahead.
