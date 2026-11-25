@@ -270,3 +270,28 @@ as written, nothing to change.
 
 **Nothing changed** in the steps. Next, the owner runs step A and pastes its lines, then steps B and C. The P4.4
 session reads the trace files in `live_evidence` itself.
+
+## 10. Executed on 26 Nov 2026
+
+**D2's step 1 is done: new sign-ups are off on the live project.** The owner ran the three steps. The P4.4 session
+read both trace files, and so did I.
+
+| Step | Trace, time (SGT) | Result | As expected? |
+|---|---|---|---|
+| A, the read before | `d2-auth-settings_before_20261125T230246Z.txt`, 07:02:46 | the ref matches the live project's approved identity; HTTP 200; `disable_signup: False`; anonymous sign-ins `False` | yes |
+| B, the toggle | the read after is its trace | in the dashboard, Authentication, Sign In / Providers, User Signups: "Allow new users to sign up" turned off and saved | yes |
+| C, the read after | `d2-auth-settings_after_20261125T230824Z.txt`, 07:08:24 | the ref matches; HTTP 200; **`disable_signup: True`**; anonymous sign-ins `False` | yes |
+
+- **Step B, guided:** at the owner's request, the P4.4 session guided it step by step:
+  - check that the project's ID starts `zvgc`;
+  - change nothing else;
+  - reload the page to confirm the change.
+- **The dashboard's labels** were the ones section 4 stated.
+- **No stop rule was met.** Anonymous sign-ins were off before and after.
+- **The traces' SHA-256,** first 16 characters: before `2b1deb5971d46b9f`, after `1705ae29baf3c88e`. They hold
+  neither the ref nor the key.
+- **Unchanged,** as section 1 says: the owner's sign-in, the worker and the data.
+
+**Still open:**
+- **D2's step 2,** the Site URL and redirect URLs, waits for D3's address.
+- **Next:** the owner's choice of approach B or A (report 47, section 3), before D3's package.

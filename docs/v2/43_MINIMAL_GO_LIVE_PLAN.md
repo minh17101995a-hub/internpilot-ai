@@ -102,6 +102,8 @@ exists (report 07).
 - **D2, step 1, 26 Nov 2026:** prepared as report 48 (sign-ups off, with a read before and after), for the P4.4
   session's review, at the owner's "Yes, prepare D2". D2's redirect URLs (step 2) move to D3's package, since they
   need D3's address.
+- **D2, step 1, done 26 Nov 2026** (report 48, section 10): new sign-ups are off on the live project. The reads before
+  (07:02:46 SGT, `disable_signup: False`) and after (07:08:24, `True`) are traced; anonymous sign-ins stay off.
 
 ## 5. Item 3: controlled live internship discovery
 
@@ -201,7 +203,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 1. S2: the identity on the unpushed commits: **decided, keep** ("Keep it", 25 Nov 2026).
 2. S3 and S4: **done** (25 Nov 2026): the branch pushed, draft pull request #1, merged as merge commit `8cf8985`,
    every SHA kept. The record commits after `44fc212`: their own scanned push and pull request, a separate decision.
-3. D1's install (report 47, step 1); then D2: sign-ups off, and the redirect URLs, before any public address.
+3. D1 and D2's step 1: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off
+   on the live project (report 48, section 10). D2's step 2, the redirect URLs, comes with D3, before any public
+   address.
 4. D3 and D4: the hosting project, then the preview and production. First, report 47's choice: approach B (no Git
    connection, recommended) or A.
 5. V1 and V2: the first board, then one supervised read-only run.
