@@ -503,3 +503,42 @@ written. Two optional notes, neither blocking.
   with no traceback, no value printed and nothing more added.
 
 Next, the owner decides on D3's steps 0 to 6, then step 7 (D2's step 2).
+
+## 15. D3 run by the owner (26 Nov 2026): stages 1 to 3, and one deviation
+
+**The approval,** relayed by the P4.4 session: "Yes, run D3" (about 07:27). It answered "Run D3 (Vercel tool, project
+and settings) now?". The owner runs the steps one at a time with the P4.4 session, using `78b2bf5`'s blocks. Step 5
+uses `6ef4a3e`'s helper, once that was reviewed. **No command block of this report changes while D3 runs.**
+
+**So far,** from the logs in `~/code/internpilot-d3/evidence`. The P4.4 session read them, and so did I; the account's
+name and IDs are left out here.
+
+| Step | Log, time (SGT) | Result | As expected? |
+|---|---|---|---|
+| 0 | `d3-0-upload.log`, 07:38 (first run 07:28) | `104`; the upload folder is exactly the web build set | yes. The blocks ran a second time at 07:38: the first `mkdir` refused, as designed, and the check repeated identically |
+| 1a | `d3-1a-cli-version.log`, 07:38 | the newest stable release 67.0.0 (25 Nov); pinned **65.14.0** (9 Nov) | yes |
+| 1b | `d3-1b-cli-install.log`, 07:38 | `added 1 package`, `npm install exit 0`, `Vercel CLI 65.14.0` | yes. This log is the second run's; the first run's was overwritten. The install's record is the folder's lockfile: 391 entries, all from `registry.npmjs.org` with integrity, install scripts only in `esbuild` and `fsevents` |
+| 1b, the P4.4 session's read-back | `d3-1b-native.log`, 07:38 | `node_modules/@vercel` holds `vc-native-darwin-arm64`; then `chmod 700` on `global/` | yes: 65.14.0 has the native launcher, from the registry. The token folder is private (`drwx------`) |
+| 2a | `d3-2a-telemetry.log`, 07:38 | "Telemetry status: Disabled", from `disable` and again from `status` | yes |
+| 2b, 2c | `d3-2b-…`, `d3-2c-signed-in.log`, 07:39 | signed in to the owner's account; the token in `global/auth.json` (mode 600) | yes. The default folder is unchanged: the same names, sizes and times before and after |
+| 3 | `d3-3-project.log`, 07:40 | "`vercel project add` is deprecated. Use `vercel project create`", then the project added, exit 0. Listed with no production URL and Node **26.x** | yes. The command still works, and 26.x is the default for new projects; step 4 sets 24.x |
+| 3, link | `d3-4-link.log`, 07:41 | linked, exit 0; **and** "Downloading a fresh `VERCEL_OIDC_TOKEN`" and "Created .env.local file and added it to .gitignore" | **no: the deviation below** |
+
+**The deviation: `link` also wrote a token into the upload folder.**
+- **What happened:** besides `.vercel/` (`project.json` with the project's and account's IDs, and a `README.txt`),
+  `link` fetched a project OIDC token. It wrote the token to `upload/.env.local`: 1,276 bytes, mode 644, one variable,
+  `VERCEL_OIDC_TOKEN`; the value was not read. It also wrote `.gitignore`, with `.vercel` and `.env*` (14 bytes).
+  Section 3 expected `.vercel/` and at most a one-line `.gitignore`.
+- **The P4.4 session's judgment:** a short-lived token for the project. A remote build does not need it, and the app
+  does not use it. The CLI's default ignore list keeps `.env.local` and `.gitignore` out of uploads, and the 104 files
+  are otherwise unchanged. It asked the owner to delete `.env.local` and list the folder.
+- **Mine:** I agree. It is a credential, however short-lived, in a file anyone on this Mac could read, so deleting it
+  is right. Even uploaded, it could not reach the build: Next.js reads env files from the app's folder, `apps/web`,
+  not from the upload's root.
+- **Now:** at 07:43:32 `.env.local` was gone, deleted by the owner. `.gitignore` remains (14 bytes, harmless).
+- **For D4,** from the P4.4 session:
+  - check that the deployment's uploaded files are exactly the 104: none of `.env.local`, `.gitignore` or `.vercel`;
+  - before deploying, check again that no `.env.local` is there, since `link` or `pull` may write one again.
+
+**Still to run:** step 4 (the dashboard and its read-back), step 5 (the five settings), step 6 (the read-back), and
+step 7 (D2's step 2). This section is completed when D3 is over.
