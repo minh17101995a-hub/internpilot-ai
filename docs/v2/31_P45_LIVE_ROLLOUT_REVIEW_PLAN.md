@@ -685,3 +685,12 @@ reference state.
 - **The backup (this plan's L5, which the owner calls L4)** is drafted as report 33, for the P4.4 session's check
   and then the owner's approval. It recommends a practice run first. Nothing of it has run.
 - **L4**, the model on the reference state, waits for the owner's approval.
+
+### 15.15 The backup plan checked (25 Nov 2026)
+
+- **The P4.4 session checked report 33:** correct and complete against the owner's list, and nothing in it blocks
+  the practice run.
+- **Three additions, at its request:** a read-only FileVault check; the expected deprecation warning of `hdiutil
+  create`; and moving the downloaded file, only after the dump passed.
+- **Before L6:** the owner is asked for the probe fix of report 32, section 17.4, since 009's dry run and its
+  post-checks rely on those probes.

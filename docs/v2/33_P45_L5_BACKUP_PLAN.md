@@ -1,7 +1,7 @@
 # 33 · P4.5 gate L5 (the owner's "L4"): the production backup and its restore test — plan for approval
 
-25 Nov 2026 · local branch `p44/gate-d-tooling` · drafted for the owner's approval, after the P4.4 session's
-independent check. **Nothing in this plan has run.** It approves no backup, migration, deployment, GitHub push or
+25 Nov 2026 · local branch `p44/gate-d-tooling` · for the owner's approval. **Checked by the P4.4 session on 25
+Nov: correct and complete** (section 13). **Nothing in this plan has run.** It approves no backup, migration, deployment, GitHub push or
 automation: each hosted step below needs its own go-ahead.
 
 **Naming.** The owner asked for "the L4 production backup and restore verification plan". In plan 31 the backup is
@@ -138,13 +138,22 @@ REF=
 
 After `REF=`, type the live project's ref.
 
-**Step 1, once: the folder for backups.**
+**Step 1, once: the folder for backups, and whether this Mac's disk is encrypted.**
 
 ```bash
 mkdir -p "$BACKUPS" && chmod 700 "$BACKUPS"
 ```
 
 Writes that folder, readable by you only. Contacts nothing. Prints nothing.
+
+```bash
+fdesetup status
+```
+
+- Read-only; it changes nothing.
+- Expected: "FileVault is On." The working copy then lies on an encrypted disk. It says so on this Mac today.
+- If it says FileVault is Off, the working copy is protected by file permissions only. Then you decide, before
+  step 4: turn FileVault on (System Settings, Privacy & Security), or keep only the encrypted copy of step 7.
 
 **Step 2: the bound fingerprint, into `FP`** (as in L3). Reads the approval; contacts nothing.
 
@@ -195,7 +204,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root
   files into files/<bucket>/ inside this folder, then run restore-test". Exit 0.
 - **Stop if it ends any other way** (section 8).
 
-**Step 5: your copy of the stored file.**
+**Step 5: your copy of the stored file.** Only after step 4 printed "19 passed, 0 failed".
 1. Create its folder:
 
    ```bash
@@ -203,8 +212,9 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root
    ```
 
 2. In the dashboard, open Storage, bucket `candidate-originals`, and download its one file.
-3. Move it into that folder, in Finder or with `mv`. Its name does not matter; its content and the count do. The
-   `.DS_Store` file that Finder may leave there is ignored.
+3. **Move** it into that folder, in Finder or with `mv`. Don't copy it: no second copy of the document should stay
+   in Downloads. Its name does not matter; its content and the count do. The `.DS_Store` file that Finder may leave
+   there is ignored.
 
 Contacts: the dashboard, signed in as you. Nothing in the project changes.
 
@@ -246,6 +256,9 @@ After `DRIVE=`, type the path of your external drive, for example `/Volumes/` fo
 hdiutil create -size 2g -fs APFS -encryption AES-256 -volname IPBackups "$DRIVE/IPBackups.dmg"
 ```
 
+It prints "WARNING: 'hdiutil create -size -volname -encryption ...' is deprecated. Please use 'diskutil image create
+…' instead." That warning is expected and is not a failure: the image is created.
+
 After each backup:
 
 ```bash
@@ -271,8 +284,9 @@ hdiutil detach /Volumes/IPBackups
 - **Expected:** "the copy is identical". The SHA-256 begins with the 16 characters the dump printed ("dump: … bytes,
   sha256 …").
 - **Writes:** only on your drive. **Contacts:** nothing.
-- The `hdiutil` lines are standard macOS commands. They could not run in my sandbox, so they were not tried here.
-  The `ditto`, `diff` and `shasum` lines were tried on made-up folders.
+- The P4.4 session ran these lines on this Mac with a 20 MB image, typing the password from standard input instead
+  of the prompt (the only two differences). Create, attach, `ditto`, `diff -r` ("the copy is identical"), `shasum` and
+  detach all worked, and the test image was removed. The `hdiutil` lines could not run in my own sandbox.
 
 **Afterwards** I read the two records in the evidence folder (counts, digests, pass or fail) and report. L5 counts
 as done only with them.
@@ -282,7 +296,7 @@ as done only with them.
 - the fingerprint line read 64 characters from a made-up approval file;
 - the folder lines gave mode 700; `ditto`, `diff -r` ("the copy is identical") and `shasum` worked on made-up
   folders;
-- `hdiutil` was not run (above).
+- `hdiutil`: run by the P4.4 session, not by me (above).
 
 ## 8. When to stop, and what then
 
@@ -346,7 +360,8 @@ The practice backup is a real copy of your data. Keep it under the same rules, o
 - **Supabase's other schemas and the project's settings** (section 2).
 - **The day.** "That day" is this Mac's calendar day, as the tool reads it.
 - **A tool change.** The proposal of report 32, section 17.4 (the probe records a stop as a stop, and prints its
-  progress) is a separate decision, and nothing here depends on it.
+  progress) is a separate decision, and nothing here depends on it. It is needed before L6, not L5: 009's dry run
+  and its post-checks rely on those probes. You will be asked for it when L6 comes up.
 
 ## 12. For your approval
 
@@ -354,3 +369,24 @@ The practice backup is a real copy of your data. Keep it under the same rules, o
 - [ ] 2. Where the copies are kept: option A (recommended) or B (section 6).
 - [ ] 3. The go-ahead for the practice run: steps 1 to 7, now.
 - [ ] 4. Later, on the day of the 009 push: the go-ahead for the real backup, steps 2 to 7.
+
+## 13. The P4.4 session's check (25 Nov 2026)
+
+**Correct and complete against the owner's list; nothing blocks the practice run.**
+
+| What it checked | Its result |
+|---|---|
+| The commands against `live_backup.py` at `79aeb9d` | Every option exists |
+| The counts, by the code | `dump`: 7 + 12 = 19. `restore-test`: 12, the size check included, since the one object's record holds a size |
+| Section 7's lines, taken from this report, on a fictional repository, in a real pseudo-terminal, `zsh -f`, under a guard that lets no database connection, web request or name lookup leave the machine | The variable block and step 1: `BACKUPS` mode 700. Step 2: `FP` 64 characters. Step 3: a new `OUT`. `dump`: all seven checks before connecting passed, then the guard stopped it at the connection ("the database could be read", exit 1); no folder was made. `restore-test` on a folder without a record: refused ("holds no readable backup-record.json"), exit 2 |
+| Step 7, on this Mac, with a 20 MB image and the password from standard input | Create, attach, `ditto`, `diff -r`, `shasum` (the same first 16 characters as the source) and detach all worked. The create line printed the deprecation warning that step 7 now names. The image was removed |
+| The Ctrl-C diagnosis of report 32, section 17.4 | Plausible: the experiment reproduces the exact text. The owner can confirm it |
+
+**Added at its request:**
+- step 1's read-only FileVault check;
+- the note in step 7 that the deprecation warning is expected;
+- in step 5, move the downloaded file instead of copying it, and only after step 4 printed "19 passed, 0 failed".
+
+**Before L6, not L5:** the probe fix of report 32, section 17.4. Its clean-up replaces a stop, and `allowed()` counts
+an error without a server code, a client-side one included, as past the privilege check. 009's dry run and its
+post-checks rely on those probes. The owner is asked for it when L6 comes up.

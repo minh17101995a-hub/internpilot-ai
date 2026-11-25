@@ -7,7 +7,8 @@ or to any Supabase project. The one outside contact is the pinned CLI's own look
 15). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
 **Decision: L1 IS BUILT AND CHECKED. GATES L2 AND L3 ARE DONE BY THEIR EVIDENCE (SECTIONS 15 AND 17). THE BACKUP
-PLAN (PLAN 31'S L5, WHICH THE OWNER CALLS L4) IS DRAFTED FOR REVIEW IN REPORT 33; NOTHING OF IT HAS RUN.**
+PLAN (PLAN 31'S L5, WHICH THE OWNER CALLS L4) IS IN REPORT 33, CHECKED BY THE P4.4 SESSION; IT AWAITS THE OWNER'S
+APPROVAL, AND NOTHING OF IT HAS RUN.**
 - The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
   the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
   14.5 and 14.6). The reviewer checked that fix (section 14.7).
@@ -477,8 +478,8 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
 | L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
 | L4 | me, offline | the owner's approval (not given); the L3 records: the model, the rehearsal on it, the generated rollback |
-| L5 the backup (the owner's "L4") | the owner | the plan in report 33, after the P4.4 session's review and the owner's approval; where the copies are kept (item 7); each hosted step its own go-ahead |
-| L6 009 | the owner | a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
+| L5 the backup (the owner's "L4") | the owner | the plan in report 33, checked by the P4.4 session; the owner's approval; where the copies are kept (item 7); each hosted step its own go-ahead |
+| L6 009 | the owner | first, the owner's decision on the probe fix (section 17.4); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
 
@@ -960,11 +961,14 @@ failed: another command is already in progress". It came during the probe of `se
 - **A proposal, not done.** It needs the owner's decision, and a new code commit with the reviewer's check:
   - the probe's clean-up should no longer replace a stop or a connection error, so the record says what happened;
   - the probes should print a line per role, so a long silence does not invite a Ctrl-C.
+- **When: before L6, not L5** (the P4.4 session's review of report 33). 009's dry run and its post-checks rely on
+  those probes, including `allowed()`, which counts an error without a server code as past the privilege check. The
+  owner is asked for the fix when L6 comes up.
 
 ### 17.5 Next
 
 - **The backup.** The owner asked for "the L4 production backup and restore verification plan". In plan 31 that
   is L5; L4 is my offline model and rehearsal on the inventory, which the owner has not approved, and which I have
-  not started. The plan is drafted as report 33, for the P4.4 session's review before it reaches the owner. Nothing
-  of it has run.
+  not started. The plan is report 33. The P4.4 session checked it on 25 Nov: correct and complete, with three small
+  additions (report 33, section 13). It goes to the owner with them. Nothing of it has run.
 - **L4**, the model on the reference state, waits for the owner's approval.
