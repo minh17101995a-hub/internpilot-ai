@@ -227,10 +227,14 @@ version before step 1b.
 ### Step 1b: install it (downloads from the npm registry)
 
 ```bash
-VER="$(cat "${D3}/cli-version.txt")" && cd "${CLI}" && printf '%s\n' '{"name": "internpilot-d3-cli", "private": true}' > package.json && { "${NPM[@]}" npm install --save-exact --no-audit --no-fund "vercel@${VER}"; echo "npm install exit $?"; "${VC[@]}" --version; } 2>&1 | tee "${LOGS}/d3-1b-cli-install.log"
+VER="$(cat "${D3}/cli-version.txt")" && cd "${CLI}" && printf '%s\n' '{"name": "internpilot-d3-cli", "private": true}' > package.json && { "${NPM[@]}" npm install --save-exact --no-audit --no-fund "vercel@${VER}"; echo "npm install exit $?"; ls "${CLI}/node_modules/@vercel"; "${VC[@]}" --version; } 2>&1 | tee "${LOGS}/d3-1b-cli-install.log"
 ```
 
-**Expected:** `added … packages`, `npm install exit 0`, and a version line with the pinned version.
+**Expected:**
+- `added … packages` and `npm install exit 0`;
+- the `@vercel` folder's listing. If the pinned version has the native launcher, as 66.6.0 does (section 14),
+  `vc-native-darwin-arm64` is among them: the binary came from the npm registry with the rest;
+- a version line with the pinned version, and no line about downloading anything.
 
 ### Step 2: telemetry off, then the sign-in (contacts Vercel)
 
@@ -328,7 +332,10 @@ env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(Path.home()), "VERCEL
 added = 0
 for name, hint, ok, envs in SETTINGS:
     for target in envs:
-        r = subprocess.run([cli, "--global-config", gconf, "env", "add", name, target], input=values[name], text=True, capture_output=True, cwd=up, env=env, timeout=120)
+        try:
+            r = subprocess.run([cli, "--global-config", gconf, "env", "add", name, target], input=values[name], text=True, capture_output=True, cwd=up, env=env, timeout=120)
+        except subprocess.TimeoutExpired:
+            sys.exit("STOPPED: the CLI did not finish adding " + name + " for " + target + " within 120 seconds (it may have asked a question); nothing more was added")
         out = r.stdout + r.stderr
         for h in hidden:
             out = out.replace(h, "<value>")
@@ -387,13 +394,14 @@ In the Supabase dashboard, as section 7 says. Then paste the two values and save
 | Step 0: a folder exists, the count is not 104, or the comparison fails | stop; send the log |
 | Step 1a: no version is old enough, or the registry cannot be read | stop |
 | Step 1b: an install error, or `--version` shows another version | stop; send the log |
+| Step 1b, or any later step: the CLI says it is downloading anything (its fallback for a missing native binary), or the native package is missing for a version that has the launcher | stop; send the log |
 | Step 2: `telemetry` is not a command of this version | note it and go on; the environment switch stays on every command |
 | Step 2: the token does not land in `~/code/internpilot-d3/global`, or the default folder changes | stop; send both listings |
 | Any output mentions a deployment, a build or a Git repository | stop at once. D3 deploys nothing; check the project's Deployments page and report |
 | Step 3: the name is taken, or `link` fails | stop; choose another name, or send the log |
 | Step 4: the plan offers no `syd1`, or the settings differ from section 5 | stop and report before step 5 |
 | Step 5: a `REFUSED` line | nothing was added. Check the value, then run the block again |
-| Step 5: a `STOPPED` line | stop; send the log. What was added stays, and the read-back shows it |
+| Step 5: a `STOPPED` line: the CLI refused, or did not finish within 120 seconds (perhaps waiting on a question it could not ask) | stop. Read back with step 6's `vercel env ls`, and report. What was added stays |
 | Step 6: a name missing, or a never-on-the-web name present | stop. Remove a wrong name with `vercel env rm` and report |
 
 ## 10. Rollback
@@ -430,7 +438,8 @@ In the Supabase dashboard, as section 7 says. Then paste the two values and save
 - **The web build set:** 104 files and 655,766 bytes in tree `42dfd45`, all ordinary files.
 - **Step 0's blocks,** rehearsed as written with the folders in the scratchpad: `exported`, `104`, and the exact
   comparison. A second run refused, because the folders existed.
-- **The Python of steps 1a, 5 and 6,** taken from this report and run with the network blocked: 21 of 21 checks.
+- **The Python of steps 1a, 5 and 6,** taken from this report and run with the network blocked: 21 of 21 checks; 22 of
+  22 after section 14's changes, with the CLI not finishing a call (it stops with its `STOPPED` line).
   - **Step 1a,** on a synthetic version list with releases, pre-releases and recent versions: it pins the newest
     stable release 14 or more days old, and stops when there is none.
   - **Step 5's helper,** with a stand-in CLI that records its arguments, folder, environment and standard input, and a
@@ -453,7 +462,44 @@ In the Supabase dashboard, as section 7 says. Then paste the two values and save
 
 ## 13. Next
 
-1. The P4.4 session's review.
+1. The P4.4 session's review: done, correct as written; its two optional notes taken (section 14).
 2. The owner's approval of D3, steps 0 to 6, then step 7 (D2's step 2).
 3. The record, from the logs and the read-backs.
 4. Then D4's package: the protected preview first, then production.
+
+## 14. The P4.4 session's review (26 Nov 2026)
+
+**The verdict** on `656f264` (D2's record), `891a9c4` (approach B) and `78b2bf5` (this report), relayed: correct as
+written. Two optional notes, neither blocking.
+
+**What the reviewer checked,** offline:
+- **The blocks:** all 14 parse with `zsh -n`. None has `!`, `#` or an unbraced variable before a colon, and none
+  puts `deploy`, `--prod`, `promote`, `build` or `pull` next to `vercel`. The three embedded Python programs compile.
+  Step 0's comparison (mode, blob and path from `ls-files -s`, against `ls-tree -r` of the four paths) is exact.
+- **The Vercel CLI,** from the copies already in this Mac's npx cache (65.3.1, 60.1.3 and 66.6.0), read without
+  running them:
+  - 66.6.0 is a launcher (`dist/vc.js`, with no install scripts of its own), plus a native binary delivered as
+    platform optional dependencies, `@vercel/vc-native-darwin-arm64` among them;
+  - its fallback downloader names only `registry.npmjs.org`;
+  - so step 1b's install comes only from the npm registry, with integrity in the folder's lockfile;
+  - `global-config` is present in its code.
+- **The default CLI folder** (names, modes and dates only): `auth.json` (mode 600) and `config.json` of 22 Nov, and
+  telemetry files from 28 Sep on, so telemetry was on in that older use. D3 never touches it.
+
+**The two notes, both taken:**
+- **(a) Step 1b reads the native package back:** its block now lists `node_modules/@vercel` before the CLI's first
+  run, and expects `vc-native-darwin-arm64` there for a version with the native launcher. A stop rule covers the CLI
+  ever starting its fallback download.
+- **(b) Step 5's helper catches a CLI that does not finish:** a version that asks a question during `env add` (for
+  example, which Git branch a Preview variable is for) gets no terminal and waits out its 120 seconds. The helper now
+  stops there with "STOPPED: the CLI did not finish adding … within 120 seconds (it may have asked a question);
+  nothing more was added", instead of a traceback. The stop rule then says: read back with `vercel env ls`, and
+  report. The traceback would have held no value, since the arguments carry none. The message is simply clearer.
+
+**What changed:**
+- **Two blocks only:** step 1b and step 5's helper. The other 12 are byte-identical to `78b2bf5`'s, and all 14 parse.
+- **The stop rules:** a new row for (a), and the step 5 row extended for (b).
+- **The rehearsal:** 22 of 22, with a new case where the CLI does not finish its third call. It stops with that line,
+  with no traceback, no value printed and nothing more added.
+
+Next, the owner decides on D3's steps 0 to 6, then step 7 (D2's step 2).
