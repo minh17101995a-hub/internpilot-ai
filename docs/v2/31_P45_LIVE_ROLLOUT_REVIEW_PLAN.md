@@ -750,3 +750,20 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   - the owner's look at the web app (section 8.1);
   - acceptance and recovery.
 - **Nothing in it has run.** Each hosted step needs its own go-ahead.
+
+### 15.21 The L6 package reviewed; revision 2 (25 Nov 2026)
+
+- **The P4.4 session reviewed report 35** (`28b0d84`). The commands are right. Four points are corrected in
+  revision 2 (report 35, section 6); the commands are unchanged.
+- **This corrects the counts in 15.20.** On the live project, the check of the CLI's connection string has a second
+  line, which the model's counts do not hold:
+  - 009's dry run: 48 checks, not 47;
+  - the execution: 114, not 112;
+  - the validation: 30, unchanged;
+  - the revert: 27 for its dry run, 48 for its execution.
+- **Also added:**
+  - a change by Supabase in auth or storage since L3 stops the dry run; the remedy is a fresh L3 inventory, with its
+    own go-ahead, as the new reference;
+  - the revert's execution needs a backup that holds the data there is at that moment;
+  - exit 2 means "refused: nothing was written", before or after connecting.
+- **Nothing has run.**

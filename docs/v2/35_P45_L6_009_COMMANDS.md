@@ -5,7 +5,8 @@
   fix. The owner's words, relayed: "If no blocking findings remain, I approve preparing the L6 command package."
 - **Preparation only. Nothing here has run.** Each hosted step below needs its own go-ahead: the fresh backup, the
   dry run, the execution with its phrase, the validation, the look at the web app.
-- **The P4.4 session reviews this package** before it reaches the owner.
+- **Revision 2, after the P4.4 session's review** (section 6). The commands are unchanged. Four points are
+  corrected. The first changes what passing looks like: step B expects 48 checks, step D 114.
 - **It reuses the validated tools:** no new functionality, and no new rehearsal.
 
 ## 1. In short
@@ -23,7 +24,8 @@
 - nothing changes the data.
 
 The execution checks that the backup holds exactly the data there is at the push. If anything wrote in between, it
-refuses, and the answer is a new backup (step A again), never an override.
+refuses, and the answer is a new backup (step A again), never an override. The revert's execution checks the same
+(section 4, item 3).
 
 **Please paste each step's summary lines** into the conversation when it ends: tab c1 has shown only a prompt
 whenever it was read. The files in the evidence folder remain the evidence.
@@ -116,10 +118,20 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$R
   - `live-app-check_<time>.json`, the web app check;
   - `live-rollback-009_<first 16 of its SHA-256>.sql`, the rollback generated from your project's grants as they are
     now.
-- **Expected: 47 checks**, all passing: the model's 40, plus the seven before connecting. Exit 0. The plan: 597
-  grants to 86, 511 revoked, 0 granted. The rollback line names `live-rollback-009_cad47371c6e9aee6.sql`.
+- **Expected: 48 checks**, all passing, exit 0. That is the model's 40, plus the seven before connecting, plus one
+  that only the live project has. There, the check of the CLI's connection string has a second line: "the CLI's
+  connection string keeps sslmode=verify-full with the approved CA file and the approved host, port, user and
+  database". The model, a database on this Mac, has only the first.
+- **The plan:** 597 grants to 86, 511 revoked, 0 granted. The rollback line names
+  `live-rollback-009_cad47371c6e9aee6.sql`.
 - **Stop if** a check fails, or the rollback's name is anything other than `…cad47371c6e9aee6.sql`. A different
   SHA-256 means your project's grants changed since L3. Then nothing goes further until that is explained.
+- **If it stops at "nothing changed in structure since the reference"**, Supabase may have updated its own schemas
+  (auth, storage) since L3. That check also compares the whole database, everything outside public, the roles and
+  the storage triggers. Stop and tell us.
+  - If the change is Supabase's own, the remedy is a fresh L3 inventory (report 32, section 16, step 3), with its
+    own go-ahead. Its record becomes the new `--reference` in steps B and D.
+  - The rollback's SHA-256 may still match: it depends only on the grants in public and five sentinel privileges.
 
 ### Step C: the rollback's checksum
 
@@ -161,14 +173,15 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$R
    - the defaults of `postgres` in `public` naming no API role;
    - nothing outside `public` changed, and the data unchanged.
 
-**Expected: 112 checks**, all passing (the model's 105, plus the seven before connecting), then "## summary: 112
-passed, 0 failed". Exit 0.
+**Expected: 114 checks**, all passing, then "## summary: 114 passed, 0 failed". Exit 0. That is the model's 105,
+plus the seven before connecting, plus two. The CLI's connection string is checked twice, with the first checks and
+again immediately before the push. On the live project, each time adds its second line (step B).
 
 | Exit | What it means | What then |
 |---|---|---|
 | 0 | 009 is committed and every post-check passed | Step E |
 | 1 | A check failed. Before the push nothing changed: for example a mistyped phrase, a backup that no longer holds the data there is now, or a busy session. After a commit, the record says which post-check failed | Keep the output; tell me. Nothing is retried |
-| 2 | Refused before reading anything: a variable, a missing option (for example `--backup-record`), the target or the fingerprint | Read the message; nothing was read or written |
+| 2 | Refused: nothing was written. Before connecting: a variable, a missing option (for example `--backup-record`), the target. Or after connecting, before any write: another server, a staging marker, a fingerprint that differs | Read the message and tell me. Nothing changed on the live project |
 | 3 | **STOP**: the push may or may not have committed | **Do not run it again.** Validate (section 4, item 1) |
 
 **Do not press Ctrl-C** during the silent phases: the probes take minutes over the pooler. They now print a line per
@@ -198,7 +211,8 @@ from step D's record and records the state.
   - jobs and one job;
   - pipeline, profile and its review, review;
   - settings and its sources.
-- **Edit nothing and create no row.** The probes as the signed-in role already cover the writes.
+- **Edit nothing, create no row and download no document.** A download logs an event, which is a new row: a revert
+  would then need a new backup first (section 4, item 3). The probes as the signed-in role already cover the writes.
 - **What counts:** each page shows your data as before, with no error.
 - **The trace:** the dev server's request lines for the pages, and its record of the compiled pages
   (`apps/web/.next/dev/server/app-paths-manifest.json`). I read them only on your go-ahead for that step. If the
@@ -210,7 +224,7 @@ from step D's record and records the state.
 ## 4. Acceptance and recovery
 
 **009's gate closes** when all of these hold:
-- step D: 112 of 112, exit 0;
+- step D: 114 of 114, exit 0;
 - step E: 30 of 30;
 - step F: every page shows your data with no error, with its trace.
 
@@ -234,10 +248,16 @@ Then I read the records and write the gate's report. L7 (007) is not prepared be
    PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$REPO" --live-env "$REPO/private/internpilot2/live/live.env" --expect-ref "$REF" --expect-server-fingerprint "$FP" --phase revert-009 --reference "$VR" --revert-version "$RV" --rollback-sha256 "$RB"
    ```
 
-   Expected: 26 checks (the model's 19, plus seven), with exactly the revert pending. Then, on its own go-ahead,
-   the same line with `--execute-revert-009 --backup-record "$BR"` added. Type `EXECUTE REVERT 009 ON LIVE` at
-   its prompt. Expected: 47 checks (the model's 40, plus seven). It restores exactly the grants and defaults
-   recorded before 009. On the model the picture came back with "differs in: nothing".
+   Expected: 27 checks (the model's 19, plus seven, plus the CLI's second line), with exactly the revert pending.
+
+   **The revert's execution needs a backup that holds exactly the data there is at that moment, taken that day.**
+   If anything wrote after step A, it refuses until a new backup is taken. For example, a document downloaded
+   during step F logs an event, which is a new row. Then step A comes first again, and `BR` names its new record.
+
+   Then, on its own go-ahead, the same line with `--execute-revert-009 --backup-record "$BR"` added. Type
+   `EXECUTE REVERT 009 ON LIVE` at its prompt. Expected: 48 checks (the model's 40, plus seven, plus the CLI's
+   second line). It restores exactly the grants and defaults recorded before 009. On the model the picture came
+   back with "differs in: nothing".
 4. **The backup is the last resort,** for damage the revert cannot repair. A restore into the live project would
    overwrite everything written after the dump, and needs its own plan and approval (report 33, section 9).
 
@@ -248,7 +268,62 @@ Then I read the records and write the gate's report. L7 (007) is not prepared be
   settings, for example sign-ups.
 - **The full live ref** never goes into a tracked file.
 - **What I checked offline for this package:**
-  - the expected counts from the model on `598de23` (report 32, section 18.3);
+  - the expected counts from the model on `598de23` (report 32, section 18.3). Revision 1 missed the line that only
+    the live project adds; revision 2 counts it (section 6);
   - the web app check on your main checkout's commit: 11 of 11;
   - the command lines, taken from this report, in zsh with made-up values, from the export: each parses and refuses
     without a terminal.
+
+## 6. The P4.4 session's review, and revision 2
+
+**The verdict** on revision 1 (`28b0d84`), relayed on 25 Nov at 05:06 UTC: "the commands are right, but please
+correct four points; the first one changes acceptance criteria."
+
+**What the reviewer ran**, by its own account:
+- every 009 line of this report (B, D, E and the revert's dry run), each in a real pseudo-terminal (`zsh -f`), on a
+  made-up repository set up with report 32's L2 lines, under its offline guard. Each parsed, passed the seven checks
+  before connecting, and was stopped by the guard at the connection (exit 1);
+- the web app check on the main checkout: 11 of 11 at `5e93a44a7381`, no file changed under `apps/web`, with
+  `GIT_OPTIONAL_LOCKS=0` and `.git/index` untouched;
+- the `598de23` export: identical to a fresh `git archive`;
+- everything else matched the tools: the flags, the 64-character `FP`, `RB` from the generated file and its
+  expected value, `BR` and `VR` as bare record names, `RV` as 14 UTC digits, the phrases, the exit codes 0, 1 and
+  3, the same-day rule and the 14 pages of step F.
+
+**The four corrections.** I checked each in the code at `598de23` before writing it.
+
+1. **The counts on the live project** (steps B and D, section 4). `cli_url_checks` adds its second line for a live
+   target only. A migration runs it twice, at lines 1036 and 1072 (immediately before the push); a revert once, at
+   line 1311.
+
+   | Run | The model | Before connecting | The CLI's second line | On the live project |
+   |---|---|---|---|---|
+   | B, 009's dry run | 40 | 7 | 1 | **48** (was 47) |
+   | D, the execution | 105 | 7 | 2 | **114** (was 112) |
+   | E, the validation | 23 | 7 | 0 | 30 |
+   | The revert's dry run | 19 | 7 | 1 | **27** (was 26) |
+   | The revert's execution | 40 | 7 | 1 | **48** (was 47) |
+
+   The model's dry runs ran without `--backup-record` (`scripts/live_rehearsal.py`, lines 728 and 1017), as step B
+   and the revert's dry run do. No check of the revert repeats per history entry, so the model's longer history
+   changes nothing.
+2. **Drift since L3** (step B). The check "nothing changed in structure since the reference" compares every part
+   of the state, auth and storage included (`livecheck.STATE_PARTS`). The rollback comes only from the grants in
+   public and five sentinel privileges (`privileges.acl_snapshot` on `public`; `livecheck.SENTINEL_PROBES`). The
+   inventory's lines on storage, buckets and quiet sessions are notes, not checks, so a fresh inventory still passes
+   after such a change.
+3. **The revert needs a current backup** (section 4, item 3; section 1). `backup_of_today` runs in the revert's
+   checks and again before its push (lines 1310 and 1347): taken today by the Mac's own date, and no row moved.
+   - The web app in use logs `document_downloaded` on every download (`apps/web/src/lib/db/profile.ts`, line 107, at
+     `5e93a44`), through `log_audit`, into a table in public that the check counts.
+   - Signing in moves nothing the check reads: it counts Auth users by number only, and no trigger on an Auth table
+     writes to public.
+4. **Exit 2** (step D's table). The identity checks run before any write and raise there: another endpoint or no
+   TLS, a staging marker, a database without the application, a fingerprint that differs
+   (`live_target.verify_live_connection`, `assert_live_connected_as`). A refusal during a push, when the tool cannot
+   open a new connection to end the push's session, is caught where it arises and never ends in exit 2.
+
+**One addition beyond the four:** step F now says "download no document", for the reason in point 3. Nothing else
+depends on it. The reviewer may take it out.
+
+**The commands themselves are unchanged:** every fenced block is byte-for-byte that of revision 1.
