@@ -646,3 +646,13 @@ reviewer has not checked that commit yet.
 At the owner's "Yes, prepare L2", report 32, section 11, holds the six L2 steps for the export of `79aeb9d`. The P4.4
 session checked them and `79aeb9d`: both are right, and the owner can run L2 when they choose. One cosmetic point
 stays open: the wording of "not settled yet" in a revert's first dry run (report 32, section 14.9).
+
+### 15.11 Gate L2 done (25 Nov 2026)
+
+The owner ran L2 on 25 Nov, from 09:19 to 09:23 SGT. The P4.4 session read the connect record:
+- 18 of 18 checks passed in one READ ONLY transaction, with no transaction ID;
+- PostgreSQL 17.11, a primary; the history is exactly 001 to 006;
+- the fingerprint was recorded, and the approval was last written after the record, which fits `bind-fingerprint`.
+
+An earlier relayed "L2 steps done" had no file behind it and does not count. Report 32, section 15, has the details.
+L3 needs the owner's own go-ahead.

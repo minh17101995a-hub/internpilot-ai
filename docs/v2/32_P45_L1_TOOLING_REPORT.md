@@ -1,12 +1,13 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
 24-25 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `79aeb9d`, the last of nineteen from `1bd0cfc`; this
-report is in the docs commits that follow. Offline only: no connection was opened to the live project or to any
-Supabase project. The one outside contact is the pinned CLI's own lookup of its latest version on GitHub (section
-13). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
+report is in the docs commits that follow. My work was offline only: no connection was opened to the live project
+or to any Supabase project. The one outside contact is the pinned CLI's own lookup of its latest version on GitHub
+(section 13). The first contact with the live project was the owner's gate L2, one read-only transaction (section
+15). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT AND CHECKED: NOTHING BLOCKS L2. THE L2 COMMANDS ARE PREPARED AND CHECKED (SECTION 11);
-THE OWNER RUNS THEM WHEN THEY CHOOSE.**
+**Decision: L1 IS BUILT AND CHECKED. GATE L2 IS DONE BY ITS EVIDENCE (SECTION 15). L3 NEEDS THE OWNER'S OWN
+GO-AHEAD.**
 - The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
   the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
   14.5 and 14.6). The reviewer checked that fix (section 14.7).
@@ -14,14 +15,15 @@ THE OWNER RUNS THEM WHEN THEY CHOOSE.**
   "Yes, fix it now", and it is fixed in `79aeb9d` (section 14.8).
 - At the owner's "Yes, prepare L2", section 11 holds the L2 commands for the export of `79aeb9d`. The reviewer
   checked both the commit and the commands (section 14.9).
-- Nothing of L2 was run.
+- The owner ran L2 on 25 Nov, from 09:19 to 09:23 SGT. The P4.4 session read the connect record: 18 of 18 checks
+  passed in one read-only transaction, the history is 001 to 006, and the fingerprint was bound (section 15).
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
 eight decisions on the interim review and the documentation reading (section 14), for the final review
 (section 14.5), for the case the reviewer added (section 14.6), for the reviewer's check of the fix
 (section 14.7), for the point it raised before L6 (section 14.8, 25 Nov), and for the reviewer's check of that
-fix and of the L2 commands (section 14.9).*
+fix and of the L2 commands (section 14.9), and for gate L2, run by the owner on 25 Nov (section 15).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -333,7 +335,7 @@ itself.
 The owner's Python is `agents/.venv/bin/python` of the main checkout, as for every hosted step so far. The earlier
 exports of `ba9b9f3`, `8feac09`, `fefd537`, `cf5db8c`, `61db6d8` and `a3be365` were removed.
 
-## 11. Gate L2: the owner's commands (prepared 25 Nov 2026; not run)
+## 11. Gate L2: the owner's commands (prepared 25 Nov 2026; run by the owner the same day, section 15)
 
 **Prepared at the owner's "Yes, prepare L2"** (relayed by the P4.4 session). That covers preparation only. Run these
 when you choose to start L2, in your own Terminal: every command below refuses anywhere else. The P4.4 session read
@@ -441,8 +443,8 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" bind-fingerprint
   cluster.
 - Contacts: nothing.
 
-Afterwards I read the connect record in `private/internpilot2/live_evidence/` and report. L2 counts as done only
-with that record.
+Afterwards the connect record in `private/internpilot2/live_evidence/` is read and reported. L2 counts as done only
+with that record. On 25 Nov the P4.4 session read it, since the owner ran L2 with that session (section 15).
 
 - **If the project is paused,** `connect` fails to reach it and stops. Restoring it is your act in the dashboard.
 - **If `init` refuses because `agents/.env` does not name the Session pooler on port 5432,** stop there and tell me.
@@ -466,8 +468,8 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 
 | Gate | Who | Needs |
 |---|---|---|
-| L2 | the owner | section 11, prepared and checked on 25 Nov; you run it when you choose; then I read the connect record |
-| L3 `inventory` | the owner | its own go-ahead; the bound fingerprint; the publishable key only if you want the sign-up read (section 11) |
+| L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
+| L3 `inventory` | the owner | its own go-ahead; its command, which I prepare on request; the fingerprint, bound at L2; the publishable key only if you want the sign-up read (section 11) |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
 | L6 009 | the owner | a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
@@ -475,6 +477,9 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L9 | me, offline; the owner for `retire` | the close-out |
 
 ## 13. Not authorised and not done
+
+Gate L2 (section 15) was the owner's own: the live target file, its approval and the first read-only connect were
+made by the owner, in the owner's Terminal. What follows is what I did not do.
 
 Any connection to the live project or to any Supabase project; any contact with GitHub other than the pinned CLI's
 own version lookup (below); the live target file and its approval; a backup of the live project; anything on the
@@ -679,4 +684,54 @@ unknown", although there is none. It fails closed; only the wording is off. Left
 mean a new code commit after this check.
 
 **Who reads the connect record:** I do, after the owner runs step 5, as section 11 says. The P4.4 session does not
-report it as well.
+report it as well. *(Changed the same day at the P4.4 session's request: the owner ran L2 with that session, which
+read the record. Section 15 records it from that session's message.)*
+
+## 15. Gate L2, run by the owner (25 Nov 2026)
+
+**Result: L2 is done by its evidence.** The owner ran the steps of section 11 in their own Terminal. The P4.4
+session read the connect record and sent its contents without the full ref. This section records them from that
+message: as agreed with that session, I did not read the record a second time.
+
+### 15.1 What happened when (SGT, 25 Nov)
+
+| Time | What | Trace |
+|---|---|---|
+| before 08:58 | A relayed "L2 steps done" | None: no `private/internpilot2/live/` and no `live_evidence/` existed, by my check and the P4.4 session's. It does not count; the owner then ran L2 with the P4.4 session |
+| 09:19:33 | Step 2, `init`: the certificate copied | `live/prod-ca-2021.crt`, mode 600 |
+| 09:20:35 | Step 2, `init`: the live configuration | `live/live.env`, mode 600 |
+| between | Steps 3 and 4, `check` and `approve` | `check` leaves no file. The approval existed by the time of the connect: its first pre-connection check compares the ref with it |
+| 09:22:15 to 09:22:31 | Step 5, `connect` | `live_evidence/live-connect_20261125T012231Z.json` |
+| 09:22:52 | Step 6, `bind-fingerprint`, by the file's time | `live/APPROVED_LIVE_TARGET.json`, last written after the connect record. Its content was not read |
+| about 09:23 | The owner: "L2 steps done" | |
+
+### 15.2 The connect record
+
+| Item | Value |
+|---|---|
+| Checks | **18 passed, 0 failed**, not refused: the 18 that section 11 expected |
+| The six checks before connecting | all passed: ref `zvgc…`; user `postgres.zvgc…`; host `aws-0-ap-southeast-2.pooler.supabase.com` (the Session pooler, region ap-southeast-2); port 5432 and database `postgres`; TLS `verify-full` against the approved certificate (SHA-256 `700723581420dd1a…`); on the production denylist (1 ref, 2 hosts, 1 identity) |
+| The session | READ ONLY; no transaction ID assigned; TLS in use; the snapshot digests before and after are equal |
+| The server | PostgreSQL 17.11; a primary (not in recovery); `current_user` postgres; database `postgres` |
+| Migration history | exactly `001_initial` to `006_origin_trust`, versions `20261025000000` to `20261029000000`. 009, 007 and 008 are not applied |
+| Server fingerprint | `1a11b3c6f4a0e803…`; both fields of the record agree; the approved identity is recorded |
+| Started; filed | 01:22:15Z; 01:22:31Z |
+
+### 15.3 Around it
+
+- **The certificate.** The downloads of 20 Nov and 25 Nov in `~/Downloads` are the same file (both `700723581420dd1a…`)
+  and match the approved certificate.
+- **Unchanged, by name and time:** `agents/.env` (25 Oct), `apps/web/.env.local` (26 Oct); the main checkout
+  (`p3/eligibility-scoring`, its five untracked entries); the export of `79aeb9d` (no cache file).
+- **Not known from the evidence:**
+  - The screen output of the steps: the Terminal tab showed only a prompt when the P4.4 session read it. The files
+    are the evidence.
+  - Step 6's content: the approval's content was not read. L3's first check before connecting refuses if no
+    fingerprint is bound, so L3 proves it before it reads anything.
+- **What L2 changed on the live project:** nothing. One read-only transaction, no transaction ID.
+
+### 15.4 Next
+
+- **L3, `inventory`**, needs the owner's own go-ahead. I prepare its command on request. It takes the bound
+  fingerprint as `--expect-server-fingerprint`.
+- **The publishable key** is optional before L3, for the one read of the sign-up setting (section 11).
