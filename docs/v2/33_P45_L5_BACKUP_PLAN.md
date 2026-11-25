@@ -103,8 +103,12 @@ the two vector tables may not restore. The practice run shows it, and section 8 
 The backup holds your real data: the job data, your profile and evidence records, the Auth user and the stored
 document's record. It goes nowhere else: not into git, not to a cloud service, not by email.
 
-- **The working copy.** `~/InternPilot-backups/<date and time>/`, outside any git checkout. The tool makes the folder
-  readable by you only (0700) and its files likewise (0600).
+- **The working copy.** `/Users/Shared/InternPilot-backups/<date and time>/`.
+  - It is outside every git repository, on the same FileVault-encrypted data volume as your home folder.
+  - The parent folder is yours, readable by you only (0700). The tool makes each run's folder 0700 and its files
+    0600.
+  - This report first named `~/InternPilot-backups`. Your home folder is itself a git work tree, so the tool refused
+    that folder, correctly: it never writes a backup where git could pick it up (section 14).
 - **The independent copy, on a separate drive.** Choose one:
   - **A (recommended):** an encrypted disk image (APFS, AES-256) on an external drive. Its password is typed at
     macOS's own prompt and kept in your password manager.
@@ -132,7 +136,7 @@ REPO=~/code/internpilot-ai
 TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d
 PY=$REPO/agents/.venv/bin/python
 PGBIN=/opt/homebrew/opt/postgresql@17/bin
-BACKUPS=~/InternPilot-backups
+BACKUPS=/Users/Shared/InternPilot-backups
 REF=
 ```
 
@@ -140,11 +144,15 @@ After `REF=`, type the live project's ref.
 
 **Step 1, once: the folder for backups, and whether this Mac's disk is encrypted.**
 
+**Done on 25 Nov** (section 14). `/Users/Shared/InternPilot-backups` exists, empty, yours, mode 700. The tool's own
+folder check accepts a run folder under it. Running the line below again is harmless: on the existing folder it
+changes nothing.
+
 ```bash
 mkdir -p "$BACKUPS" && chmod 700 "$BACKUPS"
 ```
 
-Writes that folder, readable by you only. Contacts nothing. Prints nothing.
+Writes that folder, readable by you only, if it is missing. Contacts nothing. Prints nothing.
 
 ```bash
 fdesetup status
@@ -390,3 +398,29 @@ The practice backup is a real copy of your data. Keep it under the same rules, o
 **Before L6, not L5:** the probe fix of report 32, section 17.4. Its clean-up replaces a stop, and `allowed()` counts
 an error without a server code, a client-side one included, as past the privilege check. 009's dry run and its
 post-checks rely on those probes. The owner is asked for it when L6 comes up.
+
+## 14. After the approval (25 Nov 2026)
+
+- **The approval.** The owner approved this plan with "Approve with A" (relayed by the P4.4 session). That covers:
+  - this report as it stood at `230353f`;
+  - plan 31, item 7: option A, an encrypted disk image on an external drive;
+  - the go-ahead for the practice run, steps 1 to 7 of section 7.
+
+  The real backup on the day of the 009 push needs its own go-ahead. L4, the model, is not approved.
+- **The first two practice dumps were refused by the folder check, correctly.**
+  - The owner's home folder is itself a git work tree: `git -C "$HOME" rev-parse --show-toplevel` prints the home
+    folder. So `~/InternPilot-backups` lay inside a checkout, not ignored, and the tool refused to write there.
+  - Both attempts contacted nothing. The folder check comes before the record, the checks before connecting and the
+    connection. No `live-backup_` record exists, and `~/InternPilot-backups` is empty.
+  - My error in drafting: I named a folder under the home folder without checking whether it lay in a repository.
+- **The new folder.** The P4.4 session created `/Users/Shared/InternPilot-backups`, outside every repository. No
+  code changed, no control was weakened, and nothing hosted was contacted.
+  - It is empty, owned by the owner, mode 700, on the FileVault data volume.
+  - `git` finds no repository there, nor in `/Users`.
+  - The tool's folder check (`output_refusal`, from the export of `79aeb9d`) accepts a run folder under it, and
+    refuses one under `~/InternPilot-backups`. I repeated that check the same day, read-only; neither call created a
+    folder.
+  - No Time Machine destination is configured.
+- **For the owner, outside the rollout:** a home folder that is a git work tree is a general risk. Anything under it
+  could be added to that repository by mistake. What to do about it is your decision.
+- **The practice run itself** is recorded here once it has run, from the P4.4 session's reading of its two records.

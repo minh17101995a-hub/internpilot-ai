@@ -478,7 +478,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
 | L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
 | L4 | me, offline | the owner's approval (not given); the L3 records: the model, the rehearsal on it, the generated rollback |
-| L5 the backup (the owner's "L4") | the owner | the plan in report 33, checked by the P4.4 session; the owner's approval; where the copies are kept (item 7); each hosted step its own go-ahead |
+| L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov; the practice run's go-ahead given; the backup folder is `/Users/Shared/InternPilot-backups` (report 33, section 14); the real backup on the day of 009 needs its own go-ahead |
 | L6 009 | the owner | first, the owner's decision on the probe fix (section 17.4); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
