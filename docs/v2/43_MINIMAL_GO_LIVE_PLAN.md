@@ -88,7 +88,7 @@ exists (report 07).
 |---|---|---|---|
 | D1 | **The deployment checklist,** offline: which settings the web tier gets (the public Supabase URL and publishable key, `OWNER_USER_ID`, `APP_BASE_URL`, `SUBMISSION_MODE=disabled`) and which it never gets (the service-role key, the database URL, model keys); a production build from a clean install | me; the install needs the owner's approval | the install |
 | D2 | **Before any public URL:** new sign-ups off (today ON; the README's own setup turns them off); the deployed address added to Auth's allowed redirect URLs | the owner, in the dashboard | its own approval |
-| D3 | **The hosting project,** from the merged branch (item 1): settings only in the platform's encrypted environment variables; previews protected; automatic production deploys only from the reviewed branch | the owner | its own approval |
+| D3 | **The hosting project,** with no Git connection (approach B, the owner's decision of 26 Nov 2026, report 47 section 3): settings only in the platform's encrypted environment variables; previews protected; deploys only by the owner's command, from a scanned export of the reviewed tree | the owner | its own approval |
 | D4 | **A first deployment as a preview,** the owner's look at each page (as L6's step F), then promotion to production. The kit's release gate applies: the web app behind sign-in, no personal data exposed, `SUBMISSION_MODE=disabled` (`docs/07_DEPLOY_RUNBOOK.md`) | the owner | its own approval |
 
 - **Rollback:** the platform's previous deployment; the database is unaffected.
@@ -104,6 +104,8 @@ exists (report 07).
   need D3's address.
 - **D2, step 1, done 26 Nov 2026** (report 48, section 10): new sign-ups are off on the live project. The reads before
   (07:02:46 SGT, `disable_signup: False`) and after (07:08:24, `True`) are traced; anonymous sign-ins stay off.
+- **Approach B decided, 26 Nov 2026** ("Approach B (no GitHub)", report 47 section 3): D3's row above now reads
+  "deploys only by the owner's command", in place of "automatic production deploys only from the reviewed branch".
 
 ## 5. Item 3: controlled live internship discovery
 
@@ -206,8 +208,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 3. D1 and D2's step 1: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off
    on the live project (report 48, section 10). D2's step 2, the redirect URLs, comes with D3, before any public
    address.
-4. D3 and D4: the hosting project, then the preview and production. First, report 47's choice: approach B (no Git
-   connection, recommended) or A.
+4. D3 and D4: the hosting project, then the preview and production. Approach B **decided** (26 Nov 2026,
+   report 47 section 3): no Git connection; deploys only by the owner's command.
 5. V1 and V2: the first board, then one supervised read-only run.
 6. C1 and C2: the screening profile, then one supervised daily run.
 7. R1: the browser check of the review pages.

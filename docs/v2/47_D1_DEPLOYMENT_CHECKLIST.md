@@ -140,6 +140,10 @@ waits for S5.
 - **The freeze:** D4 deploys the tree D1 scanned, `42dfd45adb5b96c36cfa3b61e4f1d0cb676f230f`, the content of
   `8cf8985`. Anything newer, for example after the record commits are merged, needs D1 again.
 
+**Decided, 26 Nov 2026:** the owner chose approach B, in their words "Approach B (no GitHub)". The P4.4 session
+relayed it (about 07:10); it answered "Which deployment approach should D3 use?". Plan 43's D3 row now reads
+accordingly. D3's package follows.
+
 ## 4. D2, before any public address: the owner's dashboard steps
 
 | Step | When | What |
