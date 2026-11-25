@@ -7,7 +7,7 @@
    "version": "20261025000000",
    "source": "supabase/migrations/20261025000000_001_initial.sql",
    "sha256": "aff772c12d0c76406bcf440a9ac67040cdbbbea067fa392faa5b3f202700381e",
-   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project, confirmed by the inventory of 25 Nov 2026 (gate L3, report 32)",
    "cli_statements_sha256": "ca1273697e44faf6ed9ad90a69fdd315a2a1781aefba7e25d653e5d4ba1c4ed7"
   },
   {
@@ -16,7 +16,7 @@
    "version": "20261025000100",
    "source": "supabase/migrations/20261025000100_002_p0_review.sql",
    "sha256": "d2fd33912ca4d9d874926c49b9497ddf21bc2105748cb9179ccf330828511c1a",
-   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project, confirmed by the inventory of 25 Nov 2026 (gate L3, report 32)",
    "cli_statements_sha256": "34a803dd0064402c2ea981b31b1491ed5ba390f9acfcd8625ce1aff4dad64b26"
   },
   {
@@ -25,7 +25,7 @@
    "version": "20261025000200",
    "source": "supabase/migrations/20261025000200_003_p2_scout.sql",
    "sha256": "b2f36738ce0f1a4a86a4d6aef7d4f48502ccbda3ef771834129b6c020df5d73e",
-   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project, confirmed by the inventory of 25 Nov 2026 (gate L3, report 32)",
    "cli_statements_sha256": "6872b8c37daeb90f3a9f9599bd4ac9dad9d09079c224bd3e745f06f8ae464d3c"
   },
   {
@@ -34,7 +34,7 @@
    "version": "20261027000000",
    "source": "supabase/migrations/20261027000000_004_p3_candidate_history.sql",
    "sha256": "46359acd9ea70a28a91591dd8ac83ee5adecd2d9bf63fc6d2437594f522611c6",
-   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project, confirmed by the inventory of 25 Nov 2026 (gate L3, report 32)",
    "cli_statements_sha256": "dc149410e0a4f719479d37b2bb49a084fa42cec934545795c8112196f375ef6d"
   },
   {
@@ -43,7 +43,7 @@
    "version": "20261028000000",
    "source": "supabase/migrations/20261028000000_005_fact_review_audit.sql",
    "sha256": "d10039040336ce91ca0e6cb613fc629fd4fd41f2ee32acd3f05775c99c1fcd41",
-   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project, confirmed by the inventory of 25 Nov 2026 (gate L3, report 32)",
    "cli_statements_sha256": "1880c9a16d37558cdc1443ae86558b60047647abdccfc2268af740464074be75"
   },
   {
@@ -52,7 +52,7 @@
    "version": "20261029000000",
    "source": "supabase/migrations/20261029000000_006_origin_trust.sql",
    "sha256": "0860023a4fe359915b13ef830039abcae69a2046ed67dc0dad97e63df66dee15",
-   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project by its last recorded read (31 Oct 2026)",
+   "status": "validated on the disposable staging project (G-C2, 21 Nov 2026), deleted at G-F (24 Nov 2026); on the live project, confirmed by the inventory of 25 Nov 2026 (gate L3, report 32)",
    "cli_statements_sha256": "ac8f53f1656d23d496d567f7f167d613abadd7f29c9667386b5134238ea8a3f2"
   },
   {
@@ -61,7 +61,7 @@
    "version": "20261121090000",
    "source": "db/proposals/009_least_privilege.proposed.sql",
    "sha256": "1e1749cdd63a762982d307ae6005066bf8c30d46a4346656491a70b18d66b14f",
-   "status": "validated on the disposable staging project (G-C3, 21 Nov 2026), deleted at G-F (24 Nov 2026); not applied to the live project",
+   "status": "validated on the disposable staging project (G-C3, 21 Nov 2026), deleted at G-F (24 Nov 2026); applied to the live project on 25 Nov 2026 (gate L6, report 36)",
    "cli_statements_sha256": "133ded4707e41783e271564d714f6a5ec10fb5c6317cec83c65cefd965b4c7bc"
   },
   {
@@ -70,7 +70,7 @@
    "version": "20261123050000",
    "source": "db/proposals/007_internpilot2_pipeline.proposed.sql",
    "sha256": "c98959387730fea352886f36fdd135630356a98c5a55bbdbc17f404f8e239ab8",
-   "status": "validated on the disposable staging project (G-D, 23 Nov 2026), deleted at G-F (24 Nov 2026); not applied to the live project",
+   "status": "validated on the disposable staging project (G-D, 23 Nov 2026), deleted at G-F (24 Nov 2026); applied to the live project on 25 Nov 2026 (gate L7, report 38)",
    "cli_statements_sha256": "a39a7839e13e66ef878c2edadc4fdb84eb7f5dbbfe9f7534c0a213e1c3d135b4"
   },
   {
@@ -79,7 +79,7 @@
    "version": "20261123070000",
    "source": "db/proposals/008_upload_verification.proposed.sql",
    "sha256": "6e65e2a48706205dfb51b51948880f89168b1cdf7bdfe2806c6a3e683fe56df3",
-   "status": "validated on the disposable staging project (008 gate, 23 Nov 2026), deleted at G-F (24 Nov 2026); not applied to the live project",
+   "status": "validated on the disposable staging project (008 gate, 23 Nov 2026), deleted at G-F (24 Nov 2026); applied to the live project on 25 Nov 2026 (gate L8, report 40)",
    "cli_statements_sha256": "26b4ad807e05f7f4a34308165f2ea8b937d882b2a236fcd9267f83b4cd2796c8"
   }
  ],

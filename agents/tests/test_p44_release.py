@@ -62,7 +62,9 @@ def test_the_manifest_says_what_was_validated_on_the_staging_project_that_no_lon
     baseline, later = ("001", "002", "003", "004", "005", "006"), ("009", "007", "008")
     for i in (*baseline, *later):                                                           # G-F, docs/v2/30
         assert status[i].startswith("validated on the disposable staging project") and "deleted at G-F (24 Nov 2026)" in status[i]
-    assert all("not applied to the live project" in status[i] for i in later)              # staging only
+    live = {"009": "gate L6, report 36", "007": "gate L7, report 38", "008": "gate L8, report 40"}   # P4.5, docs/v2/36, 38, 40
+    assert all(f"applied to the live project on 25 Nov 2026 ({live[i]})" in status[i] for i in later)
+    assert not any("not applied" in status[i] for i in (*baseline, *later))
     assert all("not applied" not in status[i] and "on the live project" in status[i] for i in baseline)   # 001-006 are live
     assert "G-C3" in status["009"] and "G-D" in status["007"] and "008 gate" in status["008"]
     assert "applied on staging" not in json.dumps(raw) and "how far staging is" not in raw["about"]      # no such project now
