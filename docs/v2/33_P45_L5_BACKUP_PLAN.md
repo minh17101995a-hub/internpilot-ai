@@ -1,0 +1,356 @@
+# 33 · P4.5 gate L5 (the owner's "L4"): the production backup and its restore test — plan for approval
+
+25 Nov 2026 · local branch `p44/gate-d-tooling` · drafted for the owner's approval, after the P4.4 session's
+independent check. **Nothing in this plan has run.** It approves no backup, migration, deployment, GitHub push or
+automation: each hosted step below needs its own go-ahead.
+
+**Naming.** The owner asked for "the L4 production backup and restore verification plan". In plan 31 the backup is
+gate **L5**. **L4** there is the offline model and rehearsal built from the L3 inventory, which the owner has not
+approved and which has not started. This report keeps plan 31's names and writes "L5 (your L4)" where it matters.
+
+## 1. In short
+
+- **What you get.** A complete copy of the four database schemas that hold the application, its Auth user, its
+  migration history and its stored-file records, plus your own copy of the one stored file. It is proven by
+  restoring it into a throwaway database on this Mac and comparing everything, and it is kept in two places you
+  choose.
+- **When the backup that counts is taken: on the day of the 009 push**, after the last data change and right
+  before 009's dry run. The 009 execution refuses unless that day's backup holds exactly the data there is at the
+  push (report 32, section 4, line 5).
+- **Recommended first: one practice run** (dump and restore test), on its own go-ahead. Three things are unknown
+  until a real dump is made:
+  - whether the pooler lets `pg_dump` share the tool's snapshot;
+  - whether Supabase's real `auth` and `storage` schemas restore on this Mac;
+  - how long it all takes.
+
+  The practice run finds out while nothing is at stake.
+- **What you decide:**
+  1. this plan;
+  2. where the copies are kept (plan 31, item 7; section 6);
+  3. the go-ahead for the practice run;
+  4. later, the go-ahead for the real backup on the day of 009.
+- **The code** is the export of `79aeb9d`, the same as for L2 and L3, byte-identical. Nothing needs changing.
+
+## 2. Scope and completeness
+
+| Part | In the backup? | How it is proven |
+|---|---|---|
+| The schemas `public`, `supabase_migrations`, `auth`, `storage` | Yes: `pg_dump` 17, custom format; data, structure, grants, default privileges, policies | The record taken at the dump's instant, and the restore test (section 5) |
+| The application's tables (`jobs` 2619 rows, `audit_events` 65, and the rest as L3 counted them) | Yes | Every row count and a digest per table, compared after the restore |
+| The migration history, 001 to 006, with its statement digests | Yes | Compared after the restore |
+| The Auth user (1) | Yes | Compared after the restore |
+| The stored-object record (1) and the bucket rows | Yes | Compared after the restore |
+| **The stored file itself** (1 file, 4648 bytes, bucket `candidate-originals`) | **No database dump holds stored files.** You download it into the backup folder (step 5) | The restore test: the count per bucket, and the file's SHA-256 and size against its record |
+| Supabase's other schemas (extensions, realtime, vault and the like) | No: the rollout touches none of them | — |
+| The project's settings (new sign-ups ON, API keys, the Data API settings) | No: they are in no database backup | You note them yourself, without any key (plan 31, section 3) |
+
+- **Nothing needs leaving out.** L3 found 37 tables in `auth` and `storage`, all readable by `postgres`, and none
+  where row-level security would stop `pg_dump`.
+- **One thing to watch:** `storage.buckets_vectors` and `storage.vector_indexes`, which Supabase's own dump leaves
+  out (report 32, section 14.2). They are dumped here unless the practice run shows a reason not to (section 8).
+
+## 3. Consistency
+
+- **One instant.** The tool opens one REPEATABLE READ, READ ONLY transaction. In it, it:
+  - proves where it is;
+  - checks that every table can be read;
+  - records what the database holds (counts and digests);
+  - exports the transaction's snapshot.
+
+  `pg_dump` is given that snapshot, so the dump and the record describe the same instant.
+- **Through the Session pooler this was never tried.** If the server refuses to share the snapshot, `pg_dump`
+  fails, and that folder is not a backup. The fallback is `--no-shared-snapshot`:
+  - in a new folder, and only with the system quiet;
+  - the record is then read moments before the dump;
+  - any difference between them shows in the restore test, which then fails.
+- **Quiet.** No worker runs, and you don't use the web app while the backup is taken. L3 found 0 queued work
+  items, 0 worker sessions and 0 live sources.
+- **After the backup.** If anything writes between the backup and the push, the 009 execution refuses ("holds
+  exactly the data there is now"). The answer is a new backup, never an override.
+
+## 4. Who does what
+
+| Step | Who | Contacts |
+|---|---|---|
+| The dump | You, in your Terminal | The live database, read-only, through the Session pooler |
+| Your copy of the stored file | You, in the dashboard | The dashboard, signed in as you |
+| The restore test | You, in your Terminal | Nothing: offline, on this Mac |
+| The independent copy | You | Your own disk image or drive |
+| Reading the records afterwards | Me (the counts and digests in `private/internpilot2/live_evidence/`) | Nothing |
+
+I never read the backup itself, copy it, or upload it. It holds your real data and never enters git.
+
+## 5. The restore test: the data integrity check
+
+Offline, on this Mac. It runs a throwaway PostgreSQL 17 database that listens on no network address, in a private
+temporary folder that is removed at the end. It restores the dump into it and compares with the record of the
+dump's instant:
+- the table list, every row count and record digest, the Auth users, the stored-object records;
+- the migration history;
+- the structure: the schema inventory, every grant of every role, the default privileges, the bucket rows, the
+  owners and the policies;
+- your copy of the stored files: as many files per bucket as records, and the document's file with exactly its
+  recorded SHA-256 and size.
+
+It prints counts only. One refused statement is expected and accounted for: the dump's own `CREATE SCHEMA public`.
+
+**The known risk** is that it has only ever restored the rehearsal's stand-ins for `auth` and `storage`, never
+Supabase's real ones (report 32, section 8). A real object there may need an extension this Mac does not have, or
+the two vector tables may not restore. The practice run shows it, and section 8 says what follows.
+
+## 6. Where the copies are kept (plan 31, item 7: your decision)
+
+The backup holds your real data: the job data, your profile and evidence records, the Auth user and the stored
+document's record. It goes nowhere else: not into git, not to a cloud service, not by email.
+
+- **The working copy.** `~/InternPilot-backups/<date and time>/`, outside any git checkout. The tool makes the folder
+  readable by you only (0700) and its files likewise (0600).
+- **The independent copy, on a separate drive.** Choose one:
+  - **A (recommended):** an encrypted disk image (APFS, AES-256) on an external drive. Its password is typed at
+    macOS's own prompt and kept in your password manager.
+  - **B:** an external drive formatted as "APFS (Encrypted)" in Disk Utility.
+  - Not recommended: an unencrypted drive, a cloud folder, email.
+- **Checked after copying:** the copy must be identical to the working copy (step 7). The dump's SHA-256 must equal
+  the one in its record.
+- **How long to keep them:** at least until 008 is applied and verified (plan 31, L9). Deleting them later is your
+  decision; it cannot be undone.
+
+## 7. The owner's steps, with exact commands
+
+The same steps serve twice: for **the practice run** (now, after its go-ahead) and for **the real backup** (on the
+day of 009, right before 009's dry run, after its go-ahead). Run them in one Terminal window (tab c1). Every live
+command refuses anywhere else.
+
+**Don't press Ctrl-C while a step is silent.** A long, silent run is normal over the pooler. A stopped run leaves a
+folder that is not a backup, and its record can read as a database error, as L3's first run did (report 32, section
+17.4).
+
+Set these first (the block has no comments on purpose: zsh does not treat `#` as a comment at its prompt):
+
+```bash
+REPO=~/code/internpilot-ai
+TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d
+PY=$REPO/agents/.venv/bin/python
+PGBIN=/opt/homebrew/opt/postgresql@17/bin
+BACKUPS=~/InternPilot-backups
+REF=
+```
+
+After `REF=`, type the live project's ref.
+
+**Step 1, once: the folder for backups.**
+
+```bash
+mkdir -p "$BACKUPS" && chmod 700 "$BACKUPS"
+```
+
+Writes that folder, readable by you only. Contacts nothing. Prints nothing.
+
+**Step 2: the bound fingerprint, into `FP`** (as in L3). Reads the approval; contacts nothing.
+
+```bash
+FP=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["server_fingerprint"])' "$REPO/private/internpilot2/live/APPROVED_LIVE_TARGET.json")
+```
+
+```bash
+echo "${FP:0:16}"
+```
+
+Expected: `1a11b3c6f4a0e803`. Anything else: stop.
+
+**Step 3: a new folder name for this run.** The tool creates the folder; it must not exist yet.
+
+```bash
+OUT="$BACKUPS/$(date +%Y%m%d-%H%M%S)"
+```
+
+```bash
+echo "$OUT"
+```
+
+**Step 4: the dump.** It only reads the live database.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root "$REPO" --live-env "$REPO/private/internpilot2/live/live.env" --expect-ref "$REF" --expect-server-fingerprint "$FP" --pg-bin "$PGBIN" --out "$OUT"
+```
+
+- **Reads:** `live.env`, the approval and the certificate copy, plus the production proof (report 32, section 11).
+- **Contacts:** the live database only, through the Session pooler, TLS `verify-full`, as `postgres`. It makes one
+  read-only session for the checks and the record, and `pg_dump` makes one more for the data. Nothing is written
+  there.
+- **Writes:**
+  - `$OUT/database.dump` and `$OUT/backup-record.json`, mode 0600, in a folder of mode 0700;
+  - in `private/internpilot2/live_evidence/`, `live-backup_<time>.json`: counts, digests, sizes and times; no row
+    value, no stored file's name, no password.
+- **Expected: 19 checks.** Seven come before connecting: the six of L2 and the bound fingerprint. Then the twelve of
+  the rehearsal:
+  - one read-only transaction; the endpoint, the database and the fingerprint;
+  - `pg_dump` of the server's major version; the four schemas exist;
+  - every table and sequence readable; row-level security will not stop the dump;
+  - no transaction ID in the tool's session;
+  - `pg_dump` exit 0;
+  - the dump lists table data for exactly the tables recorded, and every policy and default-privilege entry.
+
+  It ends with "## summary: 19 passed, 0 failed — record: live-backup_<time>.json", then "next: download the stored
+  files into files/<bucket>/ inside this folder, then run restore-test". Exit 0.
+- **Stop if it ends any other way** (section 8).
+
+**Step 5: your copy of the stored file.**
+1. Create its folder:
+
+   ```bash
+   mkdir -p "$OUT/files/candidate-originals"
+   ```
+
+2. In the dashboard, open Storage, bucket `candidate-originals`, and download its one file.
+3. Move it into that folder, in Finder or with `mv`. Its name does not matter; its content and the count do. The
+   `.DS_Store` file that Finder may leave there is ignored.
+
+Contacts: the dashboard, signed in as you. Nothing in the project changes.
+
+**Step 6: the restore test.** Offline; nothing is contacted.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" restore-test --repo-root "$REPO" --backup "$OUT" --pg-bin "$PGBIN"
+```
+
+- **Reads:** the folder: the dump, its record, your copy of the file.
+- **Writes:**
+  - in the folder, `restore-test-record.json`, and `restore-test.log` if `pg_restore` printed anything;
+  - in `private/internpilot2/live_evidence/`, `live-backup-restore_<time>.json`;
+  - a throwaway database in a private temporary folder, stopped and removed at the end.
+- **Expected: 12 checks:**
+  - the dump is the one recorded (size and SHA-256);
+  - `pg_restore` restored every entry (the one expected refusal apart);
+  - the same tables; every count and digest, the Auth users and the stored-object records;
+  - the history; the structure;
+  - the folder of files is there, and the four file checks pass;
+  - the throwaway database is removed.
+
+  It ends with "## summary: 12 passed, 0 failed — record: live-backup-restore_<time>.json". Exit 0.
+- **The record's name** (`live-backup-restore_<time>.json`) is what 009's execution takes as `--backup-record`, on
+  the same day (L6, its own go-ahead).
+
+**Step 7: the independent copy.** Shown for option A. For B, copy straight onto the encrypted drive with the same
+`ditto` and `diff` lines.
+
+Once, create the encrypted disk image on the external drive. macOS asks for its new password twice.
+
+```bash
+DRIVE=
+```
+
+After `DRIVE=`, type the path of your external drive, for example `/Volumes/` followed by its name. Then:
+
+```bash
+hdiutil create -size 2g -fs APFS -encryption AES-256 -volname IPBackups "$DRIVE/IPBackups.dmg"
+```
+
+After each backup:
+
+```bash
+hdiutil attach "$DRIVE/IPBackups.dmg"
+```
+
+```bash
+ditto "$OUT" "/Volumes/IPBackups/$(basename "$OUT")"
+```
+
+```bash
+diff -r "$OUT" "/Volumes/IPBackups/$(basename "$OUT")" && echo "the copy is identical"
+```
+
+```bash
+shasum -a 256 "/Volumes/IPBackups/$(basename "$OUT")/database.dump"
+```
+
+```bash
+hdiutil detach /Volumes/IPBackups
+```
+
+- **Expected:** "the copy is identical". The SHA-256 begins with the 16 characters the dump printed ("dump: … bytes,
+  sha256 …").
+- **Writes:** only on your drive. **Contacts:** nothing.
+- The `hdiutil` lines are standard macOS commands. They could not run in my sandbox, so they were not tried here.
+  The `ditto`, `diff` and `shasum` lines were tried on made-up folders.
+
+**Afterwards** I read the two records in the evidence folder (counts, digests, pass or fail) and report. L5 counts
+as done only with them.
+
+**Checked offline, with made-up values** (taken from this report itself, in zsh, from the export of `79aeb9d`):
+- `dump` and `restore-test` parse their options and refuse without a terminal; no folder was created;
+- the fingerprint line read 64 characters from a made-up approval file;
+- the folder lines gave mode 700; `ditto`, `diff -r` ("the copy is identical") and `shasum` worked on made-up
+  folders;
+- `hdiutil` was not run (above).
+
+## 8. When to stop, and what then
+
+Keep the window's output whenever you stop. Nothing is retried by itself.
+
+| What you see | What it means | What then |
+|---|---|---|
+| Exit 2, "REFUSED: …" before anything is read | A variable, the folder, the target or the fingerprint is not as required. Nothing was read | Read the message. A new `OUT` if the folder exists. Tell me if it is unclear |
+| `dump` exit 1, "STOP: this folder is not a backup" | A check failed; the record names it | Tell me. Do not reuse the folder |
+| `pg_dump` failed, its last line about a snapshot | The pooler refused the shared snapshot | Only with the system quiet, and after telling me: a new `OUT` and the same command with `--no-shared-snapshot` |
+| A table unreadable, or row-level security in the way | The check names it | Stop. `--exclude-table` is possible only for a table of `auth` or `storage`, on your decision |
+| Restore test: "pg_restore restored every entry" fails | The real `auth` or `storage` needs something this Mac lacks; `restore-test.log` in the folder says what | Stop and tell me. For the two vector tables only, the remedy is a new dump with `--exclude-table storage.buckets_vectors --exclude-table storage.vector_indexes`, recorded as not in the backup. For anything else, a decision first |
+| Restore test: a compare check fails | The backup is not proven | Stop; tell me |
+| Restore test: a file check fails | The download is missing, extra or different | Download it again into `files/candidate-originals/`; run step 6 again |
+| "REFUSED: … run again with --clear-leftovers …" | An earlier restore test was cut off | Run step 6 again with `--clear-leftovers` added |
+| A run stopped or interrupted | The folder is not a backup | A new `OUT`, from step 3 |
+| `diff -r` prints differences | The copy is not identical | Copy again. Never delete the working copy before the copy is verified |
+| The 009 execution later says the backup does not hold the data there is now | Something wrote after the backup | A new backup, steps 3 to 7, then the execution |
+
+## 9. If a later migration fails: recovery
+
+1. **A push that fails commits nothing.** Each migration is one transaction. The tool ends the push's own server
+   session; "not committed" is concluded only when certain; an unknown outcome means STOP (exit 3), and
+   `validate-NNN` or the revert's dry run settles it. Nothing is retried.
+2. **A committed migration that must be undone is reverted by rolling forward.** Each revert is a new migration,
+   with its own go-ahead and its own phrase, newest first:
+   - `revert-008`;
+   - `revert-007`, which is possible only while its tables hold just the reference rows;
+   - `revert-009`, with the rollback generated from this project's own grants in 009's dry run. It restores exactly
+     the grants recorded before 009.
+
+   All three are rehearsed locally; L4, once approved, rehearses them on the model of this project.
+3. **The backup is the last resort**, for damage the reverts cannot repair, such as lost or corrupted data.
+   - Restoring it into the live project would overwrite everything written after the dump.
+   - It does not hold Supabase's other schemas or the project's settings.
+   - A restore into a Supabase project also takes on that project's default privileges (report 32, section 14.2).
+   - So a restore needs its own plan and approval, written then. No tool here restores into the live project.
+4. **Supabase's own backups**, if your plan has them, are separate: physical, and not downloadable. Nothing here
+   relies on them.
+
+## 10. Acceptance criteria
+
+**For the real backup (L5, your L4):**
+- `dump`: 19 of 19, exit 0, on the day of the 009 push, after the last data change;
+- your copy of the stored file in `files/candidate-originals/`;
+- the restore test: 12 of 12, exit 0, with the files checked;
+- the independent copy identical to the working copy, and the dump's SHA-256 equal to its record's;
+- the restore test's record name noted for `--backup-record`;
+- at the push, 009's own checks find that backup taken today and holding exactly the data there is then.
+
+**For the practice run:** the same, apart from the day. It also answers:
+- whether the shared snapshot works through the pooler;
+- whether the real `auth` and `storage` restore on this Mac;
+- how long each step takes.
+
+The practice backup is a real copy of your data. Keep it under the same rules, or delete it, as you decide.
+
+## 11. What this plan does not cover
+
+- **A restore into the live project**, or into any Supabase project (section 9).
+- **Supabase's other schemas and the project's settings** (section 2).
+- **The day.** "That day" is this Mac's calendar day, as the tool reads it.
+- **A tool change.** The proposal of report 32, section 17.4 (the probe records a stop as a stop, and prints its
+  progress) is a separate decision, and nothing here depends on it.
+
+## 12. For your approval
+
+- [ ] 1. This plan, as written.
+- [ ] 2. Where the copies are kept: option A (recommended) or B (section 6).
+- [ ] 3. The go-ahead for the practice run: steps 1 to 7, now.
+- [ ] 4. Later, on the day of the 009 push: the go-ahead for the real backup, steps 2 to 7.

@@ -6,8 +6,8 @@ or to any Supabase project. The one outside contact is the pinned CLI's own look
 (section 13). The first contact with the live project was the owner's gate L2, one read-only transaction (section
 15). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT AND CHECKED. GATE L2 IS DONE BY ITS EVIDENCE (SECTION 15). THE L3 COMMANDS ARE PREPARED
-AND CHECKED (SECTION 16); THE OWNER RUNS THEM WHEN THEY CHOOSE.**
+**Decision: L1 IS BUILT AND CHECKED. GATES L2 AND L3 ARE DONE BY THEIR EVIDENCE (SECTIONS 15 AND 17). THE BACKUP
+PLAN (PLAN 31'S L5, WHICH THE OWNER CALLS L4) IS DRAFTED FOR REVIEW IN REPORT 33; NOTHING OF IT HAS RUN.**
 - The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
   the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
   14.5 and 14.6). The reviewer checked that fix (section 14.7).
@@ -19,14 +19,17 @@ AND CHECKED (SECTION 16); THE OWNER RUNS THEM WHEN THEY CHOOSE.**
   passed in one read-only transaction, the history is 001 to 006, and the fingerprint is recorded. That it was bound
   into the approval is shown only by the approval file's time, until L3's step 2 and its first check prove it
   (sections 15 and 16).
+- The owner ran L3 on 25 Nov. Its second run passed 23 of 23 checks and wrote the reference state for 009, which
+  belongs to the bound fingerprint (section 17). That also proves the binding of L2. The first run's failure was
+  most likely the owner's Ctrl-C, recorded as a database error (section 17.4).
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
 eight decisions on the interim review and the documentation reading (section 14), for the final review
 (section 14.5), for the case the reviewer added (section 14.6), for the reviewer's check of the fix
 (section 14.7), for the point it raised before L6 (section 14.8, 25 Nov), and for the reviewer's check of that
-fix and of the L2 commands (section 14.9), for gate L2, run by the owner on 25 Nov (section 15), and for the L3
-command (section 16).*
+fix and of the L2 commands (section 14.9), for gate L2, run by the owner on 25 Nov (section 15), for the L3
+commands (section 16), and for gate L3, run by the owner the same day (section 17).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -472,9 +475,9 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | Gate | Who | Needs |
 |---|---|---|
 | L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
-| L3 `inventory` | the owner | section 16, prepared on 25 Nov; you run it when you choose; then I read its records |
-| L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
-| L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
+| L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
+| L4 | me, offline | the owner's approval (not given); the L3 records: the model, the rehearsal on it, the generated rollback |
+| L5 the backup (the owner's "L4") | the owner | the plan in report 33, after the P4.4 session's review and the owner's approval; where the copies are kept (item 7); each hosted step its own go-ahead |
 | L6 009 | the owner | a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
@@ -738,7 +741,7 @@ message: as agreed with that session, I did not read the record a second time.
 - **L3, `inventory`**, needs the owner's own go-ahead. Its command is prepared in section 16 (25 Nov).
 - **The publishable key** is optional before L3, for the one read of the sign-up setting (section 11).
 
-## 16. Gate L3: the owner's commands (prepared 25 Nov 2026; not run)
+## 16. Gate L3: the owner's commands (prepared 25 Nov 2026; run by the owner the same day, section 17)
 
 **Prepared at the owner's "Yes, prepare L3"**, given in this session and relayed by the P4.4 session. That covers
 preparation only. Run them when you choose, in your own Terminal (tab c1, as for L2): every command below refuses
@@ -869,3 +872,99 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$R
 Afterwards I read the three records in `private/internpilot2/live_evidence/` and report. They are the input of L4,
 my offline work: the local model, the rehearsal on it, and the rollback of 009. The screen output in tab c1 is a
 trace too. L3 counts as done only with the records.
+
+## 17. Gate L3, run by the owner (25 Nov 2026)
+
+**Result: L3 is done by its evidence.** The owner ran the steps of section 16 in their own Terminal. The P4.4
+session read the records and sent their contents without the full ref. This section records them from that
+message; I read nothing a second time for it. The owner had asked that the three records, the 23 checks, the
+reference state and the fingerprint be verified, and that L3 be closed only if everything passed. It did.
+
+### 17.1 What happened when (SGT, 25 Nov)
+
+| Time | What | Trace |
+|---|---|---|
+| 09:45:20 | Step 1, `set-key` | `live/live.env` rewritten. The sign-up read below (HTTP 200) shows that the key was added |
+| — | A first relayed report that L3 was done | No record existed yet: a run writes its record when it ends. It does not count |
+| 09:45:38 to 09:53:56 | A first `inventory` run | `live-inventory_20261125T015356Z.json`: 21 passed, 1 failed (section 17.4). Not refused, not interrupted; no reference state |
+| 09:54:39 to 10:05:46 | Step 3, `inventory`, run again 43 s later | `live-inventory_20261125T020546Z.json`, `live-plan-009_20261125T015439Z.json`, `live-state_inventory_20261125T015439Z.json` |
+| about 10:13 | The owner: "I have completed the L3 commands in Terminal." | |
+
+### 17.2 The three records of the passing run
+
+| Record | What it holds |
+|---|---|
+| The inventory record | **23 passed, 0 failed**, not refused, not interrupted: the seven checks before connecting; a read-only session; the endpoint over TLS; the fingerprint `1a11b3c6f4a0e803…`, equal to the L2 connect record's; the role `postgres`; the history exactly 001 to 006; the schema equal to the recorded 001-006 one, grants aside; everything in `public` owned by `postgres`; the four isolation checks; the three probes; no change in structure while it ran |
+| The reference state | It passes the reference check as gate 009 will call it: passed, this server, and its 10 recomputed digests equal the record's. Its history rows carry statement digests, and none differs from the pins |
+| The plan of 009 | 597 grants now, 86 after: 511 revoked, 0 granted, 86 unchanged. Three default-privilege entries of `postgres` in `public` lose the API roles |
+
+The fingerprint check before connecting compares the fingerprint passed in with the one in the approval. It passed,
+so the binding of L2's step 6, until now shown only by a file's time (section 15.3), is proven.
+
+### 17.3 What the live project looks like (the findings, for the next gates)
+
+- **Grant model: legacy**, not the mixed picture the documentation reading expected (section 14.2).
+  - The default privileges of `postgres` in `public` give `anon`, `authenticated` and `service_role` everything:
+    on new tables (`arwdDxtm`), sequences (`rwU`) and functions (`X`). That is the rehearsal's profile
+    `legacy-functions`.
+  - Exposures include `anon` with DELETE, INSERT, SELECT, TRUNCATE, UPDATE and more on the application tables.
+    This is what 009 removes.
+- **Sign-ups are ON**: Auth's settings answered HTTP 200 with `disable_signup` false. That is the owner's decision in
+  the dashboard, and it touches nothing in the rollout.
+- **Quiet**: 0 queued work items, 0 worker sessions, 0 live sources. Other sessions: PostgREST 1, postgres_exporter
+  1, Supavisor `auth_query` 1, and 2 with no application name.
+- **Data, as counts only:**
+  - application tables: `jobs` 2619, `audit_events` 65, `prior_opportunities` 46, `prior_opportunity_events` 46,
+    `evidence_facts` 45, `evidence_fact_reviews` 23, `agent_runs` 9, `work_items` 8, `job_sources` 6,
+    `candidate_profiles` 5, `app_owner` 1, `import_batches` 1, `candidate_documents` 1; every other table 0;
+  - Auth users 1;
+  - stored objects 1, in `candidate-originals`, 4648 bytes, uploaded, with its SHA-256 and size recorded.
+- **Storage**: `objects` and `buckets` are owned by `supabase_storage_admin`, with row-level security on; 81 storage
+  migrations (the latest: vector buckets); no update trigger on the limit columns. All five capabilities 008 needs
+  are there.
+- **Backup readiness**: 37 tables in `auth` and `storage`; none unreadable, and none where row-level security would
+  stop `pg_dump`.
+
+### 17.4 The first run's failure, diagnosed offline
+
+The first run ended after about 8 minutes with one failed check: "database connection and statements: sending query
+failed: another command is already in progress". It came during the probe of `service_role`, after the `anon` and
+`authenticated` probes had passed. Its record holds the checks but no screen output.
+
+- **Where such a message comes from.** The probe runs each statement as the role inside a savepoint, and its
+  clean-up (`ROLLBACK TO SAVEPOINT`) runs in a `finally` block.
+  - If a run is stopped while a statement is in flight, the connection can be left busy. The clean-up's own error
+    then replaces the stop, and the tool records a database error instead of "interrupted".
+  - The probe treats any error without a server code as "past the privilege check", so a client-side error is also
+    swallowed there.
+- **A local experiment** ran the tool's own probe from the export of `79aeb9d`, inside the same error handling as
+  the tool's main loop, on a throwaway cluster:
+
+  | How the probe was stopped | What the record says |
+  |---|---|
+  | not stopped | the probe completed |
+  | one Ctrl-C | **this exact message** |
+  | two Ctrl-C, 0.5 ms apart | **this exact message** |
+  | two Ctrl-C, 2 ms or 10 ms apart | "interrupted: KeyboardInterrupt" |
+  | two Ctrl-C with a cancel that takes 2 s, as through a remote pooler | **this exact message** |
+  | the server ending the session | "the connection is closed", a different message |
+
+- **Conclusion.** The first run was most likely stopped by Ctrl-C during the long, silent probes; a dropped
+  connection reads differently. The second run, started 43 s later, took 11 minutes, most of it in the probes. They
+  make about five round trips per statement over the pooler, and print nothing in between. The owner can confirm.
+  The script and its output are in the side sessions' notes folder (`p45-L3-probe-interrupt-experiment.py`, with its
+  output).
+- **What it means.** The read-only run changed nothing and wrote no reference state. For the backup: `dump` makes far
+  fewer round trips, and an interrupted dump leaves a folder that is not a backup. It records the stop the same way,
+  so the plan says not to press Ctrl-C during the silent phases.
+- **A proposal, not done.** It needs the owner's decision, and a new code commit with the reviewer's check:
+  - the probe's clean-up should no longer replace a stop or a connection error, so the record says what happened;
+  - the probes should print a line per role, so a long silence does not invite a Ctrl-C.
+
+### 17.5 Next
+
+- **The backup.** The owner asked for "the L4 production backup and restore verification plan". In plan 31 that
+  is L5; L4 is my offline model and rehearsal on the inventory, which the owner has not approved, and which I have
+  not started. The plan is drafted as report 33, for the P4.4 session's review before it reaches the owner. Nothing
+  of it has run.
+- **L4**, the model on the reference state, waits for the owner's approval.

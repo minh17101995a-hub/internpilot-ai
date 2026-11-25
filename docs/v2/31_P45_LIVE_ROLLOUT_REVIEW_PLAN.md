@@ -671,3 +671,17 @@ Nothing was run. L3 itself is the owner's, when they choose.
 The P4.4 session checked report 32, section 16: correct as written, with the count of 23 confirmed by the code. The
 owner can run L3 when they choose. A refused run also leaves a record in the live evidence folder, without a
 reference state.
+
+### 15.14 Gate L3 done; the backup plan drafted (25 Nov 2026)
+
+- **L3 is done by its evidence.** The second run passed 23 of 23 and wrote the reference state for 009, which belongs
+  to the bound fingerprint. The findings:
+  - the grant model is legacy, not the mixed picture of 15.5;
+  - sign-ups are ON;
+  - the system is quiet, and the data was counted;
+  - all 37 tables of `auth` and `storage` are readable for a dump.
+- **The first run's failure** was most likely the owner's Ctrl-C, recorded as a database error. Report 32, section
+  17, has the details and an offline experiment.
+- **The backup (this plan's L5, which the owner calls L4)** is drafted as report 33, for the P4.4 session's check
+  and then the owner's approval. It recommends a practice run first. Nothing of it has run.
+- **L4**, the model on the reference state, waits for the owner's approval.
