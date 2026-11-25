@@ -819,3 +819,19 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   choice on the day, checked by a round trip. It holds the 009-day backup too, which closes report 36's open item 1.
 - **Open:** L8 not prepared (it needs a new backup after 007); option C needs the owner's approval in the backup
   plan; sign-ups ON; the release record's wording for 009 and 007; the downloaded image in `~/Downloads`.
+
+### 15.26 The L8 package prepared; option C proposed (25 Nov 2026)
+
+- **At the owner's approval** ("Yes, prepare L8", relayed), report 39 holds the L8 command package, all from the
+  export of `598de23`:
+  - a fresh backup on the L8 day, after 007, its restore test with the stored file checked, and the encrypted copy
+    as a condition before the execution;
+  - the reference `live-validate-007_20261125T083745Z.json`, 007's validation, and why;
+  - the preflight (33 checks), the dry run (36, exactly 008 pending), the execution with "EXECUTE 008 ON LIVE" (98),
+    the validation (38);
+  - acceptance and recovery: the revert of 008 can use step A's backup the same day if nothing wrote since.
+- **Two counts are derived, not measured:** the model cut its 008 execution and revert off on purpose after their
+  commits. The method reproduces the model's measured 105, 105, 40 and 41 (report 39, section 7).
+- **Option C proposed** as report 33's section 16: the encrypted image in Google Drive, for the owner's approval,
+  separate from "prepare L8". Option A stays available.
+- **Nothing in it has run.** Each hosted step needs its own go-ahead.

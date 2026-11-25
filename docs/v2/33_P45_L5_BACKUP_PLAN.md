@@ -493,3 +493,97 @@ independent copy counts as reported by the owner, not verified. The P4.4 session
 
 **Next.** The real backup, steps 2 to 7 on the day of the 009 push, after the last data change, needs its own
 go-ahead. L4, the model, is not approved.
+
+## 16. Addendum, proposed on 25 Nov 2026: option C, an encrypted disk image in Google Drive
+
+**For the owner's approval; not approved.** This is a decision separate from "prepare L8". Option A (section 6;
+step 7) stays available.
+
+- **Why.** The owner has no external drive. At L7 they made the independent copy this way on the day, outside this
+  plan, which keeps the backup off every cloud service (report 38, section 2). This addendum would make it a
+  standing option.
+- **What it is:**
+  - an AES-256 encrypted disk image made on this Mac, one new image per backup run;
+  - uploaded through the browser to Google Drive, sharing Restricted. Never through the Drive app: the home folder
+    is a git work tree;
+  - its passphrase long and unique, kept only in the password manager. It is typed only at macOS's own prompt,
+    never into a file, a command line or the conversation;
+  - unencrypted data never leaves the FileVault-protected Mac.
+- **What it changes in section 6:** "It goes nowhere else: not into git, not to a cloud service, not by email" gains
+  one exception, the encrypted image of option C.
+- **What it costs:**
+  - Google holds the encrypted file, and its protection is the passphrase. Lost, the copy is gone; leaked together
+    with access to the Drive account, the backup is exposed;
+  - removing it later is your act in Drive, Drive's trash included.
+- **What made L7's copy work,** kept here:
+  - absolute paths, with nothing to name beforehand;
+  - `diff -rq`, which never prints a file's content;
+  - the downloaded copy opened read-only, so its checksum stays valid;
+  - the two images' checksums compared by the P4.4 session itself, without opening either;
+  - one paste only: from the attach line to "ejected".
+- **An earlier image is never attached without `-readonly`:** a read-write mount changes its bytes, and its checksum
+  is evidence. L7's image, `ip-backups-20261125.dmg` (`e02171b5…`), stays as it is.
+
+**The steps,** after a backup's restore test (step 6), in the same Terminal window, where `OUT` is that backup's
+folder.
+
+1. Create the new image. macOS asks for its passphrase twice. The deprecation warning of step 7 is expected.
+
+   ```bash
+   hdiutil create -size 64m -fs APFS -encryption AES-256 -volname "IPB-$(basename "$OUT")" "/Users/Shared/InternPilot-backups/ip-backups-$(basename "$OUT").dmg"
+   ```
+
+2. Copy the backup into it, and check the copy:
+
+   ```bash
+   hdiutil attach "/Users/Shared/InternPilot-backups/ip-backups-$(basename "$OUT").dmg"
+   ```
+
+   ```bash
+   ditto "$OUT" "/Volumes/IPB-$(basename "$OUT")/$(basename "$OUT")"
+   ```
+
+   ```bash
+   diff -rq "$OUT" "/Volumes/IPB-$(basename "$OUT")/$(basename "$OUT")" && echo "the copy is identical"
+   ```
+
+   ```bash
+   hdiutil detach "/Volumes/IPB-$(basename "$OUT")"
+   ```
+
+3. In the browser, at drive.google.com, signed in as you: upload
+   `/Users/Shared/InternPilot-backups/ip-backups-<the backup folder's name>.dmg`, with sharing Restricted. Then
+   download it again, into Downloads.
+4. **The P4.4 session checks, without opening either image:** `hdiutil isencrypted` on the local image, and the
+   SHA-256 of the local image and of the downloaded copy, which must be equal.
+5. Open the downloaded copy read-only, and check it. **Paste everything from the attach line to "ejected"** into the
+   message box:
+
+   ```bash
+   hdiutil attach -readonly "$HOME/Downloads/ip-backups-$(basename "$OUT").dmg"
+   ```
+
+   ```bash
+   ls "/Volumes/IPB-$(basename "$OUT")"
+   ```
+
+   ```bash
+   diff -rq "$OUT" "/Volumes/IPB-$(basename "$OUT")/$(basename "$OUT")" && echo "the copy is identical"
+   ```
+
+   ```bash
+   shasum -a 256 "/Volumes/IPB-$(basename "$OUT")/$(basename "$OUT")/database.dump"
+   ```
+
+   ```bash
+   hdiutil detach "/Volumes/IPB-$(basename "$OUT")"
+   ```
+
+   - **Expected:** `ls` shows the backup folder's name; "the copy is identical"; the dump's SHA-256, which the
+     P4.4 session compares with its record; then "ejected".
+   - If the browser saved the download under another name, for example with " (1)", use that name in the attach
+     line.
+6. Afterwards the downloaded copy can go to the Trash: it sits inside the home folder's git work tree.
+
+**For your approval.** With "Approve option C", option C stands beside A. Without it, the independent copy stays
+option A.
