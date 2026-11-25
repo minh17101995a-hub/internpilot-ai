@@ -7,8 +7,8 @@ or to any Supabase project. The one outside contact is the pinned CLI's own look
 15). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
 **Decision: L1 IS BUILT AND CHECKED. GATES L2 AND L3 ARE DONE BY THEIR EVIDENCE (SECTIONS 15 AND 17). THE BACKUP
-PLAN (PLAN 31'S L5, WHICH THE OWNER CALLS L4) IS IN REPORT 33, CHECKED BY THE P4.4 SESSION; IT AWAITS THE OWNER'S
-APPROVAL, AND NOTHING OF IT HAS RUN.**
+PLAN (PLAN 31'S L5, WHICH THE OWNER CALLS L4) IS APPROVED, AND ITS PRACTICE RUN PASSED (REPORT 33); THE REAL BACKUP
+WAITS FOR THE DAY OF THE 009 PUSH.**
 - The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
   the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
   14.5 and 14.6). The reviewer checked that fix (section 14.7).
@@ -478,7 +478,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
 | L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
 | L4 | me, offline | the owner's approval (not given); the L3 records: the model, the rehearsal on it, the generated rollback |
-| L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov; the practice run's go-ahead given; the backup folder is `/Users/Shared/InternPilot-backups` (report 33, section 14); the real backup on the day of 009 needs its own go-ahead |
+| L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov. The practice run passed (report 33, section 15): dump 19 of 19 with the shared snapshot, restore test 12 of 12; the encrypted copy reported, not verified. The real backup on the day of 009 needs its own go-ahead |
 | L6 009 | the owner | first, the owner's decision on the probe fix (section 17.4); a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |

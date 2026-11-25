@@ -1,8 +1,12 @@
 # 33 · P4.5 gate L5 (the owner's "L4"): the production backup and its restore test — plan for approval
 
-25 Nov 2026 · local branch `p44/gate-d-tooling` · for the owner's approval. **Checked by the P4.4 session on 25
-Nov: correct and complete** (section 13). **Nothing in this plan has run.** It approves no backup, migration, deployment, GitHub push or
-automation: each hosted step below needs its own go-ahead.
+25 Nov 2026 · local branch `p44/gate-d-tooling`.
+- **Checked by the P4.4 session on 25 Nov: correct and complete** (section 13).
+- **Approved by the owner with option A**, including the practice run (section 14).
+- **The practice run ran on 25 Nov and passed**: the dump 19 of 19, the restore test 12 of 12. The encrypted copy was
+  reported, not yet verified (section 15).
+- **The real backup, on the day of the 009 push, has not run.** It needs its own go-ahead. This report approves no
+  migration, deployment, GitHub push or automation.
 
 **Naming.** The owner asked for "the L4 production backup and restore verification plan". In plan 31 the backup is
 gate **L5**. **L4** there is the offline model and rehearsal built from the L3 inventory, which the owner has not
@@ -423,4 +427,69 @@ post-checks rely on those probes. The owner is asked for it when L6 comes up.
   - No Time Machine destination is configured.
 - **For the owner, outside the rollout:** a home folder that is a git work tree is a general risk. Anything under it
   could be added to that repository by mistake. What to do about it is your decision.
-- **The practice run itself** is recorded here once it has run, from the P4.4 session's reading of its two records.
+- **The practice run itself** is recorded in section 15, from the P4.4 session's reading of its records.
+
+## 15. The practice run (25 Nov 2026)
+
+**Result: the dump and the restore test passed; the encrypted copy is reported, not yet verified.** The owner ran
+steps 2 to 7 in their Terminal. The P4.4 session read the records in `live_evidence/`, and in the run folder only
+names, modes and sizes; no backup content was read. This section records its facts; I read nothing a second time.
+**This practice backup does not count for the 009 push**, which needs a new backup that day, with its own go-ahead.
+
+### 15.1 What happened when (SGT, 25 Nov)
+
+| Time | What | Trace |
+|---|---|---|
+| 10:50:34 to 10:52:15 | Step 4, the dump: 1 min 41 s | `live-backup_20261125T025215Z.json` |
+| about 11:02 | The owner: "Practice run done" | Steps 5 to 7 were not done yet |
+| 11:04 | Step 6, a first restore test, before the file was in `files/` | `live-backup-restore_20261125T030411Z.json`: 9 passed, 3 failed |
+| 11:06:03 | Step 5: the downloaded file arrives in `files/candidate-originals/` | The file's time |
+| 11:07 | Step 6 again | `live-backup-restore_20261125T030724Z.json`: 12 passed, 0 failed |
+| about 11:07 | The owner: "Steps 5–7 done" | Step 7: no trace yet (section 15.4) |
+
+### 15.2 The dump
+
+| Item | Value |
+|---|---|
+| Checks | **19 passed, 0 failed**, not refused, not interrupted |
+| Shared snapshot | **yes**: the pooler let `pg_dump` share the tool's snapshot, so the dump and its record are the same instant. This answers the plan's first unknown |
+| Versions; server | `pg_dump` 17.12 (Homebrew) against server 17.11; fingerprint `1a11b3c6f4a0e803…` |
+| What it holds | 59 tables in `public`, `supabase_migrations`, `auth` and `storage`, all with table data; 28 policies; 12 default-privilege entries; nothing left out, the two vector tables included |
+| At its instant | 2875 rows in `public`, 1 Auth user, 1 stored-object record |
+| The file | `database.dump`, 1,047,190 bytes, SHA-256 `521b0884c3557e62…`, in `/Users/Shared/InternPilot-backups/20261125-105025/` (folder 0700; the dump and its record 0600) |
+
+### 15.3 The restore test
+
+- **The first run (11:04)**: 9 passed, 3 failed.
+  - Every database comparison passed.
+  - The three file checks failed because the downloaded file was not in `files/` yet; step 6 ran before step 5 was
+    complete.
+  - The tool caught that, as it should.
+- **The second run (11:07): 12 passed, 0 failed.**
+  - `pg_restore` exited with 1, with 0 unexpected errors: the one expected refusal, the dump's own `CREATE SCHEMA
+    public`.
+  - Extension missing on this Mac: `supabase_vault`, noted only.
+  - Every comparison passed: 59 of 59 tables, 2875 rows with their digests, the history, the structure.
+  - Files: `candidate-originals` 1 of 1; the document 1 of 1, matched by SHA-256 and size.
+  - The throwaway database was removed.
+- **This answers the plan's second unknown:** Supabase's real `auth` and `storage` schemas restore on this Mac, the two
+  vector tables included, so no table needs leaving out.
+- **The run folder** holds `files/candidate-originals/`, with one 4648-byte file, and Finder's `.DS_Store` files,
+  which the tool ignores. No copy of the stored file was left in Downloads (checked by name and time).
+
+### 15.4 Step 7, the encrypted copy: reported, not verified
+
+The owner reported steps 5 to 7 as done. There is no trace of step 7 yet: the external drive is not connected now,
+and the output of its `diff -r` and `shasum` lines has not been shared. Until that output is on file, the
+independent copy counts as reported by the owner, not verified. The P4.4 session has asked for it.
+
+### 15.5 What the practice run settles
+
+| Unknown of section 1 | Answer |
+|---|---|
+| Does the pooler let `pg_dump` share the tool's snapshot? | Yes; `--no-shared-snapshot` was not needed |
+| Do Supabase's real `auth` and `storage` restore on this Mac? | Yes; only `supabase_vault` is missing, noted only, and nothing is left out |
+| How long does it take? | The dump, 1 min 41 s. The restore test's own duration is not in the facts I have |
+
+**Next.** The real backup, steps 2 to 7 on the day of the 009 push, after the last data change, needs its own
+go-ahead. L4, the model, is not approved.

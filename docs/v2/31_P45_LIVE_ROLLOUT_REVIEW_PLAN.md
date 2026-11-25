@@ -694,3 +694,12 @@ reference state.
   create`; and moving the downloaded file, only after the dump passed.
 - **Before L6:** the owner is asked for the probe fix of report 32, section 17.4, since 009's dry run and its
   post-checks rely on those probes.
+
+### 15.16 The practice backup (25 Nov 2026)
+
+- **The owner approved report 33 with option A** and ran its practice run.
+- **The dump passed 19 of 19**, and the pooler allowed the shared snapshot.
+- **The restore test passed 12 of 12**: Supabase's real `auth` and `storage` restore on this Mac, and nothing is left
+  out.
+- **The encrypted copy** is reported by the owner, not yet verified.
+- **The practice backup does not count for the 009 push.** Report 33, section 15, has the details.
