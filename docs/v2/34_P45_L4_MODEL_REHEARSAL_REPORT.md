@@ -160,14 +160,14 @@ Verbatim in `p45-L1-fix-commands.txt` in the side sessions' notes folder.
 
 ```sh
 r.sh live_rehearsal.py --pg-bin /opt/homebrew/opt/postgresql@17/bin \
-  --model /Users/nhatminh/code/internpilot-ai/private/internpilot2/live_evidence/live-state_inventory_20261125T015439Z.json \
+  --model ~/code/internpilot-ai/private/internpilot2/live_evidence/live-state_inventory_20261125T015439Z.json \
   --out <scratch>/reh_l4_model.json --keep-evidence <scratch>/ev_l4_model
 #  -> "## live rehearsal (model of a recorded inventory (live-state_inventory_20261125T015439Z.json)): 113 passed, 0 failed"
 r.sh live_rehearsal.py --pg-bin /opt/homebrew/opt/postgresql@17/bin --profile legacy-functions \
   --out <scratch>/reh_l4_lf.json --keep-evidence <scratch>/ev_l4_lf
 #  -> "## live rehearsal (profile legacy-functions): 113 passed, 0 failed"
 env -i HOME=<scratch>/home PATH=/usr/bin:/bin LC_ALL=en_US.UTF-8 <venv>/python -I -B l4_compare.py \
-  <export of 79aeb9d> /Users/nhatminh/code/internpilot-ai/private/internpilot2/live_evidence <scratch>/ev_l4_model
+  <export of 79aeb9d> ~/code/internpilot-ai/private/internpilot2/live_evidence <scratch>/ev_l4_model
 #  and again with <scratch>/ev_l4_lf: the tables of sections 5 to 7
 ```
 
@@ -202,3 +202,6 @@ built from.
 
 Still open from the practice backup: the output of step 7 (the encrypted copy) is not traced (report 33, section
 15.4).
+
+*25 Nov 2026: in section 10's command lines, the home folder's path is now written `~` (two lines; report 44,
+section 6). Nothing else changed.*

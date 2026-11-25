@@ -87,3 +87,38 @@ A history rewrite would break the SHAs cited in reports 32 to 44, as S2 weighed.
 
 Before committing, its added lines (this report and its index row) were scanned with the same patterns, terms and
 fingerprint test: no match. The range is then `9f35ce5..` this commit: 127 commits.
+
+## 6. The P4.4 session's review, and the redaction (25 Nov 2026)
+
+**The verdict** on `4d40f57`, relayed: its own independent scan agrees with this report, and nothing blocks the push.
+On my finding it decided: redact.
+
+**Its scan,** offline, of `9f35ce5..4d40f57`:
+- **the range:** 127 commits, 121 paths, 46,443 added lines, every message, both identity fields. This Mac's identity
+  in both fields on 104 commits, the neutral one on 23, none mixed;
+- **paths:** no `private/` path, env file other than `.env.example`, evidence, dump, archive, image, document, key or
+  certificate; no binary file;
+- **the live ref:** every token of 20 to 40 lowercase letters and digits in the added lines and messages, 220 tokens
+  and 2,816 candidates (every 20-character window, and every one-character deletion of 21-character tokens),
+  fingerprinted against live-connect's `approved_identity`: no match;
+- **key-shaped values, all synthetic:**
+  - Supabase secret keys: 8 distinct. 4 are marked fake, test or repeated; the rest are short, single-letter, or a
+    15-character value of plain words labelled "a secret-key-shaped value";
+  - publishable keys: 6 distinct, all short or marked;
+  - JWT-shaped values: 2, of 43 and 49 characters;
+  - the one private-key block: the test header;
+  - other providers: none;
+- **URLs with a password:** 40 by its broader pattern. 23 are templates and 16 short words; the one longer value is
+  a local rehearsal password (`pw-r…`, 12 characters) in `scripts/gc0_rehearsal.py`, on a templated host;
+- **personal terms:** the owner's email, its local part and the GitHub handle, none. A mail domain matched once: a
+  generic example address at a public webmail provider in `test_p44_gate_e.py`, not the owner's. The macOS home path
+  and user name: the two lines of report 34.
+
+**The redaction,** as decided:
+- in report 34's section 10, the two command lines now write the home folder's path as `~`, with a dated note at
+  the report's end. Report 34 now holds the user name nowhere; the history keeps the old lines, as with the identity
+  kept at S2;
+- the commit's added lines were scanned with the same patterns, terms and fingerprint test before it was made: no
+  match.
+
+**Still to come:** the full re-scan at push time (section 4), and the owner's own approval of S3.
