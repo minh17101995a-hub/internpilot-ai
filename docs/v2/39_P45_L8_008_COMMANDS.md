@@ -7,7 +7,7 @@
   preflight, the dry run, the execution with its phrase, the validation.
 - **A separate decision:** option C for the encrypted copy, proposed as report 33's section 16. Until the owner
   approves it, the copy is option A.
-- **The P4.4 session reviews this package** before it reaches the owner.
+- **Reviewed by the P4.4 session** (section 8): correct as written, apart from one fix to option C, now made.
 - **It reuses the validated tools:** the export of L6 and L7, no new functionality, and no new rehearsal. Two
   expected counts are derived from the model's own counts rather than measured (section 7).
 
@@ -166,13 +166,23 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root
   - **Option A:** report 33, step 7, with an external drive, as in report 37, step A.
   - **Option C, only if the owner approves report 33's section 16:** a new encrypted image for this backup, in
     Google Drive. L7's image stays as it is. Its lines, as in section 16:
-    1. Create the new image. macOS asks for its passphrase twice; the deprecation warning is expected.
+    1. Check `OUT` first. Every line below depends on it: with `OUT` empty, as in a new window, `hdiutil create`
+       would quietly make `ip-backups-.dmg`, and the copy lines would get empty paths.
+
+       ```bash
+       echo "$OUT"
+       ```
+
+       Expected: `/Users/Shared/InternPilot-backups/` followed by the backup folder's name, as step A printed it. If
+       the line is empty, type `OUT=` followed by that path first.
+
+    2. Create the new image. macOS asks for its passphrase twice; the deprecation warning is expected.
 
        ```bash
        hdiutil create -size 64m -fs APFS -encryption AES-256 -volname "IPB-$(basename "$OUT")" "/Users/Shared/InternPilot-backups/ip-backups-$(basename "$OUT").dmg"
        ```
 
-    2. Copy the backup into it, and check the copy:
+    3. Copy the backup into it, and check the copy:
 
        ```bash
        hdiutil attach "/Users/Shared/InternPilot-backups/ip-backups-$(basename "$OUT").dmg"
@@ -190,12 +200,12 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root
        hdiutil detach "/Volumes/IPB-$(basename "$OUT")"
        ```
 
-    3. In the browser, at drive.google.com, signed in as you: upload
+    4. In the browser, at drive.google.com, signed in as you: upload
        `/Users/Shared/InternPilot-backups/ip-backups-<the backup folder's name>.dmg`, with sharing Restricted. Then
        download it again, into Downloads.
-    4. The P4.4 session checks, without opening either image: `hdiutil isencrypted` on the local image, and the
+    5. The P4.4 session checks, without opening either image: `hdiutil isencrypted` on the local image, and the
        SHA-256 of the local image and of the downloaded copy, which must be equal.
-    5. Open the downloaded copy read-only, and check it. **Paste everything from the attach line to "ejected"** into
+    6. Open the downloaded copy read-only, and check it. **Paste everything from the attach line to "ejected"** into
        the message box:
 
        ```bash
@@ -221,7 +231,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root
        Expected: `ls` shows the backup folder's name; "the copy is identical"; the dump's SHA-256, which the P4.4
        session compares with its record; then "ejected". If the browser saved the download under another name,
        for example with " (1)", use that name in the attach line.
-    6. Afterwards the downloaded copy can go to the Trash: it sits inside the home folder's git work tree.
+    7. Afterwards the downloaded copy can go to the Trash: it sits inside the home folder's git work tree.
   - The P4.4 session reads the paste, with its own checks for option C, before step D's go-ahead.
 - **Stop** on anything else (report 33, section 8).
 
@@ -439,3 +449,51 @@ less "the dry run changed nothing", and 007 adds its export.
 
 **What this leaves:** two counts derived, not measured. A run whose checks all pass is correct by the tool's own
 checks, whatever its total. A different total would mean a wrong prediction, not a wrong push.
+
+## 8. The P4.4 session's review (25 Nov 2026)
+
+**The verdict** on this report and report 33's section 16 at `fa471af`, relayed: "correct as written, apart from one
+small fix to make before the owner can use option C." The fix is made (below).
+
+**What the reviewer checked**, by its own account, all offline:
+- **The six `live_rollout` lines:** the preflight, the dry run, the execution, the validation, the revert's dry run,
+  and the revert's execution built as section 4 says. Each ran in a real pseudo-terminal (`zsh -f`), in a made-up
+  repository with made-up values, under its offline guard. Each passed the seven checks before connecting and was
+  stopped by the guard at the connection.
+- **The reference:** the tool's own `load_reference` accepts `live-validate-007_20261125T083745Z.json` for gate 008
+  with the bound fingerprint. Both controls were refused: another fingerprint, and 009's validation.
+- **The counts,** against its own model run on `598de23` (its kept evidence) and the code:
+  - the preflight 26, the dry run 28, the revert's dry run 18;
+  - the validation 31: six checks of its own, plus 25 from the post-checks;
+  - the lock-cancel run of 008 has 64 checks with the push failed, which leaves 61 before the push; the cut-off run
+    shows 61 passed;
+  - the post-checks are shared. The execution adds only the strict data check, the push and the second dry run;
+    008 has no reference-row check like 007's. So 61 + 1 + 1 + 26 = 89, and 98 on the live project;
+  - the revert: the completed revert of 009 has 8 checks from the push on, and the cut-off revert of 008 shows 31
+    before the push. That gives 39, and 47 on the live project.
+  - All six live counts agree with section 1.
+- **What 008 does:**
+  - the proposal's SHA-256 equals the release pin (`6e65e2a4…`); the statements pin is `26b4ad80…`;
+  - the function is executable by the browser role only;
+  - the delete policy is for the browser role, on two buckets, for pending or failed documents only;
+  - the limits are 10,485,760 bytes, PDF and DOCX, plus PNG and JPEG for receipts;
+  - the app at `5e93a44` never calls the function, and its upload rules equal the limits;
+  - the data record reads the rows in public, `auth.users` and `storage.objects`, not `storage.buckets`. So
+    section 4's point about step A's backup holds.
+- **Option C:** report 39's blocks are byte-identical to report 33's section 16. With `OUT` set, they expand to the
+  right absolute paths (checked with the commands stubbed out).
+
+**The fix.** Every line of option C depends on `OUT`. With `OUT` unset, as in a new window, which is how the owner
+ran L7's copy, `hdiutil create` quietly makes `ip-backups-.dmg` with the volume `IPB-`, and the copy and compare
+lines get empty paths.
+- **Now option C's first step,** in both reports, is the check step A has: `echo "$OUT"`, with what to expect, and
+  `OUT=` followed by the path if the line is empty.
+- **Checked:** the 11 blocks of option C are byte-identical in both reports, the check first. With `OUT` unset the
+  check prints an empty line, and the create line would expand to `ip-backups-.dmg`; with `OUT` set, to
+  `ip-backups-<the folder>.dmg` with the volume `IPB-<the folder>`.
+
+**A disclosure by the reviewer:** at 17:14, its script's own import wrote two `.pyc` files into the export. It
+removed them at once and found the export byte-identical to `598de23` again, twice. I checked it once more for this
+revision: byte-identical, 503 files, no cache.
+
+**Nothing else changed.** Outside option C, every block of this report is the same as at `fa471af`.

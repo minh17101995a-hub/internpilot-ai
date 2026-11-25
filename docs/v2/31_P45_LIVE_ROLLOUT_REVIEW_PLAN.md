@@ -835,3 +835,13 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
 - **Option C proposed** as report 33's section 16: the encrypted image in Google Drive, for the owner's approval,
   separate from "prepare L8". Option A stays available.
 - **Nothing in it has run.** Each hosted step needs its own go-ahead.
+
+### 15.27 The L8 package reviewed (25 Nov 2026)
+
+- **The P4.4 session reviewed report 39 and report 33's section 16** (`fa471af`): correct as written, apart from one
+  fix (report 39, section 8). It checked the six `live_rollout` lines in a pseudo-terminal under its offline guard,
+  the reference with the tool's own `load_reference`, the six counts against its own model evidence (the two
+  derived ones included), what 008 does, and option C's lines.
+- **The fix:** option C's lines all depend on `OUT`, which a new window lacks. Its first step now checks it, in both
+  reports, the blocks kept byte-identical.
+- **Option C is still not approved;** nothing has run.

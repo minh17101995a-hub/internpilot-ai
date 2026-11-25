@@ -524,16 +524,25 @@ step 7) stays available.
 - **An earlier image is never attached without `-readonly`:** a read-write mount changes its bytes, and its checksum
   is evidence. L7's image, `ip-backups-20261125.dmg` (`e02171b5…`), stays as it is.
 
-**The steps,** after a backup's restore test (step 6), in the same Terminal window, where `OUT` is that backup's
-folder.
+**The steps,** after a backup's restore test (step 6), where `OUT` is that backup's folder.
 
-1. Create the new image. macOS asks for its passphrase twice. The deprecation warning of step 7 is expected.
+1. Check `OUT` first. Every line below depends on it: with `OUT` empty, as in a new window, `hdiutil create` would
+   quietly make `ip-backups-.dmg`, and the copy lines would get empty paths.
+
+   ```bash
+   echo "$OUT"
+   ```
+
+   Expected: `/Users/Shared/InternPilot-backups/` followed by the backup folder's name, the date and time it was
+   started. If the line is empty, type `OUT=` followed by that path first.
+
+2. Create the new image. macOS asks for its passphrase twice. The deprecation warning of step 7 is expected.
 
    ```bash
    hdiutil create -size 64m -fs APFS -encryption AES-256 -volname "IPB-$(basename "$OUT")" "/Users/Shared/InternPilot-backups/ip-backups-$(basename "$OUT").dmg"
    ```
 
-2. Copy the backup into it, and check the copy:
+3. Copy the backup into it, and check the copy:
 
    ```bash
    hdiutil attach "/Users/Shared/InternPilot-backups/ip-backups-$(basename "$OUT").dmg"
@@ -551,12 +560,12 @@ folder.
    hdiutil detach "/Volumes/IPB-$(basename "$OUT")"
    ```
 
-3. In the browser, at drive.google.com, signed in as you: upload
+4. In the browser, at drive.google.com, signed in as you: upload
    `/Users/Shared/InternPilot-backups/ip-backups-<the backup folder's name>.dmg`, with sharing Restricted. Then
    download it again, into Downloads.
-4. **The P4.4 session checks, without opening either image:** `hdiutil isencrypted` on the local image, and the
+5. **The P4.4 session checks, without opening either image:** `hdiutil isencrypted` on the local image, and the
    SHA-256 of the local image and of the downloaded copy, which must be equal.
-5. Open the downloaded copy read-only, and check it. **Paste everything from the attach line to "ejected"** into the
+6. Open the downloaded copy read-only, and check it. **Paste everything from the attach line to "ejected"** into the
    message box:
 
    ```bash
@@ -583,7 +592,10 @@ folder.
      P4.4 session compares with its record; then "ejected".
    - If the browser saved the download under another name, for example with " (1)", use that name in the attach
      line.
-6. Afterwards the downloaded copy can go to the Trash: it sits inside the home folder's git work tree.
+7. Afterwards the downloaded copy can go to the Trash: it sits inside the home folder's git work tree.
 
 **For your approval.** With "Approve option C", option C stands beside A. Without it, the independent copy stays
 option A.
+
+**Reviewed** by the P4.4 session together with report 39 (its section 8). Its one fix, the check of `OUT`, is step
+1 above. Still not approved.
