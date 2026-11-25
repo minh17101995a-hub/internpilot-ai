@@ -804,3 +804,18 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   It checked the export, the reference with the tool's own `load_reference`, 007's entry in the release manifest,
   the counts, and the five `live_rollout` lines in a pseudo-terminal under its offline guard, up to the connection.
 - **Nothing has run.** Each hosted step needs the owner's own go-ahead on 007's day.
+
+### 15.25 Gate L7 done: 007 applied on the live project (25 Nov 2026)
+
+- **The owner ran L7 in their own Terminal on 25 Nov,** from report 37 and the export of `598de23`. The P4.4 session
+  read each step's records before the next.
+- **007 is applied, and its gate closed at 16:37 by the evidence** (report 38):
+  - the backup 19 of 19, and its restore test 12 of 12;
+  - the preflight 28 of 28; the dry run 32 of 32, exactly 007 pending;
+  - the execution 114 of 114, committed; the validation 63 of 63. All four as report 37 predicted.
+- **The live project now:** 007's six tables, seven functions, six policies and 29 grants added; nothing existing
+  changed; the data unchanged, apart from the 51 reference rows.
+- **A deviation from report 33:** the encrypted copy is an AES-256 disk image in Google Drive (option C), the owner's
+  choice on the day, checked by a round trip. It holds the 009-day backup too, which closes report 36's open item 1.
+- **Open:** L8 not prepared (it needs a new backup after 007); option C needs the owner's approval in the backup
+  plan; sign-ups ON; the release record's wording for 009 and 007; the downloaded image in `~/Downloads`.

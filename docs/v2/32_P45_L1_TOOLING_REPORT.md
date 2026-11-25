@@ -483,8 +483,8 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L4 | me, offline | **done** on 25 Nov at the owner's "Yes, start L4" (report 34): the model is the live picture, 113 of 113 on it; recommendation B; confirmed by the P4.4 session from its own copy (report 34, section 12) |
 | L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov. The practice run passed (report 33, section 15): dump 19 of 19 with the shared snapshot, restore test 12 of 12; the encrypted copy reported, not verified. The real backup on the day of 009 needs its own go-ahead |
 | L6 009 | the owner | **done** on 25 Nov, by its evidence: 009 is applied on the live project (report 36). The commands were report 35 revision 2; the counts as expected (19 and 12, 48, 114, 30); the owner's look at the app, with its trace |
-| L7 007 | the owner | the command package is report 37, prepared on 25 Nov at the owner's approval and reviewed by the P4.4 session (correct as written; report 37, section 7): the fresh backup with the encrypted copy as a condition, the preflight, the dry run, "EXECUTE 007 ON LIVE", the validation; each its own go-ahead |
-| L8 008 | the owner | not prepared. It needs a new backup after 007 (its reference rows), a dry run, then its phrase |
+| L7 007 | the owner | **done** on 25 Nov, by its evidence: 007 is applied on the live project (report 38). The commands were report 37; the counts as predicted (28, 32, 114, 63); the encrypted copy by option C, a deviation from report 33 (report 38, section 2) |
+| L8 008 | the owner | not prepared; it needs the owner's go-ahead. Then a new backup after 007 (its reference rows) and its encrypted copy (option C needs the owner's approval in the backup plan), a dry run, then its phrase (report 38, section 4) |
 | L9 | me, offline; the owner for `retire` | the close-out |
 
 ## 13. Not authorised and not done

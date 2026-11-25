@@ -1,6 +1,9 @@
 # 37 · P4.5 gate L7: migration 007 on the live project — the owner's command package (prepared; not run)
 
 25 Nov 2026 · local branch `p44/gate-d-tooling` · code `598de23`.
+- **Run by the owner on 25 Nov 2026: 007 is applied; the gate's report is report 38.** The steps below are
+  unchanged since `253ebbf`, the ones that were run. The encrypted copy of step A was made by option C instead
+  (report 38, section 2).
 - **Prepared** at the owner's approval, after gate L6 closed (report 36). The owner's words, relayed: "Yes, prepare
   L7".
 - **Preparation only. Nothing here has run.** Each hosted step below needs its own go-ahead: the fresh backup, the
