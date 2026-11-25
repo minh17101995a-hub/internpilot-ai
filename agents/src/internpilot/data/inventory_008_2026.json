@@ -1,0 +1,38 @@
+{
+ "function_grants": [
+  [
+   "reject_candidate_document(p_document_id uuid, p_reason text)",
+   "anon",
+   false
+  ],
+  [
+   "reject_candidate_document(p_document_id uuid, p_reason text)",
+   "authenticated",
+   true
+  ],
+  [
+   "reject_candidate_document(p_document_id uuid, p_reason text)",
+   "service_role",
+   false
+  ]
+ ],
+ "functions": [
+  [
+   "reject_candidate_document(p_document_id uuid, p_reason text)",
+   "a2ac897fd12c1608d6ee956f3c332656",
+   true,
+   "search_path=public, pg_temp"
+  ]
+ ],
+ "policies": [
+  [
+   "storage",
+   "objects",
+   "owner_delete_unverified_objects",
+   "DELETE",
+   "authenticated",
+   "((bucket_id = ANY (ARRAY['candidate-originals'::text, 'application-receipts'::text])) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) AND is_owner() AND (EXISTS ( SELECT 1\n   FROM candidate_documents d\n  WHERE ((d.owner_id = ( SELECT auth.uid() AS uid)) AND (d.bucket_id = objects.bucket_id) AND (d.storage_key = objects.name) AND (d.status = ANY (ARRAY['pending'::text, 'failed'::text]))))))",
+   ""
+  ]
+ ]
+}

@@ -11,6 +11,9 @@
 -- P4.1 review (18 Nov 2026): event order by a sequence, history rows are never removed by a cascade (RESTRICT), the
 -- worker role cannot set `state` or re-point a row, owner-only moves are re-checked in the trigger, an idempotency key
 -- cannot be reused for a different change, and a delivery attempt must belong to its notification's owner.
+-- G-C3 revision (21 Nov 2026, P4.4): section 8 grants explicitly instead of relying on the project's default
+-- privileges, so 007 gives the same privileges on a legacy project, on a 2026-default project and after proposal
+-- 009; service_role's evaluation update gets the SELECT it needs on the row keys (docs/v2/17, section 2).
 --
 -- What it adds
 --   pipeline_transitions          the allowed state changes (generated from agents/src/internpilot/pipeline/state.py;
@@ -389,33 +392,91 @@ begin
     end if;
   end loop;
 end $$;
-revoke all on public.pipeline_transitions, public.opportunity_pipeline, public.opportunity_events, public.job_snapshots,
-  public.notification_attempts, public.candidate_screening_profiles from anon, authenticated;
-grant select on public.pipeline_transitions, public.opportunity_pipeline, public.opportunity_events, public.job_snapshots,
-  public.notification_attempts, public.candidate_screening_profiles to authenticated;
+-- Privileges are explicit and independent of the project's default privileges (G-C3 revision, 21 Nov 2026): revoke
+-- everything the defaults gave PUBLIC and the API roles (the legacy defaults give ALL, the 2026 defaults TRUNCATE,
+-- REFERENCES, TRIGGER and MAINTAIN, proposal 009 nothing), then grant exactly what is needed:
+--   authenticated  SELECT on the six tables (row-level security: owner rows; transitions are reference data)
+--   service_role   SELECT (owner_id, job_id), the keys an evaluation update reads, and UPDATE on the 11 evaluation
+--                  columns of opportunity_pipeline; nothing else
+--   functions      the five pipeline functions for authenticated and service_role; the trigger functions for nobody
+revoke all on table
+  public.pipeline_transitions, public.opportunity_pipeline, public.opportunity_events, public.job_snapshots,
+  public.notification_attempts, public.candidate_screening_profiles
+  from public, anon, authenticated, service_role;
 do $$
-declare t text;
+declare s regclass;
 begin
-  -- append-only tables: even the service role cannot rewrite or empty them
-  foreach t in array array['opportunity_events','job_snapshots','notification_attempts','candidate_screening_profiles'] loop
-    execute format('revoke update, delete, truncate on public.%I from service_role', t);
+  for s in select d.objid::regclass from pg_depend d join pg_class c on c.oid = d.objid and c.relkind = 'S'
+            where d.classid = 'pg_class'::regclass and d.deptype in ('a', 'i')
+              and d.refobjid = any(array['public.pipeline_transitions', 'public.opportunity_pipeline',
+                                         'public.opportunity_events', 'public.job_snapshots',
+                                         'public.notification_attempts', 'public.candidate_screening_profiles']::regclass[])
+  loop
+    execute format('revoke all on sequence %s from public, anon, authenticated, service_role', s);
   end loop;
-  -- the worker role writes plain evaluation fields only; rows are created by pipeline_register(), states change only
-  -- through pipeline_transition() (security definer), and a row is never deleted or re-pointed
-  revoke insert, update, delete, truncate on public.opportunity_pipeline from service_role;
-  grant update (score, eligibility, hard_conflict, evaluation_sha256, inputs_sha256, conditions, reasons, history_ref,
-                jd_read_attempts, document_attempts, jd_changed_since_cv) on public.opportunity_pipeline to service_role;
 end $$;
-revoke all on function public.opportunity_pipeline_guard() from public, anon, authenticated;
-revoke all on function public.notification_attempt_owner_check() from public, anon, authenticated;
+
+grant select on table
+  public.pipeline_transitions, public.opportunity_pipeline, public.opportunity_events, public.job_snapshots,
+  public.notification_attempts, public.candidate_screening_profiles
+  to authenticated;
+grant select (owner_id, job_id) on table public.opportunity_pipeline to service_role;
+grant update (score, eligibility, hard_conflict, evaluation_sha256, inputs_sha256, conditions, reasons, history_ref,
+              jd_read_attempts, document_attempts, jd_changed_since_cv) on table public.opportunity_pipeline to service_role;
+
+revoke all on function public.opportunity_pipeline_guard(), public.notification_attempt_owner_check()
+  from public, anon, authenticated, service_role;
+revoke all on function
+  public.pipeline_actor(), public.pipeline_register(uuid), public.pipeline_transition(uuid, text, jsonb, text),
+  public.pipeline_event(uuid, text, jsonb, text), public.save_screening_profile(jsonb, text)
+  from public, anon, authenticated, service_role;
+grant execute on function
+  public.pipeline_actor(), public.pipeline_register(uuid), public.pipeline_transition(uuid, text, jsonb, text),
+  public.pipeline_event(uuid, text, jsonb, text), public.save_screening_profile(jsonb, text)
+  to authenticated, service_role;
+
+-- Self-check of the effective privileges; any difference rolls the whole file back
 do $$
-declare f text;
+declare r text; t text; p text; bad text[] := '{}';
+  tprivs text[] := array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
 begin
-  foreach f in array array['public.pipeline_actor()', 'public.pipeline_register(uuid)', 'public.pipeline_transition(uuid, text, jsonb, text)',
-                           'public.pipeline_event(uuid, text, jsonb, text)', 'public.save_screening_profile(jsonb, text)'] loop
-    execute format('revoke all on function %s from public', f);
-    execute format('grant execute on function %s to authenticated, service_role', f);
+  if current_setting('server_version_num')::int >= 170000 then tprivs := tprivs || 'MAINTAIN'::text; end if;
+  foreach r in array array['public', 'anon', 'authenticated', 'service_role'] loop
+    foreach t in array array['pipeline_transitions', 'opportunity_pipeline', 'opportunity_events', 'job_snapshots',
+                             'notification_attempts', 'candidate_screening_profiles'] loop
+      foreach p in array tprivs loop
+        if has_table_privilege(r, 'public.' || t, p) <> (r = 'authenticated' and p = 'SELECT') then
+          bad := bad || format('%s %s on %s', r, p, t);
+        end if;
+      end loop;
+    end loop;
+    if r <> 'service_role' and has_any_column_privilege(r, 'public.opportunity_pipeline', 'INSERT, UPDATE, REFERENCES') then
+      bad := bad || format('%s holds column privileges on opportunity_pipeline', r);
+    end if;
+    if has_function_privilege(r, 'public.opportunity_pipeline_guard()', 'EXECUTE')
+       or has_function_privilege(r, 'public.notification_attempt_owner_check()', 'EXECUTE') then
+      bad := bad || format('%s can execute a 007 trigger function', r);
+    end if;
+    if has_function_privilege(r, 'public.pipeline_transition(uuid, text, jsonb, text)', 'EXECUTE')
+       <> (r in ('authenticated', 'service_role')) then
+      bad := bad || format('%s EXECUTE on pipeline_transition', r);
+    end if;
   end loop;
+  if (select array_agg(column_name::text order by column_name) from information_schema.column_privileges
+       where table_schema = 'public' and table_name = 'opportunity_pipeline' and grantee = 'service_role'
+         and privilege_type = 'SELECT')
+     is distinct from array['job_id', 'owner_id'] then
+    bad := bad || 'service_role SELECT on opportunity_pipeline is not exactly (job_id, owner_id)'::text;
+  end if;
+  if (select count(*) from information_schema.column_privileges
+       where table_schema = 'public' and table_name = 'opportunity_pipeline' and grantee = 'service_role'
+         and privilege_type = 'UPDATE') <> 11 then
+    bad := bad || 'service_role UPDATE on opportunity_pipeline is not exactly the 11 evaluation columns'::text;
+  end if;
+  if cardinality(bad) > 0 then
+    raise exception 'POSTCHECK_007_GRANTS: % difference(s): %', cardinality(bad), array_to_string(bad[1:10], '; ')
+      using errcode = '55000';
+  end if;
 end $$;
 
 -- ---------------------------------------------------------------------------------------------------------------

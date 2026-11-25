@@ -104,9 +104,10 @@ export async function confirmUpload(input: unknown): Promise<ActionResult> {
   try {
     const ctx = await requireOwner();
     const { document_id, sha256 } = markUploadedSchema.parse(input);
-    await db.markUploaded(ctx, document_id, sha256);
+    const checked = await db.verifyAndMarkUploaded(ctx, document_id, sha256); // the server reads the stored bytes back
     revalidatePath("/profile");
-    return { ok: true, message: "Upload recorded." };
+    if (!checked.ok) return { ok: false, code: "VALIDATION", message: checked.message };
+    return { ok: true, message: "Upload checked and recorded." };
   } catch (e) {
     return fail(e);
   }

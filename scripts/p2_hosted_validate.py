@@ -172,7 +172,10 @@ def phase_connect(env: dict[str, str], dsn: str) -> Any | None:
 
 def run_cli(args: list[str], cwd: Path) -> tuple[int, str]:
     try:
-        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=600, check=False, stdin=subprocess.DEVNULL)
+        from internpilot.targets import supabase_cli_env
+
+        r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=600, check=False, stdin=subprocess.DEVNULL,
+                           env=supabase_cli_env() if args[:1] == ["npx"] else None)
     except FileNotFoundError as e:
         return 127, str(e)
     out = (r.stdout or "") + (r.stderr or "")
@@ -311,7 +314,9 @@ def push_command(dsn: str, *, dry_run: bool) -> list[str]:
     """`supabase db push` against the pooler URL. The real push passes the CLI's documented `--yes` flag so the
     interactive 'Do you want to push these migrations?' prompt is answered affirmatively instead of defaulting to No
     in a non-TTY subprocess. Never `db reset`, `migration repair`, `--include-all` or any force option."""
-    cmd = ["npx", "supabase", "db", "push", "--db-url", dsn]
+    from internpilot.targets import SUPABASE_CLI  # pinned CLI version (P4.4 G-A)
+
+    cmd = ["npx", SUPABASE_CLI, "db", "push", "--db-url", dsn]
     cmd.append("--dry-run" if dry_run else "--yes")
     return cmd
 

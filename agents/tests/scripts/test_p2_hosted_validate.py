@@ -121,7 +121,7 @@ def failed(mod) -> list[str]:
 # ---- command shape -------------------------------------------------------------------------------------------------
 def test_real_push_uses_yes_flag_and_nothing_destructive(mod):
     cmd = mod.push_command(DSN, dry_run=False)
-    assert cmd[:4] == ["npx", "supabase", "db", "push"]
+    assert cmd[:4] == ["npx", "supabase@2.122.0", "db", "push"]                       # pinned CLI (P4.4 G-A), never "latest"
     assert "--yes" in cmd and "--dry-run" not in cmd
     assert "--db-url" in cmd and cmd[cmd.index("--db-url") + 1] == DSN
     forbidden = {

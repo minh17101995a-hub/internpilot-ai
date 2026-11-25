@@ -1,0 +1,286 @@
+{
+ "default_acl": [
+  [
+   "postgres",
+   "public",
+   "f",
+   "{postgres=X/postgres}"
+  ],
+  [
+   "postgres",
+   "public",
+   "r",
+   "{postgres=arwdDxtm/postgres,anon=Dxtm/postgres,authenticated=Dxtm/postgres,service_role=Dxtm/postgres}"
+  ],
+  [
+   "postgres",
+   "public",
+   "S",
+   "{postgres=rwU/postgres}"
+  ],
+  [
+   "postgres",
+   "storage",
+   "f",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "postgres",
+   "storage",
+   "r",
+   "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  ],
+  [
+   "postgres",
+   "storage",
+   "S",
+   "{postgres=rwU/postgres,anon=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}"
+  ],
+  [
+   "supabase_admin",
+   "extensions",
+   "f",
+   "{postgres=X*/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "extensions",
+   "r",
+   "{postgres=a*r*w*d*D*x*t*m*/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "extensions",
+   "S",
+   "{postgres=r*w*U*/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "graphql",
+   "f",
+   "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "graphql",
+   "r",
+   "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "graphql",
+   "S",
+   "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "graphql_public",
+   "f",
+   "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "graphql_public",
+   "r",
+   "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "graphql_public",
+   "S",
+   "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "public",
+   "f",
+   "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "public",
+   "r",
+   "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "public",
+   "S",
+   "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "realtime",
+   "f",
+   "{postgres=X/supabase_admin,dashboard_user=X/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "realtime",
+   "r",
+   "{postgres=a*r*wdDxtm/supabase_admin,dashboard_user=arwdDxtm/supabase_admin}"
+  ],
+  [
+   "supabase_admin",
+   "realtime",
+   "S",
+   "{postgres=rwU/supabase_admin,dashboard_user=rwU/supabase_admin}"
+  ],
+  [
+   "supabase_auth_admin",
+   "auth",
+   "f",
+   "{postgres=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}"
+  ],
+  [
+   "supabase_auth_admin",
+   "auth",
+   "r",
+   "{postgres=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}"
+  ],
+  [
+   "supabase_auth_admin",
+   "auth",
+   "S",
+   "{postgres=rwU/supabase_auth_admin,dashboard_user=rwU/supabase_auth_admin}"
+  ]
+ ],
+ "exposures_after_baseline": [
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on agent_runs",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on agent_runs",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on agent_runs",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on app_owner",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on app_owner",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on app_owner",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on application_packages",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on application_packages",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on application_packages",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on applications",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on applications",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on applications",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER'] on approvals",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER'] on approvals",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER'] on approvals",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER'] on audit_events",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER'] on audit_events",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER'] on audit_events",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on candidate_documents",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on candidate_documents",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on candidate_documents",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on candidate_profiles",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on candidate_profiles",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on candidate_profiles",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on confirmed_prior_applications",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on evidence_fact_origin_exceptions",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on evidence_fact_reviews",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on evidence_facts",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on evidence_facts",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on evidence_facts",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on execution_permissions",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on execution_permissions",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on execution_permissions",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on import_batches",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on job_evaluations",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on job_evaluations",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on job_evaluations",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on job_sources",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on job_sources",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on job_sources",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on jobs",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on jobs",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on jobs",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on notifications",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on notifications",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on notifications",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on prior_opportunities",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on prior_opportunity_events",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on resume_versions",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on resume_versions",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on resume_versions",
+  "anon has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on work_items",
+  "authenticated has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on work_items",
+  "service_role has ['MAINTAIN', 'REFERENCES', 'TRIGGER', 'TRUNCATE'] on work_items",
+  "anon can execute SECURITY DEFINER is_owner()"
+ ],
+ "measured": {
+  "g_c1_snapshot": "bootstrap-marker_20261120T145652Z.json",
+  "g_c2_evidence": "baseline_20261121T081856Z.json"
+ },
+ "public_schema_privileges": {
+  "anon": [
+   "USAGE"
+  ],
+  "authenticated": [
+   "USAGE"
+  ],
+  "public": [
+   "USAGE"
+  ],
+  "service_role": [
+   "USAGE"
+  ]
+ },
+ "role_columns": [
+  "rolname",
+  "rolsuper",
+  "rolinherit",
+  "rolcreaterole",
+  "rolcreatedb",
+  "rolcanlogin",
+  "rolreplication",
+  "rolbypassrls"
+ ],
+ "roles": [
+  [
+   "anon",
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   "authenticated",
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  [
+   "authenticator",
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false
+  ],
+  [
+   "postgres",
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  [
+   "service_role",
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true
+  ]
+ ],
+ "source": "Staging project (2026 defaults), read-only measurements: default privileges and roles from the G-C1 after-commit snapshot (unchanged by G-C2, whole-database check 58); exposures and public schema privileges from the G-C2 execute evidence. No credential, project ref or candidate data."
+}

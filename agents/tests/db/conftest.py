@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 import psycopg
+import psycopg.sql
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
@@ -96,7 +97,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):  # noqa: ARG0
     """Always show which PostgreSQL server ran the DB tests, even under -q (the fixture's print is captured otherwise)."""
     if HARNESS_INFO.get("line"):
         terminalreporter.write_line(HARNESS_INFO["line"])
-    elif not os.environ.get("INTERNPILOT_HOSTED_DSN"):
+    elif not (os.environ.get("INTERNPILOT_STAGING_ENV") or os.environ.get("INTERNPILOT_HOSTED_DSN")):
         terminalreporter.write_line("[internpilot pg harness] no local PostgreSQL cluster was started (DB tests skipped or not selected)")
 
 
@@ -107,11 +108,25 @@ def _free_port() -> int:
 
 
 @pytest.fixture(scope="session")
-def pg_dsn():
-    hosted = os.environ.get("INTERNPILOT_HOSTED_DSN")
-    if hosted:
-        # Hosted mode: migrations were applied by the Supabase CLI; every test still runs in a rolled-back transaction.
-        yield hosted
+def pg_dsn(request):
+    target = getattr(request.config, "_internpilot_staging_target", None)  # resolved (or refused) at session start
+    if target is not None:
+        # Hosted mode: only the approved disposable staging project, recognised by its marker on the database itself.
+        # Migrations were applied by the Supabase CLI; every test still runs in a rolled-back transaction.
+        from internpilot.targets import (
+            TargetRefused,
+            assert_connected_as,
+            verify_staging_connection,
+        )
+
+        with psycopg.connect(target.dsn, autocommit=True) as c:
+            try:
+                assert_connected_as(c, target)
+                verify_staging_connection(c, target, expect="marked")
+            except TargetRefused as e:
+                pytest.exit(f"REFUSED: {e}", returncode=4)
+        HARNESS_INFO["line"] = f"[internpilot pg harness] hosted staging mode: {target.label()}"
+        yield target.dsn
         return
     pg_bin = _find_pg_bin()
     if pg_bin is None:
@@ -149,9 +164,19 @@ def pg_dsn():
             HARNESS_INFO["line"] = f"[internpilot pg harness] binaries {pg_bin} → server {ver[0]}"
             print("\n" + HARNESS_INFO["line"])  # visible with -s; also reported in the terminal summary without -s
             assert ver[1] >= MIN_PG_MAJOR * 10000, f"test server {ver[0]} is older than PostgreSQL {MIN_PG_MAJOR}"
-            c.execute(STUB.read_text())
+            # P4.4 G-C0: INTERNPILOT_STUB_PROFILE=2026 reproduces a 2026 Supabase project (API roles get only
+            # TRUNCATE/REFERENCES/TRIGGER/MAINTAIN on new tables); INTERNPILOT_AFTER_MIGRATIONS applies extra SQL files
+            # (e.g. the least-privilege proposal) after 001-006. Defaults: the legacy profile, nothing extra.
+            profile = os.environ.get("INTERNPILOT_STUB_PROFILE", "legacy")
+            from internpilot.rehearsal import stub_sql
+
+            c.execute(stub_sql(profile, ver[1]) if profile != "legacy" else STUB.read_text())
             for m in MIGRATIONS:
                 c.execute(m.read_text())
+            for extra in filter(None, os.environ.get("INTERNPILOT_AFTER_MIGRATIONS", "").split(os.pathsep)):
+                c.execute((REPO / extra).read_text())
+            HARNESS_INFO["line"] += f" · stub profile {profile}" + (f" · after: {os.environ['INTERNPILOT_AFTER_MIGRATIONS']}"
+                                                                    if os.environ.get("INTERNPILOT_AFTER_MIGRATIONS") else "")
         yield dsn
     finally:
         subprocess.run(
@@ -198,6 +223,17 @@ class Actors:
 
     def as_superuser(self):
         self.conn.execute("reset role")
+
+    def peek(self, sql, params=None):
+        """Read one row as the table owner, then return to the current role (the JWT claim is a transaction setting
+        and survives). For assertions on tables the browser role cannot read under least privilege (proposal 009):
+        application_packages, applications and approvals are written by owner functions and never read by the web."""
+        role = self.conn.execute("select current_user").fetchone()[0]
+        self.conn.execute("reset role")
+        try:
+            return self.conn.execute(sql, params).fetchone()
+        finally:
+            self.conn.execute(psycopg.sql.SQL("set local role {}").format(psycopg.sql.Identifier(role)))
 
 
 @pytest.fixture()

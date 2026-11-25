@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 
 from internpilot.history.manifest import (
@@ -26,14 +25,18 @@ from internpilot.history.manifest import (
     verify_files,
 )
 from internpilot.privacy import PrivatePathError, private_path
+from internpilot.targets import TargetRefused, assert_local_connection, resolve_local
 
 REPO = Path(__file__).resolve().parents[4]
-LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
 def is_local_dsn(dsn: str) -> bool:
-    hosts = re.findall(r"(?:host=|@)([^\s:/@]+)", dsn)
-    return bool(hosts) and all(h in LOCAL_HOSTS for h in hosts)
+    """True only when libpq would connect to this machine (host, hostaddr, PGHOST and multi-host forms considered).
+    The open connection is checked again before any write (`assert_local_connection`)."""
+    try:
+        return resolve_local(dsn).identity.kind == "local"
+    except TargetRefused:
+        return False
 
 
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
@@ -83,6 +86,11 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         import psycopg
 
         with psycopg.connect(a.dsn) as conn:
+            try:
+                assert_local_connection(conn)      # the server's own answer, not only the connection string
+            except TargetRefused as e:
+                print(f"REFUSED: {e}")
+                return 2
             owner = conn.execute("select owner_id from public.app_owner limit 1").fetchone()
             if owner is None:
                 print("REFUSED: app_owner is empty")

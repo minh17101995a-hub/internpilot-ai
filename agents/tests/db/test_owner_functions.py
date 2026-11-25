@@ -1,6 +1,8 @@
 from conftest import expect_error
 from test_gaps_closed import H, approve, seed
 
+from internpilot.privileges import grant_model
+
 
 def test_profile_versions_and_eligibility_attestation(actors):
     c = actors.conn
@@ -106,7 +108,8 @@ def test_job_source_validation(actors):
         c,
         "insert into public.job_sources(owner_id, provider, site_token, enabled) values (%s,'lever','ok-token',true)",
         (actors.A,),
-        contains="row-level security",
+        # legacy grants: the insert policy refuses an enabled source; 2026 defaults or proposal 009: no INSERT privilege
+        contains="row-level security" if grant_model(c) == "legacy" else "permission denied for table job_sources",
     )
 
 
@@ -181,19 +184,17 @@ def test_approve_happy_path_and_refusals(actors):
     res = approve(actors, s)
     c = actors.conn
     assert (
-        c.execute(
-            "select status from public.application_packages where id=%s", (s["pkid"],)
-        ).fetchone()[0]
+        actors.peek("select status from public.application_packages where id=%s", (s["pkid"],))[0]
         == "approved"
     )
-    assert c.execute(
+    assert actors.peek(
         "select state, approval_id::text, execution_mode from public.applications where id=%s",
         (s["aid"],),
-    ).fetchone() == ("approved", res["approval_id"], "assisted")
-    assert c.execute(
+    ) == ("approved", res["approval_id"], "assisted")
+    assert actors.peek(
         "select decision, package_sha256, cv_sha256, answers_sha256, execution_mode, package_version from public.approvals where id=%s",
         (res["approval_id"],),
-    ).fetchone() == ("approved", s["pkg_hash"], H("a"), H("b"), "assisted", 1)
+    ) == ("approved", s["pkg_hash"], H("a"), H("b"), "assisted", 1)
     # second approval of same package refused; no execute_application work item was created
     expect_error(
         c,
@@ -218,14 +219,13 @@ def test_reject_and_revision(actors):
     ).fetchone()[0]
     assert res["next_version"] == 2
     assert (
-        c.execute(
-            "select status from public.application_packages where id=%s", (s["pkid"],)
-        ).fetchone()[0]
+        actors.peek("select status from public.application_packages where id=%s", (s["pkid"],))[0]
         == "revision_requested"
     )
-    assert c.execute(
-        "select state, approval_id, package_id from public.applications where id=%s", (s["aid"],)
-    ).fetchone() == ("cv_ready", None, None)
+    assert actors.peek(
+        "select state, approval_id, package_id from public.applications where id=%s",
+        (s["aid"],),
+    ) == ("cv_ready", None, None)
     assert c.execute("select kind, payload->>'job_id' from public.work_items").fetchone() == (
         "tailor_package",
         str(s["jid"]),
@@ -245,13 +245,11 @@ def test_reject_terminal(actors):
     actors.as_user(actors.A)
     c.execute("select public.reject_package(%s, 'Not a fit')", (s["pkid"],))
     assert (
-        c.execute(
-            "select status from public.application_packages where id=%s", (s["pkid"],)
-        ).fetchone()[0]
+        actors.peek("select status from public.application_packages where id=%s", (s["pkid"],))[0]
         == "rejected"
     )
     assert (
-        c.execute("select state from public.applications where id=%s", (s["aid"],)).fetchone()[0]
+        actors.peek("select state from public.applications where id=%s", (s["aid"],))[0]
         == "rejected"
     )
     assert c.execute("select count(*) from public.work_items").fetchone()[0] == 0
@@ -281,17 +279,17 @@ def test_receipt_confirmation_requires_evidence(actors):
         (s["aid"],),
     )
     assert (
-        c.execute("select state from public.applications where id=%s", (s["aid"],)).fetchone()[0]
+        actors.peek("select state from public.applications where id=%s", (s["aid"],))[0]
         == "needs_verification"
     )
     c.execute(
         "select public.confirm_application_receipt(%s,'applied','ACME-REF-123',null,null)",
         (s["aid"],),
     )
-    assert c.execute(
+    assert actors.peek(
         "select state, confirmation_reference, confirmed_at is not null from public.applications where id=%s",
         (s["aid"],),
-    ).fetchone() == ("applied", "ACME-REF-123", True)
+    ) == ("applied", "ACME-REF-123", True)
 
 
 def test_log_owner_event_allowlist(actors):

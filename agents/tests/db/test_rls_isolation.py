@@ -1,5 +1,7 @@
 from conftest import expect_error
 
+from internpilot.privileges import grant_model
+
 
 def test_owner_function_requires_jwt(actors):
     expect_error(
@@ -40,7 +42,10 @@ def test_rls_isolation(actors):
         contains="row-level security",
     )
     actors.as_user(None)
-    assert c.execute("select count(*) from public.candidate_profiles").fetchone()[0] == 0
+    if grant_model(c) == "legacy":   # anon holds SELECT through the legacy default; RLS returns no row
+        assert c.execute("select count(*) from public.candidate_profiles").fetchone()[0] == 0
+    else:                            # 2026 defaults or proposal 009: anon holds no privilege at all
+        expect_error(c, "select count(*) from public.candidate_profiles", contains="permission denied")
 
 
 def test_browser_cannot_write_profiles_or_sensitive_columns_directly(actors):
@@ -97,6 +102,7 @@ def test_browser_cannot_write_profiles_or_sensitive_columns_directly(actors):
 
 def test_browser_cannot_touch_privileged_tables(actors):
     c = actors.conn
+    model = grant_model(c)
     actors.as_user(actors.A)
     for sql in (
         "insert into public.approvals(owner_id, package_id, decision, package_sha256, answers_sha256, cv_sha256, approved_by) values (%s, gen_random_uuid(), 'rejected', repeat('a',64), repeat('a',64), repeat('a',64), %s)",
@@ -105,6 +111,12 @@ def test_browser_cannot_touch_privileged_tables(actors):
         "insert into public.jobs(owner_id, source_id, external_job_id, canonical_key, employer, title, original_url) values (%s, gen_random_uuid(), 'x', 'x', 'E', 'T', 'https://e.org/x')",
     ):
         msg = expect_error(c, sql, (actors.A, actors.A) if sql.count("%s") == 2 else (actors.A,))
-        assert "row-level security" in msg or "PACKAGE_NOT_FOUND" in msg, msg
-    assert c.execute("update public.applications set state='applied'").rowcount == 0
+        if model == "legacy":   # broad default grants: row-level security (or the bind trigger) is what refuses
+            assert "row-level security" in msg or "PACKAGE_NOT_FOUND" in msg, msg
+        else:                   # 2026 defaults or proposal 009: the role holds no INSERT privilege at all
+            assert "permission denied for table" in msg, msg
+    if model == "legacy":
+        assert c.execute("update public.applications set state='applied'").rowcount == 0   # RLS filters every row
+    else:
+        expect_error(c, "update public.applications set state='applied'", contains="permission denied")
     expect_error(c, "delete from public.audit_events", contains="permission denied")
