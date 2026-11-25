@@ -703,3 +703,15 @@ reference state.
   out.
 - **The encrypted copy** is reported by the owner, not yet verified.
 - **The practice backup does not count for the 009 push.** Report 33, section 15, has the details.
+
+### 15.17 Gate L4 done; the A/B decision taken again (25 Nov 2026)
+
+At the owner's "Yes, start L4". Report 34 has the details.
+- **The model:** built from L3's reference state, it is the live picture digest for digest, and the rehearsal on it
+  passes 113 of 113.
+- **009's plan** equals L3's: 597 grants to 86, the same 511 revoked, none granted.
+- **The rollback of 009 for this project** is identical from the records and from the model (`cad47371c6e9aee6…`). On the
+  model it restores the recorded picture exactly.
+- **The profile `legacy-functions`** gives the same grants without copying them.
+- **All five conditions of section 5 hold.** The recommendation is **B**.
+- **Before L6:** the owner's decision on the probe fix.
