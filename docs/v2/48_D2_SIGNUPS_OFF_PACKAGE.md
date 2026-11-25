@@ -234,7 +234,39 @@ These are today's labels as best I can state them; the dashboard's wording may d
 
 ## 8. Next
 
-1. The P4.4 session's review.
+1. The P4.4 session's review: done, correct as written (section 9).
 2. The owner's approval of D2, step 1.
 3. After the owner's run: the record, from the trace files.
 4. Step 2, the Site URL and redirect URLs, with D3's package, after the owner's choice of approach B or A.
+
+## 9. The P4.4 session's review (26 Nov 2026)
+
+**The verdict** on `12d239c` (D1's run and scans, report 47 section 11) and `391de1d` (this report), relayed: correct
+as written, nothing to change.
+
+**What the reviewer checked,** offline:
+- **D1's record:** the run table matches the logs it read (the tree, the versions, 477 packages, the checks and 102
+  tests, `build exit 0`). Both scans agree that nothing is served:
+  - the public canaries are in the browser chunk only;
+  - the server canaries are nowhere;
+  - the exercise names are not served;
+  - the live ref: 0.
+
+  The served counts differ only by definition: the 21 + 216 of report 47 count more of the prerendered documents'
+  extensions than its 111.
+- **This report's blocks:** two, with identical Python except the label. Both compile, and neither has `!` or `#`.
+  The heredoc is quoted (`'PY'`), so nothing expands. `getpass` reads `/dev/tty`, so the heredoc on standard input
+  does not interfere.
+- **The helpers,** imported from the export with `-I -B`:
+  - `key_kind()` gives publishable, secret, legacy and unknown for `sb_publishable_…`, `sb_secret_…`, a JWT and junk;
+  - `identify()` parses the pooler form, and the export is still byte-identical afterwards;
+  - the fingerprint gate (the ref, its identity, live-connect's `approved_identity`) is the method it validated with a
+    control on 25 Nov.
+- **The design:** the ref and the key at hidden prompts; the ref proven to be the live project before the key is
+  asked for; one GET to the project's own host, no redirect, 20 seconds; only the status, `disable_signup` and the
+  anonymous flag printed and traced.
+- **The dashboard labels** are stated with their caveat. The owner checks the ref's first four characters before the
+  toggle.
+
+**Nothing changed** in the steps. Next, the owner runs step A and pastes its lines, then steps B and C. The P4.4
+session reads the trace files in `live_evidence` itself.
