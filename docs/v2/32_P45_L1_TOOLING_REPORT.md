@@ -482,7 +482,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
 | L4 | me, offline | **done** on 25 Nov at the owner's "Yes, start L4" (report 34): the model is the live picture, 113 of 113 on it; recommendation B; confirmed by the P4.4 session from its own copy (report 34, section 12) |
 | L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov. The practice run passed (report 33, section 15): dump 19 of 19 with the shared snapshot, restore test 12 of 12; the encrypted copy reported, not verified. The real backup on the day of 009 needs its own go-ahead |
-| L6 009 | the owner | the probe fix is in `598de23` (section 18), for the P4.4 session's check; the L6 commands when the owner asks for them; the real backup that day (report 33); a dry run on its own go-ahead, whose rollback should be `cad47371c6e9aee6…` (report 34, section 6); then "EXECUTE 009 ON LIVE"; then the look at the app |
+| L6 009 | the owner | the probe fix in `598de23`, checked by the P4.4 session (no blocking finding); the L6 command package is report 35, prepared on 25 Nov for the P4.4 session's review: the fresh backup that day, the dry run, the rollback's checksum `cad47371c6e9aee6…`, "EXECUTE 009 ON LIVE", the validation, the look at the app; each its own go-ahead |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
 

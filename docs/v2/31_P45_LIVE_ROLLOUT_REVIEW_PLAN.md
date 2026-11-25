@@ -736,3 +736,17 @@ At the owner's "Yes, fix it", in the code commit `598de23` (report 32, section 1
 
 It changes `privprobe.py`, a P4.4 module. `targets.py`, the migrations, the release records and every P4.4 test are
 untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
+
+### 15.20 The probe fix checked; the L6 package prepared (25 Nov 2026)
+
+- **The P4.4 session checked the probe fix** (`598de23`): no blocking finding; its verdict READY FOR L6, for
+  preparation.
+- **At the owner's approval, report 35 holds the L6 command package**, all from that one export:
+  - the fresh backup and its restore test, on the push day after the last data change;
+  - 009's dry run (47 checks, exactly 009 pending, the plan 597 to 86);
+  - the rollback's checksum (`cad47371c6e9aee6…`, and a stop if it differs);
+  - the execution with "EXECUTE 009 ON LIVE" (112 checks);
+  - the validation (30);
+  - the owner's look at the web app (section 8.1);
+  - acceptance and recovery.
+- **Nothing in it has run.** Each hosted step needs its own go-ahead.
