@@ -1,6 +1,8 @@
 # 46 · Gate S4: the merge of pull request #1 — the owner's command package (prepared; not run)
 
 25 Nov 2026 · plan 43, section 3, gate S4.
+- **Run by the owner on 25 Nov 2026:** pull request #1 is merged into `internpilot-v2` as a merge commit,
+  `8cf8985897c10668d470a14331424adcc2fa3dd1` (section 9).
 - **Prepared** at the owner's approval, relayed: "Yes, prepare S4". **Preparation only:** nothing here has run, and
   the side session contacted nothing: no fetch, no push, no `gh`.
 - **Reviewed by the P4.4 session** (section 8), with a dry run of its git parts against a throwaway bare
@@ -219,3 +221,23 @@ change". It agrees with option A, and with the merge commit with `--match-head-c
 
 **Nothing changed** in the steps. Until S4 is over, nothing pushes `p44/gate-d-tooling` (section 2). The owner runs
 step 1 first; step 2 needs their own go-ahead.
+
+## 9. Executed on 25 Nov 2026
+
+**S4 is done:** the owner merged pull request #1 into `internpilot-v2` as a merge commit. From the owner's pastes and
+the app's status of the pull request:
+
+| Step | Result |
+|---|---|
+| 1 | `internpilot-v2 is still the base`; `the branch on GitHub is the scanned head`. Pull request #1: open, a draft, mergeable, merge state `clean`, 130 commits. The merge state read `clean` while it was still a draft, not `draft` as section 4 expected; it allowed either. The head column printed one character short, run into the next column: a copying artefact of the terminal. The full-SHA `ls-remote` test had matched, and `--match-head-commit` enforced the head |
+| 2 | 2a: the draft marked ready. 2b: `open`, `false`, `true`, `clean`, `130`, the scanned head, `internpilot-v2`. 2c: `gh pr merge 1 --merge --match-head-commit` with the scanned SHA printed "✓ Merged pull request <owner>/internpilot-ai#1 (…)" |
+| 3 | `internpilot-v2` is `8cf8985897c10668d470a14331424adcc2fa3dd1`, with the parents `9f35ce517e8be71fa7493f9ccb3e0d77588159d6` and `44fc2120fc06cafc2144240157cee006e98bed49`, in that order. Pull request #1: `closed`, merged `true`, merge commit `8cf8985897c10668d470a14331424adcc2fa3dd1`. The compare from `9f35ce5`: ahead 131, behind 0. Every scanned commit keeps its SHA |
+
+- **Kept:** the head branch `p44/gate-d-tooling` on GitHub. The app shows the pull request merged, with no checks;
+  automatic fixing, merging and archiving are off.
+- **Unchanged on the Mac:** local `main`, `integration/internpilot-v2-sanitized` and the local copy of
+  `origin/internpilot-v2` still point at `9f35ce5`, since nothing was fetched. Updating them is S5, the owner's
+  decision.
+- **The record commits:** the local branch holds `ef9c153`, `e9e8236`, `c2b6362` and this record after `44fc212`.
+  With `44fc212` now in `internpilot-v2`, a later pull request from this branch would show only them. Their push is
+  its own decision, with its own scan.
