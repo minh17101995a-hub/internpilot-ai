@@ -881,3 +881,11 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   - report 41 is the completion report.
 - **The owner's one decision:** whether to retire the live password file, which was kept (report 41, section 5).
 - **Nothing hosted ran,** and nothing was pushed.
+
+### 15.31 L9 reviewed (25 Nov 2026)
+
+- **The P4.4 session reviewed report 40, the release record's commit (`740bf72`) and report 41** (`df2a54f`): correct
+  as written, nothing to change (report 41, section 9). Among its checks: the release tests from an archive, the old
+  record failing exactly the changed test, and report 41's `retire` lines run in a pseudo-terminal on a made-up
+  repository under its offline guard.
+- **The owner's one decision,** to retire the live password file or keep it, is with them. Nothing hosted ran.

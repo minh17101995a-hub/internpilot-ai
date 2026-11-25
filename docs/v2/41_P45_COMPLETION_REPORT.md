@@ -9,6 +9,7 @@
   in L9, and the owner's own to run.
 - **Nothing was pushed, deployed or automated.** `SUBMISSION_MODE` stays `disabled`. I never contacted the live
   project or any hosted service.
+- **Reviewed by the P4.4 session** (section 9): correct as written; nothing changed.
 
 ## 1. In short
 
@@ -176,3 +177,32 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" retire --repo-ro
 - **The live folder** `private/internpilot2/live/`: names, modes and times only.
 - **No connection** from my side to the live project or to any hosted service.
 - **The full live ref** is not in this report.
+
+## 9. The P4.4 session's review (25 Nov 2026)
+
+**The verdict** on `a65de8c` (report 40), `740bf72` (the release record and its test) and `df2a54f` (this report and
+the notes), relayed: "correct as written, nothing to change."
+
+**What the reviewer checked**, by its own account:
+- **Report 40:** all 12 record names exist in the evidence folder; every checksum (`3bbf17a6…`, `4c307ffc…`,
+  `a2ac897f…`) matches; the times, the counts and section 3's table agree with the records.
+- **`740bf72`:**
+  - the nine status texts are as decided;
+  - from an archive of `df2a54f`, `test_p44_release.py` gives 46 passed. Against the old record (`40873e0`'s), the
+    same file fails exactly the changed test;
+  - nothing reads the status as a condition: `release.py` never reads it, and the tool's "status" references are
+    document statuses and an HTTP status;
+  - the whole-suite total (1170 passed, 35 skipped) is my run; the reviewer ran only the release tests.
+- **This report:**
+  - its two record names exist; `live.env` is mode 600, last changed at 09:45 (names, modes and times only);
+  - the retire code matches section 5's expected lines word for word, and writes its record before it removes the
+    file;
+  - it ran section 5's three blocks exactly as written, each in a real pseudo-terminal (`zsh -f`), on a copy of its
+    made-up repository, under its offline guard. The dry run printed "would remove … would keep … (dry run; …)" and
+    removed nothing. The removal asked for the ref at the tool's prompt, removed only the made-up `live.env`, kept
+    the rest, and filed `live-retired_<time>.json`;
+  - the real live folder is untouched, and the export is still byte-identical to `598de23`.
+- **The other documents:** the operations notes, plan 31's addendum 15.30, report 32 and the index are accurate.
+
+**Nothing changed** after the review. The owner's one decision, to retire the live password file or keep it, is
+with them.

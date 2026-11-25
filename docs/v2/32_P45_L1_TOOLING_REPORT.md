@@ -485,7 +485,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L6 009 | the owner | **done** on 25 Nov, by its evidence: 009 is applied on the live project (report 36). The commands were report 35 revision 2; the counts as expected (19 and 12, 48, 114, 30); the owner's look at the app, with its trace |
 | L7 007 | the owner | **done** on 25 Nov, by its evidence: 007 is applied on the live project (report 38). The commands were report 37; the counts as predicted (28, 32, 114, 63); the encrypted copy by option C, a deviation from report 33 (report 38, section 2) |
 | L8 008 | the owner | **done** on 25 Nov, by its evidence: 008 is applied on the live project (report 40). The commands were report 39; the counts as predicted (36, 98, 38), the preflight 29 because it ran without its backup record; the encrypted copy by option C |
-| L9 | me, offline; the owner for `retire` | prepared on 25 Nov at the owner's approval, for the P4.4 session's review: the release record and its test (`740bf72`), the operations notes, the completion report (report 41). The owner decides whether to retire the live password file (report 41, section 5) |
+| L9 | me, offline; the owner for `retire` | prepared on 25 Nov at the owner's approval and reviewed by the P4.4 session (correct as written; report 41, section 9): the release record and its test (`740bf72`), the operations notes, the completion report (report 41). The owner decides whether to retire the live password file (report 41, section 5) |
 
 ## 13. Not authorised and not done
 
