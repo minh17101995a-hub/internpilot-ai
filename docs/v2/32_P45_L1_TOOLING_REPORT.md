@@ -1,6 +1,7 @@
 # 32 · P4.5 gate L1: tooling for the live rollout — offline report
 
-24-25 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `79aeb9d`, the last of nineteen from `1bd0cfc`; this
+24-25 Nov 2026 · local branch `p44/gate-d-tooling`. Code commit `598de23`, the last of twenty from `1bd0cfc` (the probe
+fix of section 18; the tools of sections 1 to 17 are those of `79aeb9d`); this
 report is in the docs commits that follow. My work was offline only: no connection was opened to the live project
 or to any Supabase project. The one outside contact is the pinned CLI's own lookup of its latest version on GitHub
 (section 13). The first contact with the live project was the owner's gate L2, one read-only transaction (section
@@ -23,6 +24,8 @@ WAITS FOR THE DAY OF THE 009 PUSH.**
 - The owner ran L3 on 25 Nov. Its second run passed 23 of 23 checks and wrote the reference state for 009, which
   belongs to the bound fingerprint (section 17). That also proves the binding of L2. The first run's failure was
   most likely the owner's Ctrl-C, recorded as a database error (section 17.4).
+- The probe fix the owner approved before L6 is in the code commit `598de23` (section 18), for the P4.4 session's
+  check. No L6 command is prepared.
 
 *This report was first committed at `cd06054` for the code commit `ba9b9f3`. It was revised the same day for the
 early review of the first commit (section 5, rows 10 to 15), for the review that is now pending, and for the owner's
@@ -71,7 +74,7 @@ offline tooling of the plan's section 9.
 | Backup helpers | Built: the dump, its record, the restore test, the check of the owner's copy of the stored files | `scripts/live_backup.py` |
 | The app in use against the 009 matrix | Built, and required by the 009 phase itself | `scripts/live_app_check.py` |
 | Tests | 117 new tests in six files | `agents/tests/test_p45_*.py`, `agents/tests/db/test_p45_*.py` |
-| Not changed | Confirmed by git: from `77b2da1` to the code commit, 13 code and test files were added and none that existed was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were | |
+| Not changed | Confirmed by git: from `77b2da1` to `79aeb9d`, 13 code and test files were added and none that existed was modified. The three migration files and their pins, `targets.py`, the staging tools and `supabase/migrations` are as they were. **That held until the probe fix of section 18** (`598de23`): it modifies `agents/src/internpilot/privprobe.py`, a P4.4 module that `staging_validate` also uses. `targets.py`, the migrations and their pins, the release records and every P4.4 test are still untouched | |
 
 ## 3. The commands
 
@@ -479,7 +482,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
 | L4 | me, offline | **done** on 25 Nov at the owner's "Yes, start L4" (report 34): the model is the live picture, 113 of 113 on it; recommendation B; confirmed by the P4.4 session from its own copy (report 34, section 12) |
 | L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov. The practice run passed (report 33, section 15): dump 19 of 19 with the shared snapshot, restore test 12 of 12; the encrypted copy reported, not verified. The real backup on the day of 009 needs its own go-ahead |
-| L6 009 | the owner | first, the owner's decision on the probe fix (section 17.4; scope in report 34, section 9); the real backup that day (report 33); a dry run on its own go-ahead, whose rollback should be `cad47371c6e9aee6…` (report 34, section 6); then "EXECUTE 009 ON LIVE"; then the look at the app |
+| L6 009 | the owner | the probe fix is in `598de23` (section 18), for the P4.4 session's check; the L6 commands when the owner asks for them; the real backup that day (report 33); a dry run on its own go-ahead, whose rollback should be `cad47371c6e9aee6…` (report 34, section 6); then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
 | L9 | me, offline; the owner for `retire` | the close-out |
 
@@ -958,7 +961,7 @@ failed: another command is already in progress". It came during the probe of `se
 - **What it means.** The read-only run changed nothing and wrote no reference state. For the backup: `dump` makes far
   fewer round trips, and an interrupted dump leaves a folder that is not a backup. It records the stop the same way,
   so the plan says not to press Ctrl-C during the silent phases.
-- **A proposal, not done.** It needs the owner's decision, and a new code commit with the reviewer's check:
+- **A proposal, done since** in `598de23`, at the owner's "Yes, fix it" (section 18). As proposed:
   - the probe's clean-up should no longer replace a stop or a connection error, so the record says what happened;
   - the probes should print a line per role, so a long silence does not invite a Ctrl-C.
 - **When: before L6, not L5** (the P4.4 session's review of report 33). 009's dry run and its post-checks rely on
@@ -972,3 +975,70 @@ failed: another command is already in progress". It came during the probe of `se
   not started. The plan is report 33. The P4.4 session checked it on 25 Nov: correct and complete, with three small
   additions (report 33, section 13). It goes to the owner with them. Nothing of it has run.
 - **L4**, the model on the reference state, waits for the owner's approval.
+
+## 18. The probe fix, before L6 (25 Nov 2026)
+
+**At the owner's "Yes, fix it"** (relayed by the P4.4 session): report 34, section 9, items 1 to 5. **Code commit
+`598de23`**, on top of `d10a788`, with no history rewritten. Its export is `build/p45-live-tools/598de23`,
+byte-identical (503 files). Offline only; nothing was hosted, and nothing under `private/` was written. **No L6
+command is prepared** until the owner asks for them.
+
+### 18.1 What changed
+
+| Item | Where | What |
+|---|---|---|
+| 1. A stop is recorded as a stop | `agents/src/internpilot/privprobe.py`: `_Session.allowed()`, and the outer clean-up of `probe()` and `_probe_read_only()` | No more roll-back in a `finally` block. With an exception in flight (Ctrl-C, a closing terminal, a lost connection), a failing `ROLLBACK TO SAVEPOINT` is dropped and the original is raised again. Without one, a failing clean-up is raised, as before |
+| 2. Only the server's answer counts | `privprobe.py`: `_not_an_answer()` | An error without a SQLSTATE (the client's own), or of the classes 08, 53, 57, 58 or XX (connection, resources, a cancel or shutdown, system, internal), is raised and never read as "allowed" or "refused" |
+| 3. Progress | `privprobe.PROGRESS`, off by default; `live_rollout.main` turns it on | A line per role and kind of object, for example "probing as anon, read-only: 28 tables and views". The staging tools' output is unchanged |
+| 4. Tests | `agents/tests/test_p45_privprobe_stops.py` (14); `agents/tests/db/test_p45_probe_interrupt.py` (4) | Section 18.2 |
+| 5. Wording | `scripts/live_rollout.py`, the revert's dry run | "not settled yet: another session of this role is busy. If an earlier run of revert-NNN has an unknown outcome, that session could still commit it." It no longer speaks of an earlier revert as if there were one |
+
+- **L1's rule "no file that existed was modified in code" ends here** (section 2). `privprobe.py` is a P4.4 module
+  that `staging_validate` also uses.
+- **Still untouched:** `targets.py`, the migrations and their pins, the release records and every P4.4 test (`git
+  diff` against `d10a788` lists none of them).
+- **Every P4.4 test behaves as before.** The one P4.4 test among the 20 known failures fails exactly as at the
+  plan's commit (section 18.3).
+
+### 18.2 The tests
+
+- **14 unit tests, with a fake connection:**
+  - six kinds of non-answer (client-side, admin shutdown, query canceled, connection failure, out of memory,
+    internal error) are raised;
+  - the server's answers are read as before (a denial is "refused", an error after the check "allowed", a wrong
+    probe raised);
+  - a stop survives a failing clean-up, in `allowed()` and in the outer clean-up, for a Ctrl-C and two kinds of
+    connection error;
+  - without an exception in flight, a failing clean-up is raised;
+  - progress lines only when asked.
+- **4 regression tests on a database:** report 32, section 17.4's experiment, on a throwaway database of the test
+  cluster with 700 tables. The tool's own probe runs inside the same except clauses as `live_rollout.main`.
+  - one Ctrl-C, two Ctrl-C 0.5 ms apart, and two Ctrl-C with a 2 s cancel: "interrupted" in all three;
+  - the server ending the session: its own error, never "another command is already in progress".
+- **The experiment itself, rerun on the fixed code:**
+
+  | Stopped by | Before (`79aeb9d`) | After (`598de23`) |
+  |---|---|---|
+  | one Ctrl-C | "another command is already in progress" | interrupted |
+  | two Ctrl-C, 0.5 ms apart | "another command is already in progress" | interrupted |
+  | two Ctrl-C, 2 ms or 10 ms apart | interrupted | interrupted |
+  | two Ctrl-C with a 2 s cancel | "another command is already in progress" | interrupted |
+  | the server ending the session | "the connection is closed" | "terminating connection due to administrator command": the error itself |
+
+### 18.3 Results on `598de23`
+
+| What | Result |
+|---|---|
+| The whole worker suite, PostgreSQL 17.12, the older grants | **1170 passed, 35 skipped, 0 failed** (1152 + the 18 new) |
+| Without the database tests | 853 passed, 16 skipped |
+| Database tests, 17.12: older grants plus 009; 2026 grants plus 009 | 333 passed, 3 skipped; 333 passed, 3 skipped |
+| Database tests, PostgreSQL 16.15, the older grants | 311 passed, 25 skipped |
+| Database tests, 17.12, the 2026 grants without 009 | 297 passed, 19 skipped, 20 failed: the same 20 names as at `77b2da1` (276/18/20 there), one of them `test_p44_migration_007.py::test_008_rejects_pending_uploads_…`, which fails there too; no P4.5 test fails |
+| Rehearsal, the five modes | 113 of 113 each |
+| Rehearsal on the model of the live project (report 34) | 113 of 113. 009's plan, the digests and the rollback (`cad47371c6e9aee6…`) unchanged |
+| `ruff`, the 13 files plus `privprobe.py` and the two new tests; `mypy` on `live_target`, `livecheck` and `privprobe` | clean; clean. The five scripts show only the older 3 + 12 findings in imported modules |
+| From the export | the offline P4.5 tests 113 passed; `--help` of the five scripts; the app check 8 of 8; the live commands refuse without a terminal; byte-identical, no cache |
+
+**Next.** The P4.4 session checks `d10a788..` this commit and its docs. The L6 commands come only when the owner
+asks for them. Report 33's backup steps keep naming the export of `79aeb9d`, which stays: `live_backup.py` and the
+dump use no probe.

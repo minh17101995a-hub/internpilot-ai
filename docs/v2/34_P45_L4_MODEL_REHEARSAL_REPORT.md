@@ -125,7 +125,9 @@ B, going to the live project directly with read-only dry runs first, continues o
 tools work on exactly this picture, including the rollback. What no model can show stays as plan 31 names it:
 Supabase's real storage ownership and policy grants at the first live dry run. That run is read-only.
 
-## 9. Before L6: the probe fix (proposed, not made)
+## 9. Before L6: the probe fix (proposed here; done since in `598de23`)
+
+**Done** at the owner's "Yes, fix it", items 1 to 5, in the code commit `598de23` (report 32, section 18).
 
 009's dry run and its post-checks probe each API role through the same code as L3's probe:
 `privprobe._Session.allowed()`, called by `readonly_probe_checks`. Report 32, section 17.4, found two weaknesses

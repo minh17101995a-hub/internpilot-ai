@@ -725,3 +725,14 @@ The P4.4 session confirmed L4 from its own copy:
 - agreement with B.
 
 The probe fix is the owner's decision before L6. Report 34, section 12, has the details.
+
+### 15.19 The probe fix (25 Nov 2026)
+
+At the owner's "Yes, fix it", in the code commit `598de23` (report 32, section 18):
+- the probe's clean-up no longer replaces a stop;
+- an error that is not the server's answer is never counted as "allowed";
+- the probes print their progress;
+- the revert's dry run is worded for both cases.
+
+It changes `privprobe.py`, a P4.4 module. `targets.py`, the migrations, the release records and every P4.4 test are
+untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
