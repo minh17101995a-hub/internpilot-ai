@@ -6,8 +6,8 @@ or to any Supabase project. The one outside contact is the pinned CLI's own look
 (section 13). The first contact with the live project was the owner's gate L2, one read-only transaction (section
 15). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT AND CHECKED. GATE L2 IS DONE BY ITS EVIDENCE (SECTION 15). L3 NEEDS THE OWNER'S OWN
-GO-AHEAD.**
+**Decision: L1 IS BUILT AND CHECKED. GATE L2 IS DONE BY ITS EVIDENCE (SECTION 15). THE L3 COMMAND IS PREPARED
+(SECTION 16); THE OWNER RUNS IT WHEN THEY CHOOSE.**
 - The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
   the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
   14.5 and 14.6). The reviewer checked that fix (section 14.7).
@@ -23,7 +23,8 @@ early review of the first commit (section 5, rows 10 to 15), for the review that
 eight decisions on the interim review and the documentation reading (section 14), for the final review
 (section 14.5), for the case the reviewer added (section 14.6), for the reviewer's check of the fix
 (section 14.7), for the point it raised before L6 (section 14.8, 25 Nov), and for the reviewer's check of that
-fix and of the L2 commands (section 14.9), and for gate L2, run by the owner on 25 Nov (section 15).*
+fix and of the L2 commands (section 14.9), for gate L2, run by the owner on 25 Nov (section 15), and for the L3
+command (section 16).*
 
 ## 1. What the owner approved (24 Nov 2026)
 
@@ -469,7 +470,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 | Gate | Who | Needs |
 |---|---|---|
 | L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
-| L3 `inventory` | the owner | its own go-ahead; its command, which I prepare on request; the fingerprint, bound at L2; the publishable key only if you want the sign-up read (section 11) |
+| L3 `inventory` | the owner | section 16, prepared on 25 Nov; you run it when you choose; then I read its records |
 | L4 | me, offline | the L3 record: the model, the rehearsal on it, the generated rollback |
 | L5 the backup | the owner | its own go-ahead; where the copies are kept (item 7); `live_backup.py dump`, the downloads, `restore-test` |
 | L6 009 | the owner | a dry run on its own go-ahead; then "EXECUTE 009 ON LIVE"; then the look at the app |
@@ -732,6 +733,92 @@ message: as agreed with that session, I did not read the record a second time.
 
 ### 15.4 Next
 
-- **L3, `inventory`**, needs the owner's own go-ahead. I prepare its command on request. It takes the bound
-  fingerprint as `--expect-server-fingerprint`.
+- **L3, `inventory`**, needs the owner's own go-ahead. Its command is prepared in section 16 (25 Nov).
 - **The publishable key** is optional before L3, for the one read of the sign-up setting (section 11).
+
+## 16. Gate L3: the owner's command (prepared 25 Nov 2026; not run)
+
+**Prepared at the owner's "Yes, prepare L3".** That covers preparation only. Run it when you choose, in your own
+Terminal: it refuses anywhere else.
+
+- **The code it names: `79aeb9d`**, the same export as for L2, still byte-identical (section 10). No code changed
+  since L2.
+- **What L3 is:** one read-only run, `inventory`. It measures what the live project really looks like before
+  anything is changed (plan 31, section 7). It writes nothing to the live project.
+- **Before it opens anything,** it proves the target as at L2, and that the fingerprint you pass is the one bound in
+  the approval. Once connected, the server's own fingerprint must equal it.
+- **The full live ref never goes into a tracked file.**
+
+Set these in the Terminal window you use for L3. They are the same as for L2: set them again if that window is
+closed.
+
+```bash
+REPO=~/code/internpilot-ai
+TOOLS=$REPO/build/p44-gate-d-tooling/build/p45-live-tools/79aeb9d
+PY=$REPO/agents/.venv/bin/python
+REF=
+```
+
+After `REF=`, type the live project's ref. The block has no comments on purpose (section 11).
+
+**Step 1, optional: the publishable key.** Only if you want L3 to read whether new sign-ups are on: `set-key`, as in
+section 11. Without it, L3 notes that the read was not made.
+
+**Step 2: the fingerprint bound at L2, into `FP`.** It is read from the approval file; nothing is contacted.
+
+```bash
+FP=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["server_fingerprint"])' "$REPO/private/internpilot2/live/APPROVED_LIVE_TARGET.json")
+```
+
+```bash
+echo "${FP:0:16}"
+```
+
+- The second line must print `1a11b3c6f4a0e803`, the start of the fingerprint in the L2 connect record. That also
+  settles what the L2 evidence could not show: that step 6 bound it.
+- If the first line prints an error, or the second prints something else, stop and tell me. Step 3 also refuses
+  without 64 hexadecimal characters.
+
+**Step 3: `inventory`, one read-only run.**
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$REPO" --live-env "$REPO/private/internpilot2/live/live.env" --expect-ref "$REF" --expect-server-fingerprint "$FP" --phase inventory
+```
+
+- **Contacts:** the live database only, through the Session pooler, TLS `verify-full`, as `postgres`. With the
+  publishable key set, also one GET of `https://<ref>.supabase.co/auth/v1/settings`, following no redirect. It
+  starts no CLI.
+- **In the database:** a session the server keeps read-only. It reads the catalogue, the grants and default
+  privileges, storage, and the data as counts and digests. What each API role may do is probed with EXPLAIN in a
+  read-only transaction, so nothing executes.
+- **Writes**, in `private/internpilot2/live_evidence/`. None of them holds row content or a secret.
+  - `live-inventory_<time>.json`: the checks and the notes, the data as counts and digests, and the other sessions
+    as counts per application name.
+  - `live-plan-009_<time>.json`: what 009 would revoke and grant on this project.
+  - `live-state_inventory_<time>.json`: the reference state for 009. It is written only if every check passed.
+- **Expected: 23 checks**, by my count of the code. Seven come before connecting: the six of L2 and the bound
+  fingerprint. Then come the 16 of the rehearsal:
+  - identity: the approved endpoint over TLS; no staging marker and one owner row; the server's fingerprint equals
+    `FP`;
+  - a read-only session, and the role is `postgres`;
+  - the history begins with exactly 001 to 006;
+  - the schema equals the recorded 001-006 one, grants aside;
+  - every table, view, sequence and function in `public` belongs to `postgres`;
+  - the three API roles inherit nothing from `postgres` or from the roles that read or write every table, and no
+    schema-wide default privileges hand them new tables (four checks);
+  - what each API role may do equals the catalogue (three checks);
+  - the structure did not change while it ran.
+- **Notes, not checks:**
+  - the grant model, the exposures, the default privileges and what 009 would change;
+  - the plan of 009, and what 008 needs;
+  - the storage triggers and buckets; stored files and documents;
+  - queued work, worker sessions and live sources;
+  - sign-ups, with the key;
+  - which tables of `auth` and `storage` a dump could read (for L5);
+  - whether data moved while it ran.
+- **The system may be in use.** Data that moves while it runs is a note. Only a change in structure fails the run.
+- **A failing check is a finding, not a fault of the step.** The run then writes no reference state, so no gate can
+  start from it. Keep the output; nothing is retried. Plan 31 stops the rollout until it is explained.
+
+Afterwards I read the three records in `private/internpilot2/live_evidence/` and report. They are the input of L4,
+my offline work: the local model, the rehearsal on it, and the rollback of 009. L3 counts as done only with them.

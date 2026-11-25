@@ -656,3 +656,11 @@ The owner ran L2 on 25 Nov, from 09:19 to 09:23 SGT. The P4.4 session read the c
 
 An earlier relayed "L2 steps done" had no file behind it and does not count. Report 32, section 15, has the details.
 L3 needs the owner's own go-ahead.
+
+### 15.12 Gate L3 prepared (25 Nov 2026)
+
+At the owner's "Yes, prepare L3", report 32, section 16, holds the L3 command for the export of `79aeb9d`:
+- the bound fingerprint, read from the approval and shown by its first 16 characters;
+- `inventory`, one read-only run, 23 checks expected.
+
+Nothing was run. L3 itself is the owner's, when they choose.
