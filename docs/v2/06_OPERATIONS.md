@@ -247,9 +247,10 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
     an external drive, or option C, an encrypted image in Google Drive, sections 6 and 16).
   - **The reverts** stay possible under their conditions: `revert-008` before `revert-007`; a backup that day that
     holds exactly the data; for 007, its tables holding only the 51 reference rows (reports 37 and 39, section 4).
-  - **The live password file,** `private/internpilot2/live/live.env`, is kept or retired as the owner decides at L9
-    (report 41, section 5). After a `retire`, `scripts/live_target.py init` sets it up again, the password typed at
-    its hidden prompt; the approval and the bound fingerprint stay valid while the endpoint is the same.
+  - **The live password file was retired** on 25 Nov 2026, at the owner's decision (report 41, section 5; the record
+    `live-retired_20261125T140535Z.json`). Every live command refuses until `scripts/live_target.py init` sets it up
+    again, the password typed at its hidden prompt. The approval and the bound fingerprint stay valid while the
+    endpoint is the same.
   - **`supabase/migrations` still holds 001 to 006 only;** the live history also has 009, 007 and 008, pushed from
     the release record's staged folders. Whether the folder follows is a separate decision.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on

@@ -1,12 +1,14 @@
 # 41 · P4.5 completion report: 009, 007 and 008 on the live project (gate L9, the close-out)
 
 25 Nov 2026 · local branch `p44/gate-d-tooling` (not pushed) · code `598de23` · the plan: report 31.
+- **P4.5 is closed** (25 Nov 2026, 22:05): the owner retired the live password file, the last step of L9
+  (section 5).
 - **All three migrations of P4.5 are applied on the live project:** 009, 007 and 008, each through its own gate. The
   owner ran every hosted step in their own Terminal, from a byte-identical export, with a backup taken that day.
 - **L9, the close-out, is prepared** at the owner's approval, relayed: "Yes, prepare L9". It updates the release
   record and the operations notes, and adds this report. Everything here is offline.
-- **One decision is the owner's:** whether to retire the live password file (section 5). That is the only command
-  in L9, and the owner's own to run.
+- **The owner's one decision is taken:** they retired the live password file (section 5). That was the only
+  command in L9, run in their own Terminal.
 - **Nothing was pushed, deployed or automated.** `SUBMISSION_MODE` stays `disabled`. I never contacted the live
   project or any hosted service.
 - **Reviewed by the P4.4 session** (section 9): correct as written; nothing changed.
@@ -91,6 +93,19 @@ where the reference for a later step is, what a revert needs, and the password f
 
 ## 5. The owner's decision: retire the live password file?
 
+**Decided on 25 Nov 2026: retired.**
+- **The owner's words,** at about 22:04, relayed: "Retire it". They ran this section's lines in their own Terminal.
+- **The record,** `live-retired_20261125T140535Z.json`, written at 22:05:35 (14:05:35 UTC), as the P4.4 session
+  read it:
+  - removed: `private/internpilot2/live/live.env`;
+  - kept: `APPROVED_LIVE_TARGET.json` and `prod-ca-2021.crt`;
+  - its note: "names only; no value was read or recorded".
+- **The live folder** now holds only those two files (names and modes checked), and no pending record was left
+  behind.
+- **Every live command now refuses** until `live_target.py init` is run again.
+
+What follows is the basis the owner decided on.
+
 **A live password file was kept:** `private/internpilot2/live/live.env`, mode 600, last changed on 25 Nov at 09:45.
 It holds the copy of the live database password typed at L2. Beside it are the approval
 (`APPROVED_LIVE_TARGET.json`) and the CA certificate's copy (`prod-ca-2021.crt`). I listed names, modes and times
@@ -104,7 +119,7 @@ only, and read no content.
 | A later live change or revert | starts without setup | first `live_target.py init` again, the password typed at its hidden prompt, then `check`. The approval and the bound fingerprint stay valid while the endpoint is the same |
 | Every live command until then | works | refuses: the live env file does not exist |
 
-**If the owner chooses to retire it:** in their own Terminal, from the export.
+**The lines, as the owner ran them:** in their own Terminal, from the export.
 
 ```bash
 REPO=~/code/internpilot-ai
@@ -133,7 +148,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" retire --repo-ro
   "recorded: live-retired_<time>.json; every live command now refuses (the live env file does not exist)".
 - The record is the trace. The P4.4 session reads it.
 
-**If the owner keeps it,** nothing runs. The file can be retired at any later time with the same lines.
+**Keeping it** was the other choice: nothing would have run.
 
 ## 6. Open items, listed and not acted on
 

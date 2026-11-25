@@ -889,3 +889,15 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   record failing exactly the changed test, and report 41's `retire` lines run in a pseudo-terminal on a made-up
   repository under its offline guard.
 - **The owner's one decision,** to retire the live password file or keep it, is with them. Nothing hosted ran.
+
+### 15.32 L9 done: the live password file retired; P4.5 closed (25 Nov 2026)
+
+- **The owner retired the live password file** at about 22:04, in their words: "Retire it". They ran report 41's
+  section 5 lines in their own Terminal.
+- **The record,** `live-retired_20261125T140535Z.json` (22:05:35), read by the P4.4 session: `live.env` removed; the
+  approval and the CA certificate's copy kept; "names only; no value was read or recorded". No pending record was
+  left behind.
+- **Every live command now refuses** until `scripts/live_target.py init` is run again; the approval and the bound
+  fingerprint stay valid while the endpoint is the same.
+- **With that, P4.5 is closed:** 009, 007 and 008 are on the live project, the release record says so, and report 41
+  lists what stays open. The branch `p44/gate-d-tooling` is not pushed.
