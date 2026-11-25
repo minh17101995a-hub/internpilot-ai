@@ -3,8 +3,8 @@
 25 Nov 2026 · plan 43, section 3, gate S3 · local branch `p44/gate-d-tooling`.
 - **Prepared** at the owner's approval, relayed: "Yes, prepare S3". **Preparation only:** nothing here has run, and
   the side session contacted nothing: no fetch, no push, no `gh`.
-- **The P4.4 session reviews this package,** with a dry run of its git lines against a local throwaway bare
-  repository, before it reaches the owner.
+- **Reviewed by the P4.4 session** (section 7), with a dry run of its git lines against a local throwaway bare
+  repository: correct as written; its one fix, to step 5's count check, is made.
 - **Steps 3, 4 and 5 contact GitHub,** each with the owner's own go-ahead at the step, in their own Terminal, with
   their own credentials. No token ever goes in a command line or the conversation.
 
@@ -174,10 +174,12 @@ test "$(git -C "$REPO" ls-remote origin refs/heads/p44/gate-d-tooling | cut -f1)
   the owner prefers.
 
 ```bash
-( cd "$WT" && gh pr view p44/gate-d-tooling --json baseRefName,headRefName,isDraft,commits --jq '[.baseRefName, .headRefName, (.isDraft|tostring), (.commits|length|tostring)] | @tsv' )
+( cd "$WT" && gh api "repos/{owner}/{repo}/pulls/$(gh pr view p44/gate-d-tooling --json number --jq .number)" --jq '[.base.ref, .head.ref, (.draft|tostring), (.commits|tostring)] | @tsv' )
 ```
 
 - **Expected:** `internpilot-v2`, `p44/gate-d-tooling`, `true`, and the number of commits step 1 counted.
+- **The count is the pull request's own total,** from GitHub's REST object. A list of its commits could stop at
+  100 and give a false difference.
 - **Stop** if the number differs (section 4).
 
 ## 4. Stop rules and recovery (never force)
@@ -218,3 +220,30 @@ The commits would stay in GitHub's storage until it cleans up; the repository is
   4a's "the branch is the scanned head". The blocks that contact GitHub were not run.
 - **This report and the pull request's body** were scanned with report 44's patterns, terms and fingerprint test
   before their commit: no match.
+
+## 7. The P4.4 session's review (25 Nov 2026)
+
+**The verdict** on `2eaaa4d` and `e31af6b`, relayed: "correct as written, with one small robustness fix".
+
+**What the reviewer checked,** offline:
+- **The redaction:** report 34's two lines read `~`; the home path appears nowhere at the head.
+- **Step 2, on the real repository:** the URL holds no credential; `push.default`, `push.followTags`,
+  `remote.origin.push`, `remote.origin.mirror`, `remote.pushDefault` and `core.hooksPath` are unset; no active hook.
+- **Step 4's lines, exactly as written,** against a throwaway local bare repository seeded with `internpilot-v2` at
+  `9f35ce5`:
+  - 4b gives one line, `internpilot-v2` at `9f35ce5…`, equal to the local copy of it;
+  - the 4c dry run prints `[new branch]` and `Done`, and writes nothing; 4d prints the same; 4e matches the head;
+  - the range is 129 commits; only the two refs exist; no tags;
+  - the same push again prints `[up to date]`;
+  - the real repository's settings are unchanged (their hash before and after), and the throwaway is removed.
+- **The blocks:** every line parses (`zsh -n`); none uses `--force`, `--tags`, `--all`, `--mirror`, `-u`,
+  `--set-upstream`, `--show-token` or `--delete`.
+- **The pull request's body:** no personal data, no live ref; a draft, as it says. `gh` is 2.105.0.
+
+**The fix,** made: step 5's check read the count from `gh pr view --json commits`, a list that may stop at 100, which
+with 129 commits could give a false "stop: the number differs". The check now reads the pull request's own total
+from GitHub's REST object, with its base, head and draft state; the list-based line is gone. The new line parses
+(`zsh -n`).
+
+**Still to come:** step 1, the final re-scan, only when the owner says they are ready; then steps 3 to 5, each with
+the owner's own go-ahead.
