@@ -6,8 +6,8 @@ or to any Supabase project. The one outside contact is the pinned CLI's own look
 (section 13). The first contact with the live project was the owner's gate L2, one read-only transaction (section
 15). Nothing was pushed, merged, deployed or installed. 009, 007 and 008 are not applied on the live project.
 
-**Decision: L1 IS BUILT AND CHECKED. GATE L2 IS DONE BY ITS EVIDENCE (SECTION 15). THE L3 COMMAND IS PREPARED
-(SECTION 16); THE OWNER RUNS IT WHEN THEY CHOOSE.**
+**Decision: L1 IS BUILT AND CHECKED. GATE L2 IS DONE BY ITS EVIDENCE (SECTION 15). THE L3 COMMANDS ARE PREPARED
+AND CHECKED (SECTION 16); THE OWNER RUNS THEM WHEN THEY CHOOSE.**
 - The P4.4 session's independent review found nothing that blocks L2 to L5. Its finding for L6 is fixed, and so is
   the case the reviewer added to it: the tool's own connection gone when the push's session must be ended (sections
   14.5 and 14.6). The reviewer checked that fix (section 14.7).
@@ -742,8 +742,12 @@ message: as agreed with that session, I did not read the record a second time.
 
 **Prepared at the owner's "Yes, prepare L3"**, given in this session and relayed by the P4.4 session. That covers
 preparation only. Run them when you choose, in your own Terminal (tab c1, as for L2): every command below refuses
-anywhere else. The P4.4 session reads this section against the tools before you run it.
+anywhere else.
 
+- **Checked by the P4.4 session on 25 Nov: correct as written.** It ran these lines, taken from this section, on a
+  fictional repository, each in a real pseudo-terminal, under a guard that blocked any connection, web request or
+  name lookup. It found the count of 23 confirmed by the code, and a wrong fingerprint refused before connecting.
+  The real live files were untouched.
 - **The code they name: `79aeb9d`**, the export used for L2, still byte-identical (section 10). Nothing forces
   another: no code changed since L2.
 - **What L3 is:** one read-only run, `inventory`. It measures what the live project really looks like before
@@ -826,6 +830,10 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_rollout.py" --repo-root "$R
     as counts per application name.
   - `live-plan-009_<time>.json`: what 009 would revoke and grant on this project.
   - `live-state_inventory_<time>.json`: the reference state for 009. It is written only if every check passed.
+  - **A refused run leaves a record too.** Every run that reaches the checks before connecting leaves its own
+    `live-inventory_<time>.json`: with a wrong fingerprint, `refused`, 6 passed, 1 failed. A refusal of the
+    arguments themselves (a malformed `FP`, a wrong ref) leaves none. Only a run whose checks all passed leaves a
+    reference state, and gates start only from that.
 - **Expected output:** first the seven checks before connecting, under "pre-connection target verification (nothing
   has been contacted yet)"; then the inventory's checks and notes. It ends with "## summary: 23 passed, 0 failed"
   and "evidence: …/live-inventory_<time>.json", exit 0.

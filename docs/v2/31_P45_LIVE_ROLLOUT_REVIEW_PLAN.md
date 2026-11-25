@@ -665,3 +665,9 @@ At the owner's "Yes, prepare L3", report 32, section 16, holds the L3 commands f
 - `inventory`, one read-only run, 23 checks expected.
 
 Nothing was run. L3 itself is the owner's, when they choose.
+
+### 15.13 The L3 commands checked (25 Nov 2026)
+
+The P4.4 session checked report 32, section 16: correct as written, with the count of 23 confirmed by the code. The
+owner can run L3 when they choose. A refused run also leaves a record in the live evidence folder, without a
+reference state.
