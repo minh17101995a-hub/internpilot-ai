@@ -1,6 +1,7 @@
 # 45 · Gate S3: the push and the pull request — the owner's command package (prepared; not run)
 
 25 Nov 2026 · plan 43, section 3, gate S3 · local branch `p44/gate-d-tooling`.
+- **Run by the owner on 25 Nov 2026:** the branch is pushed and draft pull request #1 is open (section 8).
 - **Prepared** at the owner's approval, relayed: "Yes, prepare S3". **Preparation only:** nothing here has run, and
   the side session contacted nothing: no fetch, no push, no `gh`.
 - **Reviewed by the P4.4 session** (section 7), with a dry run of its git lines against a local throwaway bare
@@ -247,3 +248,26 @@ from GitHub's REST object, with its base, head and draft state; the list-based l
 
 **Still to come:** step 1, the final re-scan, only when the owner says they are ready; then steps 3 to 5, each with
 the owner's own go-ahead.
+
+## 8. Executed on 25 Nov 2026
+
+**S3 is done:** the owner pushed `p44/gate-d-tooling` and opened draft pull request #1 into `internpilot-v2`. From
+the owner's pastes and the P4.4 session's own checks:
+
+| Step | Result |
+|---|---|
+| 1 | My final re-scan and the P4.4 session's independent one agree: `9f35ce5..44fc212`, 130 commits, head `44fc2120fc06cafc2144240157cee006e98bed49`, nothing new beyond report 44's judgments. Nothing was committed after the scan |
+| 2 | The URL holds no credential; the six settings are unset; no active hook. The owner's paste for the hooks; the P4.4 session's re-read for the other two |
+| 3 | `gh` signed in; no webhooks; environments 0, deployments 0, workflows 0 (the owner's paste). The apps with access to all repositories, from the owner's screenshot: ChatGPT Codex Connector, Claude and Vercel. None deploys this repository: Vercel has no project linked to it, and GitHub has never recorded a deployment or an environment; the two assistants act only when invoked |
+| 4 | 4a: the branch is the scanned head. 4b: one line, `internpilot-v2` at `9f35ce517e8be71fa7493f9ccb3e0d77588159d6`. 4c: the dry run gave `[new branch]` and `Done`. 4d: the push gave `[new branch]` and `Done`, at about 23:15 SGT; GitHub resolved 856 deltas. 4e: "GitHub has exactly the scanned head" |
+| 5 | Draft pull request #1, "P4.4 and P4.5: staging validation and the live rollout (009, 007, 008 on the live project)", at `https://github.com/<owner>/internpilot-ai/pull/1`. The REST check: `internpilot-v2`, `p44/gate-d-tooling`, `true`, `130`. GitHub reads it as mergeable and clean, with no checks (no workflows). Automatic fixing and automatic merging are off |
+
+**Notes:**
+- **All three apps can read the pushed branch,** as they can the branches already on GitHub. Limiting them to
+  selected repositories is an open owner decision.
+- **This record is a local commit.** Pushing it would add a commit to pull request #1, so it needs the owner's
+  approval and a re-scan first.
+
+**For S4,** its own approval: the merge must keep the commits' SHAs, which reports 32 to 45 cite. That means
+GitHub's "Create a merge commit", or a fast-forward of `internpilot-v2` to the head. Never "Squash and merge" or
+"Rebase and merge".
