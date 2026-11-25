@@ -94,6 +94,9 @@ exists (report 07).
 - **Rollback:** the platform's previous deployment; the database is unaffected.
 - **Risks:** an open sign-up surface (D2 closes it); a server-only setting exposed to the browser (D1); deploys from an
   unreviewed branch (D3).
+- **D1, 26 Nov 2026:** prepared as report 47, for the P4.4 session's review; its install awaits the owner's approval.
+  Report 47 recommends a hosting project with no Git connection, deployed by command (approach B). That would replace
+  D3's "automatic production deploys only from the reviewed branch"; the owner decides before D3.
 
 ## 5. Item 3: controlled live internship discovery
 
@@ -193,8 +196,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 1. S2: the identity on the unpushed commits: **decided, keep** ("Keep it", 25 Nov 2026).
 2. S3 and S4: **done** (25 Nov 2026): the branch pushed, draft pull request #1, merged as merge commit `8cf8985`,
    every SHA kept. The record commits after `44fc212`: their own scanned push and pull request, a separate decision.
-3. D2: sign-ups off, and the redirect URLs, before any public address.
-4. D3 and D4: the hosting project, then the preview and production.
+3. D1's install (report 47, step 1); then D2: sign-ups off, and the redirect URLs, before any public address.
+4. D3 and D4: the hosting project, then the preview and production. First, report 47's choice: approach B (no Git
+   connection, recommended) or A.
 5. V1 and V2: the first board, then one supervised read-only run.
 6. C1 and C2: the screening profile, then one supervised daily run.
 7. R1: the browser check of the review pages.
