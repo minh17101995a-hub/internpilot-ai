@@ -783,3 +783,17 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   reviewed exposure; nothing outside public changed; the data unchanged by the push.
 - **Open:** the encrypted copies untraced; sign-ups ON (the owner's decision); the system quiet again before L7;
   the release record's wording for 009 (the P4.4 session's decision). L7 is not prepared.
+
+### 15.23 The L7 package prepared (25 Nov 2026)
+
+- **At the owner's approval** ("Yes, prepare L7", relayed), report 37 holds the L7 command package, all from the
+  export of `598de23`:
+  - the fresh backup and its restore test on 007's own day, with the encrypted copy and its pasted lines as a
+    condition before the execution;
+  - the reference `live-validate-009_20261125T065049Z.json`, 009's validation, and why;
+  - the preflight (28 checks), the dry run (32, exactly 007 pending), the execution with "EXECUTE 007 ON LIVE" (114),
+    the validation (63): the model's counts plus the seven before connecting and the CLI's second line;
+  - acceptance and recovery: the revert only while 007's tables hold just the 51 reference rows, and only after a
+    new backup.
+- **After 007, 008 needs a new backup:** 007 adds its reference rows.
+- **Nothing in it has run.** Each hosted step needs its own go-ahead.
