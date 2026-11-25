@@ -845,3 +845,12 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
 - **The fix:** option C's lines all depend on `OUT`, which a new window lacks. Its first step now checks it, in both
   reports, the blocks kept byte-identical.
 - **Option C is still not approved;** nothing has run.
+
+### 15.28 Option C approved (25 Nov 2026)
+
+- **The owner approved option C** at about 17:25, in their words: "Approve option C". It answered the P4.4 session's
+  question "Do you approve the Google Drive encrypted copy (option C) for L8?", asked after its check of the fix in
+  `d5abcf5`.
+- **Option C now stands beside option A** in the backup plan (report 33, sections 6 and 16); option A stays available.
+  This closes report 38's open item 2.
+- **The L8 day is not chosen yet.** Nothing has run; each hosted step needs its own go-ahead.

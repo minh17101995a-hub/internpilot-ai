@@ -5,8 +5,8 @@
   L8".
 - **Preparation only. Nothing here has run.** Each hosted step below needs its own go-ahead: the fresh backup, the
   preflight, the dry run, the execution with its phrase, the validation.
-- **A separate decision:** option C for the encrypted copy, proposed as report 33's section 16. Until the owner
-  approves it, the copy is option A.
+- **Option C is approved** for the encrypted copy: report 33, section 16, by the owner's "Approve option C" (25 Nov
+  2026, section 9). Option A stays available.
 - **Reviewed by the P4.4 session** (section 8): correct as written, apart from one fix to option C, now made.
 - **It reuses the validated tools:** the export of L6 and L7, no new functionality, and no new rehearsal. Two
   expected counts are derived from the model's own counts rather than measured (section 7).
@@ -164,7 +164,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_backup.py" dump --repo-root
   After `BR=`, type the record's name exactly as printed, for example `live-backup-restore_20261126T013000Z.json`.
 - **Then the encrypted copy. It is a condition before step D.**
   - **Option A:** report 33, step 7, with an external drive, as in report 37, step A.
-  - **Option C, only if the owner approves report 33's section 16:** a new encrypted image for this backup, in
+  - **Option C, approved (report 33, section 16):** a new encrypted image for this backup, in
     Google Drive. L7's image stays as it is. Its lines, as in section 16:
     1. Check `OUT` first. Every line below depends on it: with `OUT` empty, as in a new window, `hdiutil create`
        would quietly make `ip-backups-.dmg`, and the copy lines would get empty paths.
@@ -389,7 +389,8 @@ Then I write the gate's report from the P4.4 session's facts. L9, the close-out,
 
 ## 5. Not covered, and not approved
 
-- **Nothing here is approved to run.** Option C needs its own approval (report 33, section 16).
+- **Nothing here is approved to run.** Option C itself is approved (report 33, section 16); every hosted step still
+  needs its own go-ahead.
 - **Not covered:**
   - L9, the close-out: the release record's wording for 009, 007 and 008, changed at once together with the P4.4
     test that pins it, which the P4.4 session decides after L8; the operations notes; the completion report;
@@ -497,3 +498,14 @@ removed them at once and found the export byte-identical to `598de23` again, twi
 revision: byte-identical, 503 files, no cache.
 
 **Nothing else changed.** Outside option C, every block of this report is the same as at `fa471af`.
+
+## 9. Option C approved (25 Nov 2026)
+
+- **The owner's words,** at about 17:25, relayed by the P4.4 session: "Approve option C". They answered its question
+  "Do you approve the Google Drive encrypted copy (option C) for L8?", asked after it had checked the fix of section 8
+  (`d5abcf5`: correct; the 11 blocks byte-identical in both reports; the export byte-identical).
+- **What it means for step A:** the encrypted copy may be made by option C, report 33's section 16, whose lines this
+  report carries. Option A stays available.
+- **What it does not mean:** no step is approved to run. The L8 day is not chosen yet, and each hosted step needs its
+  own go-ahead on that day.
+- **No command block changed** with this record.

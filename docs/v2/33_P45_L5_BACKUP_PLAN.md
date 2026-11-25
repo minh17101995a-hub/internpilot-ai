@@ -118,6 +118,8 @@ document's record. It goes nowhere else: not into git, not to a cloud service, n
     macOS's own prompt and kept in your password manager.
   - **B:** an external drive formatted as "APFS (Encrypted)" in Disk Utility.
   - Not recommended: an unencrypted drive, a cloud folder, email.
+  - **C, approved on 25 Nov 2026:** an encrypted disk image in Google Drive (section 16). It is the one exception
+    to "not to a cloud service" above.
 - **Checked after copying:** the copy must be identical to the working copy (step 7). The dump's SHA-256 must equal
   the one in its record.
 - **How long to keep them:** at least until 008 is applied and verified (plan 31, L9). Deleting them later is your
@@ -494,10 +496,10 @@ independent copy counts as reported by the owner, not verified. The P4.4 session
 **Next.** The real backup, steps 2 to 7 on the day of the 009 push, after the last data change, needs its own
 go-ahead. L4, the model, is not approved.
 
-## 16. Addendum, proposed on 25 Nov 2026: option C, an encrypted disk image in Google Drive
+## 16. Addendum of 25 Nov 2026: option C, an encrypted disk image in Google Drive (approved)
 
-**For the owner's approval; not approved.** This is a decision separate from "prepare L8". Option A (section 6;
-step 7) stays available.
+**Approved by the owner on 25 Nov 2026** (the end of this section). It stands beside option A (section 6; step 7),
+which stays available. It was a decision separate from "prepare L8".
 
 - **Why.** The owner has no external drive. At L7 they made the independent copy this way on the day, outside this
   plan, which keeps the backup off every cloud service (report 38, section 2). This addendum would make it a
@@ -598,4 +600,8 @@ step 7) stays available.
 option A.
 
 **Reviewed** by the P4.4 session together with report 39 (its section 8). Its one fix, the check of `OUT`, is step
-1 above. Still not approved.
+1 above.
+
+**Approved** by the owner on 25 Nov 2026, about 17:25, in their words: "Approve option C". It answered the P4.4
+session's question "Do you approve the Google Drive encrypted copy (option C) for L8?", asked after the session
+had checked the fix (`d5abcf5`). Option C now stands beside option A, which stays available.
