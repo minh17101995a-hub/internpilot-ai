@@ -9,6 +9,7 @@
   approval, run by the owner or with their explicit go-ahead. The P4.4 session reviews this plan first.
 - **Minimal:** it uses what is built and tested (report 42). Where an item cannot go live without new code, the
   plan says so and names the smallest change, which then needs its own approval as development.
+- **Reviewed by the P4.4 session** (section 11): accurate; its three fixes are folded in.
 
 ## 1. The rules every item keeps (CLAUDE.md)
 
@@ -47,12 +48,20 @@
 
 | Gate | What | Who | Approval |
 |---|---|---|---|
-| S1 | **The pre-push scan** of exactly what would be pushed, `9f35ce5..p44/gate-d-tooling`: every commit's tree, message and author fields, for secrets (keys, tokens, connection strings with a password, private keys), `private/` paths, env files, evidence, dumps and images, the full live ref, and report 10's personal terms. Each match is shown masked and judged. Two items are known already: the author identity (S2), and one test host starting `zvgc` (`agents/tests/test_p44_gate_e.py`, line 72), which someone allowed to read the approval compares with the live ref | me, offline; the comparison by the P4.4 session | none: nothing hosted |
-| S2 | **The author identity:** 100 of the 123 commits carry the owner's personal GitHub identity, 23 a neutral one. Keep it (the repository is private), or rewrite those commits to the neutral identity before the push. A rewrite changes every SHA from `d4c7e7f` on, and reports 32 to 41 cite those SHAs | the owner | a decision |
+| S1 | **The pre-push scan** of exactly what would be pushed, `9f35ce5..p44/gate-d-tooling`: every commit's tree, message, and author and committer fields, for secrets (keys, tokens, connection strings with a password, private keys), `private/` paths, env files, evidence, dumps and images, the full live ref, and report 10's personal terms. Each match is shown masked and judged; the identity counts are recomputed at scan time, since every commit adds one. Known already: the identity (S2). Settled already: the one test host starting `zvgc` (`agents/tests/test_p44_gate_e.py`, line 72), compared by the P4.4 session by identity fingerprint, is not the live ref | me, offline | none: nothing hosted |
+| S2 | **The identity:** this Mac's git identity, the owner's personal GitHub identity and not a noreply address, is in both the author and the committer fields of 100 of the 123 commits at `152c063` (101 of 124 at `ec88e5d`); the other 23 carry a neutral one in both. Keep it, or rewrite both fields to the neutral identity before the push (see below) | the owner | a decision |
 | S3 | **The push:** `p44/gate-d-tooling` as a new branch on GitHub, then a pull request with base `internpilot-v2`, its parent there, so that it shows exactly the 123 commits. First, the repository's integrations are checked, so that no app deploys on push | the owner | its own approval |
 | S4 | **The review and the merge** of that pull request into `internpilot-v2` | the owner | its own approval |
 | S5 | **Separate decisions,** not needed for go-live: GitHub's default branch (now `p2/job-scout`; `internpilot-v2` would be the sanitized choice); deleting `p1` and `p2` on GitHub (report 10); what `main` should be, locally and on GitHub; cleaning the P0 base commits (a history rewrite) | the owner | each its own |
 
+- **What S2 weighs:**
+  - **keeping it adds no new exposure:** the same identity is already on GitHub in every branch, as last fetched:
+    `internpilot-v2` 2 of 5 commits, `p2/job-scout` 31 of 31, `p1/foundation-profile` 7 of 7, `main` 2 of 2;
+  - **a rewrite breaks references:** it changes every SHA from `d4c7e7f` on, which reports 32 to 43 cite, and the
+    export's name `598de23` (its content would not change). It would still not remove the identity from GitHub
+    without S5's larger cleanup;
+  - **for future commits only,** this repository's own git identity could be set to a GitHub noreply address: the
+    owner's decision; nothing is changed now.
 - **Never pushed:** `p3/eligibility-scoring`, `p4/internpilot-2.0` and any other branch with the original history.
   `p44/staging-validation` is already inside `p44/gate-d-tooling`.
 - **Risks:** a secret or personal datum in history (S1 finds it before anything leaves the Mac); an app that deploys
@@ -178,7 +187,7 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 
 ## 10. The owner's decisions, in order
 
-1. S2: the author identity of the 100 commits, before any push.
+1. S2: the identity on the unpushed commits, before any push.
 2. S3 and S4: the push and the pull request into `internpilot-v2`; its merge.
 3. D2: sign-ups off, and the redirect URLs, before any public address.
 4. D3 and D4: the hosting project, then the preview and production.
@@ -189,3 +198,39 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
 10. Separately, at any time: GitHub's default branch, the old branches, `main`, the P0 base commits, the env files'
     modes (644), the backups' retention.
+
+## 11. The P4.4 session's review (25 Nov 2026)
+
+**The verdict** on `ec88e5d` (report 42 and this plan), relayed: "accurate, with three small fixes". They are folded
+in.
+
+**What the reviewer verified**, from local references, code and records; nothing fetched, no hosted contact:
+- **The branches:** every head in report 42's section 4; GitHub's default branch `p2/job-scout`; `internpilot-v2` at
+  `9f35ce5` and GitHub's `main` at `2386047`.
+- **The guards:**
+  - `config.py`: `SUBMISSION_MODE` disabled by default (line 30); `EMAIL_DELIVERY_MODE` only disabled or dry run; the
+    refusal to start (lines 88 to 90); `MODEL_CALLS_ENABLED` and `ENABLE_REAL_JOB_FETCH` false;
+  - `env.ts` refuses the worker's secrets and any `SUBMISSION_MODE` but disabled;
+  - `net.py` is GET only: HTTPS, the allowlist, the guard against other hosts, at most two redirects to allowlisted
+    hosts, 5 MB, `Retry-After`, one second between requests to a host. Greenhouse 50 detail fetches, Lever 20 pages;
+    the daily run reads Greenhouse through `pipeline/discovery.py`.
+- **The ignore rules:** `agents/.env`, `agents/.env.save` and `apps/web/.env.local` are ignored and untracked, as are
+  `private/`, `build/` and `fixtures/private/`; `.env.example` is the only tracked env-like file.
+- **Docker:** `.dockerignore` lacks `.env`; the Dockerfile copies only `pyproject.toml` and `src`.
+
+**The three fixes:**
+1. **The `zvgc` test host is not the live ref.** The P4.4 session compared it by identity fingerprint only, reading
+   neither the approval nor any env file. It computed the tool's own `DbIdentity` fingerprint for 24 candidate refs
+   (the string, its first and last 20 characters, and every one-character deletion) and compared each with the
+   `approved_identity` of `live-connect_20261125T012231Z.json`. A control reproduced its own recorded fingerprint.
+   No candidate matched. Report 42's section 6 and gate S1 say so now.
+2. **The identity is in both fields,** author and committer: 100 of 123 commits at `152c063`, 101 of 124 at
+   `ec88e5d`. Gate S1 scans both and recomputes the counts at scan time; a rewrite would change both.
+3. **What S2 weighs:** the identity is not a noreply address. It is already on GitHub in every branch, so keeping it
+   adds no new exposure. A rewrite breaks the SHA citations and the export's name, and would still not remove it
+   from GitHub without S5. A noreply identity for future commits is an option for the owner. Gate S2 lists these.
+
+**My own recount,** by hash only, agrees: 100 and 23 at `152c063`, 101 and 23 at `ec88e5d`, none mixed; and 2 of
+5, 31 of 31, 7 of 7 and 2 of 2 on the four branches on GitHub.
+
+**Nothing else changed.**

@@ -6,6 +6,7 @@
 - **Planning only.** Written offline from the reports and the repository; nothing hosted was contacted, nothing was
   pushed or deployed. The P4.4 session reviews it before it reaches the owner.
 - **The go-live plan** for the owner's six items is report 43.
+- **Reviewed by the P4.4 session** (report 43, section 11): accurate; its three fixes are folded in.
 
 ## 1. In short
 
@@ -81,9 +82,10 @@ From the local references on 25 Nov 2026; nothing was fetched, so the remote may
 
 - **Report 10's rule stands:** only sanitized history goes to GitHub. `p1` to `p4` keep the original history, and
   `p1` and `p2` are already on GitHub; whether to delete them there is the owner's decision.
-- **The 123 unpushed commits carry two author identities:** the first 23 (gates A and B) a neutral one, the other
-  100 the owner's personal GitHub identity, which is this Mac's git identity. Report 43 makes this an owner decision
-  before any push.
+- **The 123 unpushed commits carry two identities,** each in both the author and the committer fields: the first 23
+  (gates A and B) a neutral one, the other 100 the owner's personal GitHub identity, which is this Mac's git identity
+  and not a GitHub noreply address. Each later commit adds one (124 at this report's commit). The same identity is
+  already on every branch on GitHub. Report 43 makes this an owner decision before any push.
 - **The P0 base commits,** inherited by every branch, carry the school, the programme and the personal identity
   (report 10, section 6, item 1). Cleaning them means rewriting history: the owner's decision.
 
@@ -117,12 +119,13 @@ without the owner's approval. The commands: `npm test`, `npm run typecheck`, `np
 | Backups | four on the FileVault-protected Mac; two AES-256 images in Google Drive (report 41, section 6) |
 | The repository | `.env`, `.env.*` (but the example), `private/`, `build/` and `fixtures/private/` are ignored; every secret in `.env.example` is empty. No CI, no commit hook and no secret scanner exist. `agents/.dockerignore` does not list `.env`, though the Dockerfile copies only the project file and `src` |
 | Migration files | the headers of 004, 006, 007 and 008 still say "PROPOSED, NOT APPLIED". The files stay byte-identical to what was applied (their digests are pinned), so the release record is the record of truth |
-| A pre-push check of the 123 commits (offline, mine) | no `private/` path, env file, dump or image ever added; key-shaped values are synthetic (low entropy, in tests); connection strings with a password are templates or test values; one PEM block in a test; one test host of 21 characters starting `zvgc` (`agents/tests/test_p44_gate_e.py`, line 72), which someone allowed to read the approval should compare with the live ref (report 43, gate S1) |
+| A pre-push check of the 123 commits (offline, mine) | no `private/` path, env file, dump or image ever added; key-shaped values are synthetic (low entropy, in tests); connection strings with a password are templates or test values; one PEM block in a test. One test host of 21 characters starting `zvgc` (`agents/tests/test_p44_gate_e.py`, line 72), the only such string at the head: compared by the P4.4 session by identity fingerprint, it is not the live ref |
 
 ## 7. Open owner decisions
 
 **For go-live** (report 43 orders them):
-1. The author identity on the 100 unpushed commits: keep it, or rewrite to the neutral identity before any push.
+1. The identity on the unpushed commits (100 of 123 at `152c063`): keep it, or rewrite both fields to the neutral
+   identity before any push.
 2. The push of `p44/gate-d-tooling` and its pull request into `internpilot-v2`; the merge.
 3. New sign-ups on the live project (ON today), before any public address.
 4. The hosting project for the web app, and its settings in the platform's secret store.
