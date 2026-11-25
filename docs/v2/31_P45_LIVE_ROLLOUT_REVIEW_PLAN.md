@@ -797,3 +797,10 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
     new backup.
 - **After 007, 008 needs a new backup:** 007 adds its reference rows.
 - **Nothing in it has run.** Each hosted step needs its own go-ahead.
+
+### 15.24 The L7 package reviewed (25 Nov 2026)
+
+- **The P4.4 session reviewed report 37** (`253ebbf`): correct as written, nothing to change (report 37, section 7).
+  It checked the export, the reference with the tool's own `load_reference`, 007's entry in the release manifest,
+  the counts, and the five `live_rollout` lines in a pseudo-terminal under its offline guard, up to the connection.
+- **Nothing has run.** Each hosted step needs the owner's own go-ahead on 007's day.

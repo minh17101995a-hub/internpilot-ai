@@ -5,7 +5,7 @@
   L7".
 - **Preparation only. Nothing here has run.** Each hosted step below needs its own go-ahead: the fresh backup, the
   preflight, the dry run, the execution with its phrase, the validation.
-- **The P4.4 session reviews this package** before it reaches the owner.
+- **Reviewed by the P4.4 session** (section 7): correct as written; nothing changed.
 - **It reuses the validated tools:** the same export as L6, no new functionality, and no new rehearsal. Every
   expected count comes from the model's run on `598de23`, plus what the live project adds (section 1).
 
@@ -374,3 +374,33 @@ byte-identical, with no cache written.
 
 **Not covered here:** anything after connecting. As for report 35, the P4.4 session's review can run each line in a
 real pseudo-terminal under its offline guard.
+
+## 7. The P4.4 session's review (25 Nov 2026)
+
+**The verdict** on this report at `253ebbf`, relayed: "correct as written, nothing to change." It is presenting the
+package to the owner.
+
+**What the reviewer checked**, by its own account:
+- **The code and the export:** no code changed after `598de23`, and the export is identical to a fresh
+  `git archive`.
+- **The reference:** the tool's own `load_reference`, with the bound fingerprint and the record kinds that
+  `gate_entry` accepts for 007, accepts `live-validate-009_20261125T065049Z.json`: passed, this server, the digests
+  match. Its history is 001 to 006 and 009, which is what 007 expects to find.
+- **007 in the release manifest:** `20261123050000_007_internpilot2_pipeline.sql`, version `20261123050000`, pin
+  `a39a7839e13e66ef…`, as this report says.
+- **The counts** follow the rule L6 confirmed, where 48, 114 and 30 matched the owner's runs:
+  - 28 = 21 + 7, with the backup's three checks inside the model's 21;
+  - 32 = 24 + 7 + 1;
+  - 114 = 105 + 7 + 2;
+  - 63 = 56 + 7;
+  - the revert's 27 and 49.
+- **The five `live_rollout` lines** (B, C, D, E and the revert's dry run), taken from this report, each in a real
+  pseudo-terminal (`zsh -f`), in a made-up repository set up with report 32's L2 lines, under its offline guard.
+  Each passed its seven checks before connecting and was stopped by the guard at the connection. That covers what
+  section 6 could not, up to the connection.
+
+**What it singled out as good:** the encrypted copy as a condition before step D, with the 009-day copy traced
+optionally; the file count before the restore test; the new backup before a revert; the note on the lock that
+`public.jobs` needs.
+
+**Nothing changed** in the steps after the review: every command block is byte-for-byte that of `253ebbf`.
