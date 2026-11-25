@@ -767,3 +767,19 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
   - the revert's execution needs a backup that holds the data there is at that moment;
   - exit 2 means "refused: nothing was written", before or after connecting.
 - **Nothing has run.**
+
+### 15.22 Gate L6 done: 009 applied on the live project (25 Nov 2026)
+
+- **The owner ran L6 in their own Terminal on 25 Nov,** from report 35 revision 2 and the export of `598de23`. The
+  P4.4 session read each step's records before the next.
+- **009 is applied, and its gate is closed by the evidence** (report 36):
+  - the backup 19 of 19, and its restore test 12 of 12 after a first run with the stored file missing;
+  - the dry run 48 of 48;
+  - the rollback's checksum `cad47371…`;
+  - the execution 114 of 114, committed;
+  - the validation 30 of 30;
+  - the owner's look at the 14 pages, with its trace.
+- **The live project now:** 86 grants of the API roles in public, down from 597; the grant model `009`; only the
+  reviewed exposure; nothing outside public changed; the data unchanged by the push.
+- **Open:** the encrypted copies untraced; sign-ups ON (the owner's decision); the system quiet again before L7;
+  the release record's wording for 009 (the P4.4 session's decision). L7 is not prepared.

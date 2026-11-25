@@ -1,6 +1,8 @@
 # 35 · P4.5 gate L6: migration 009 on the live project — the owner's command package (prepared; not run)
 
 25 Nov 2026 · local branch `p44/gate-d-tooling` · code `598de23`.
+- **Run by the owner on 25 Nov 2026: 009 is applied; the gate's report is report 36.** The steps below are
+  unchanged since revision 2 (`97b31ed`), the one that was run.
 - **Prepared** at the owner's approval, after the P4.4 session's verdict "READY FOR L6, for preparation" on the probe
   fix. The owner's words, relayed: "If no blocking findings remain, I approve preparing the L6 command package."
 - **Preparation only. Nothing here has run.** Each hosted step below needs its own go-ahead: the fresh backup, the
