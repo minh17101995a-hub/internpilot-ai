@@ -870,3 +870,14 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
 - **With 008, all three migrations of P4.5 are on the live project:** 009, 007 and 008.
 - **Open:** L9, the close-out, is not prepared and needs the owner's go-ahead; the Drive confirmation; sign-ups ON;
   the downloaded image in `~/Downloads`.
+
+### 15.30 Gate L9, the close-out, prepared (25 Nov 2026)
+
+- **At the owner's approval** ("Yes, prepare L9", relayed), offline:
+  - the release record states that 009, 007 and 008 are applied to the live project (gates L6, L7, L8), and that L3
+    confirmed 001 to 006; the P4.4 test pins it, in the same commit (`740bf72`). Nothing reads the status as a
+    condition, and the frozen export keeps its own copy. The whole worker suite: 1170 passed, 35 skipped;
+  - the operations notes describe the live project after P4.5;
+  - report 41 is the completion report.
+- **The owner's one decision:** whether to retire the live password file, which was kept (report 41, section 5).
+- **Nothing hosted ran,** and nothing was pushed.

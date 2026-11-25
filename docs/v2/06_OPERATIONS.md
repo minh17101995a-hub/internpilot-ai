@@ -233,14 +233,25 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
   - `retire --execute-retire` (owner-run): removes `staging.env`, the login files and the synthetic file folders,
     only after a passing `gone` record and a covering archive. Afterwards every staging command refuses.
   No tool deletes the Supabase project: that is the owner's act in the dashboard (docs/v2/28, section 8).
-- **After P4.4: the live project (docs/v2/31 to 40).** Plan 31 was approved on 24 Nov 2026. Every staging tool
+- **After P4.4: the live project (docs/v2/31 to 41).** Plan 31 was approved on 24 Nov 2026. Every staging tool
   still refuses production identifiers, by design. The live project has its own target and tools
   (`scripts/live_target.py`, `live_rollout.py`, `live_backup.py`, `live_app_check.py`; report 32). Every command on
   it is the owner's own, in their Terminal. Each migration has its own gate: the owner's backup that day, with the
   owner's copy of the stored files and a restore test; a read-only dry run; then the instruction "EXECUTE 009 ON
   LIVE", "EXECUTE 007 ON LIVE" or "EXECUTE 008 ON LIVE", typed at the prompt.
   **009, 007 and 008 are applied on the live project since 25 Nov 2026** (gates L6, L7 and L8, reports 36, 38 and
-  40). 009's gate closed with the owner's look at the web app in use.
+  40). 009's gate closed with the owner's look at the web app in use. P4.5 is closed by report 41, and
+  `db/release/sequence.json` says so.
+  - **A later live step** starts from 008's validation, `live-validate-008_20261125T101441Z.json`, from the export
+    of `598de23` or a newer reviewed one, with a backup taken that day (report 33: the independent copy by option A,
+    an external drive, or option C, an encrypted image in Google Drive, sections 6 and 16).
+  - **The reverts** stay possible under their conditions: `revert-008` before `revert-007`; a backup that day that
+    holds exactly the data; for 007, its tables holding only the 51 reference rows (reports 37 and 39, section 4).
+  - **The live password file,** `private/internpilot2/live/live.env`, is kept or retired as the owner decides at L9
+    (report 41, section 5). After a `retire`, `scripts/live_target.py init` sets it up again, the password typed at
+    its hidden prompt; the approval and the bound fingerprint stay valid while the endpoint is the same.
+  - **`supabase/migrations` still holds 001 to 006 only;** the live history also has 009, 007 and 008, pushed from
+    the release record's staged folders. Whether the folder follows is a separate decision.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.
