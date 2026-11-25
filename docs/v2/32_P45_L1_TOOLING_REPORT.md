@@ -697,7 +697,7 @@ message: as agreed with that session, I did not read the record a second time.
 
 | Time | What | Trace |
 |---|---|---|
-| before 08:58 | A relayed "L2 steps done" | None: no `private/internpilot2/live/` and no `live_evidence/` existed, by my check and the P4.4 session's. It does not count; the owner then ran L2 with the P4.4 session |
+| about 00:34 | A relayed "L2 steps done" (the time from the P4.4 session's record) | None: no `private/internpilot2/live/` and no `live_evidence/` existed, by my check right after it and by the P4.4 session's. It does not count; the owner then ran L2 with the P4.4 session |
 | 09:19:33 | Step 2, `init`: the certificate copied | `live/prod-ca-2021.crt`, mode 600 |
 | 09:20:35 | Step 2, `init`: the live configuration | `live/live.env`, mode 600 |
 | between | Steps 3 and 4, `check` and `approve` | `check` leaves no file. The approval existed by the time of the connect: its first pre-connection check compares the ref with it |
