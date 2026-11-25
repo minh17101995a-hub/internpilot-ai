@@ -540,5 +540,24 @@ name and IDs are left out here.
   - check that the deployment's uploaded files are exactly the 104: none of `.env.local`, `.gitignore` or `.vercel`;
   - before deploying, check again that no `.env.local` is there, since `link` or `pull` may write one again.
 
-**Still to run:** step 4 (the dashboard and its read-back), step 5 (the five settings), step 6 (the read-back), and
-step 7 (D2's step 2). This section is completed when D3 is over.
+**Stage 4: the dashboard, then `project inspect`.**
+- **The owner's steps,** in their words: "Stage 4 done". Asked for the production address, and whether the Functions
+  page shows Sydney and Deployment Protection shows Vercel Authentication on, they answered: "1 The production address
+  shown: internpilot-web.vercel.app 2 yes".
+- **The read-back,** `d3-5-project-inspect.log` (07:47):
+  - Root Directory `apps/web`;
+  - Node.js Version **24.x** (the default had been 26.x);
+  - Framework Preset Next.js, with the default build, output and install commands.
+
+  Its "Sandbox: Region iad1, Failover Regions None" is the setting of Vercel's Sandbox product, not the functions'
+  region.
+- **Not in the CLI's output:** the functions' region (`syd1`), the protection, the Git page, and the inclusion of files
+  outside the Root Directory. The owner's answer covers the first two. D4 proves each from the deployment: the
+  `x-vercel-id` header, an anonymous request to the preview, and the build log.
+- **The production address is `internpilot-web.vercel.app`,** with no suffix. `APP_BASE_URL` and D2's step 2 use it.
+- **The upload folder** holds `.gitignore`, `.vercel`, `apps`, `package-lock.json`, `package.json` and `packages`.
+  There is no `.env.local`.
+
+**Still to run:** step 5 (the five settings, with `6ef4a3e`'s helper and `APP_BASE_URL` set to
+`https://internpilot-web.vercel.app`), step 6 (the read-back), and step 7 (D2's step 2). This section is completed
+when D3 is over.
