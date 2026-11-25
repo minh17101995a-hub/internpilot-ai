@@ -369,9 +369,39 @@ credential or the live ref there would still stop D1.
 
 ## 9. Next
 
-1. The P4.4 session's review of this report.
+1. The P4.4 session's review of this report: done, correct as written (section 10).
 2. The owner's approval of step 1, the install. Steps 0, 2 and 3 are expected to download nothing, but they are the
    owner's own too.
 3. My bundle scan, recorded as a section of this report.
 4. Then D2, step 1: sign-ups off, before D3.
 5. The owner's choice of approach B or A, before D3's package is prepared.
+
+## 10. The P4.4 session's review (26 Nov 2026)
+
+**The verdict** on `970e400` (S4's record) and `78fa175` (this report), relayed: correct as written, nothing to
+change. It agrees with approach B. The choice of B or A stays the owner's, before D3.
+
+**What the reviewer checked,** offline:
+- **The settings (section 1).** The `process.env` reads under `apps/web/src`, outside tests:
+  - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, four times each;
+  - `NODE_ENV`, `SUBMISSION_MODE` and `VERCEL_GIT_COMMIT_SHA`;
+  - three reads by name, `process.env[k]`: `env.ts`'s leak check and the settings page's two lists.
+
+  Also: `APP_BASE_URL` defaults to `localhost` and drives the same-origin check (`require-owner.ts:52`);
+  `CRON_SECRET` is only in the schema; the settings page's missing name is display only; `next.config.ts` has no
+  `env` block and no browser source maps.
+- **The lockfile (section 2):**
+  - version 3: 571 packages, all from `registry.npmjs.org` with integrity hashes, plus the 3 workspace links;
+  - the install scripts of `fsevents` 2.3.3 and `unrs-resolver` 1.12.2;
+  - Next.js 16.4.6 needs Node 20.9.0 or later, and the root `>=20`;
+  - on the clean `PATH`, Node v24.15.0 and npm 11.12.1 are in `/usr/local/bin`.
+- **The freeze (section 3):** `44fc212`'s tree is `42dfd45adb5b96c36cfa3b61e4f1d0cb676f230f`. A `--no-ff` merge of
+  `44fc212` into `9f35ce5` has the same tree, so it is `8cf8985`'s content too.
+- **The possible finding (section 6):** `review-form.tsx` is a client component and imports `documentCompatibility`
+  and `expectedCorroboration` from the module that defines `EXCLUDED_EXERCISES`. The bundle scan settles whether
+  the names reach `.next/static`; the report's handling of it is right.
+- **The blocks:** all 7 parse with `zsh -n`, with no unbraced variable before a colon. Step 3 ends with
+  `| tee -a "${LOGS}/d1-3-build.log"`.
+
+**Nothing changed** in the steps. Next, the owner decides on step 1 (the install) and, before D3, on approach B or
+A. D2's step 1 (sign-ups off) comes after D1, with its own small package.
