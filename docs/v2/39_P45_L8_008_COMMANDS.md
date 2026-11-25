@@ -1,6 +1,8 @@
 # 39 · P4.5 gate L8: migration 008 on the live project — the owner's command package (prepared; not run)
 
 25 Nov 2026 · local branch `p44/gate-d-tooling` · code `598de23`.
+- **Run by the owner on 25 Nov 2026: 008 is applied; the gate's report is report 40.** The steps below are the
+  ones that were run (from `40873e0`). Step B ran without its backup record (report 40, section 2).
 - **Prepared** at the owner's approval, after gate L7 closed (report 38). The owner's words, relayed: "Yes, prepare
   L8".
 - **Preparation only. Nothing here has run.** Each hosted step below needs its own go-ahead: the fresh backup, the

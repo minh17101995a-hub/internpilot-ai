@@ -193,8 +193,8 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
   - `revert-007 --revert-version <UTC>`: the only committed undo. It pushes `007_rollback` as a new migration, so the
     history keeps 007 and its revert. There is no committed rollback rehearsal and no `migration repair`.
   These phases require an empty pipeline (no data on staging). `scripts/gd_rehearsal.py` runs all of them offline.
-- **Proposal 008 (docs/v2/22 to 24).** Applied on staging on 23 Nov 2026; not applied to the live project. Its four
-  phases follow the 007 pattern and start from
+- **Proposal 008 (docs/v2/22 to 24).** Applied on staging on 23 Nov 2026; applied to the live project on 25 Nov 2026
+  (gate L8, docs/v2/40). Its four phases follow the 007 pattern and start from
   what G-D left: the whole-database and inventory digests recorded in the G-D execute evidence. 008 is the first
   migration since the baseline that writes where Supabase owns the tables, so `preflight-008` and the dry run first
   read the capabilities: creating a policy on `storage.objects`, updating the limit columns of `storage.buckets`, and
@@ -233,14 +233,14 @@ evidence, then deleting the staging project), `29_P44_GATE_F_TOOLING_REPORT.md` 
   - `retire --execute-retire` (owner-run): removes `staging.env`, the login files and the synthetic file folders,
     only after a passing `gone` record and a covering archive. Afterwards every staging command refuses.
   No tool deletes the Supabase project: that is the owner's act in the dashboard (docs/v2/28, section 8).
-- **After P4.4: the live project (docs/v2/31 to 38).** Plan 31 was approved on 24 Nov 2026. Every staging tool
+- **After P4.4: the live project (docs/v2/31 to 40).** Plan 31 was approved on 24 Nov 2026. Every staging tool
   still refuses production identifiers, by design. The live project has its own target and tools
   (`scripts/live_target.py`, `live_rollout.py`, `live_backup.py`, `live_app_check.py`; report 32). Every command on
   it is the owner's own, in their Terminal. Each migration has its own gate: the owner's backup that day, with the
   owner's copy of the stored files and a restore test; a read-only dry run; then the instruction "EXECUTE 009 ON
   LIVE", "EXECUTE 007 ON LIVE" or "EXECUTE 008 ON LIVE", typed at the prompt.
-  **009 and 007 are applied on the live project since 25 Nov 2026** (gates L6 and L7, reports 36 and 38). 009's
-  gate closed with the owner's look at the web app in use. 008 is not applied to the live project.
+  **009, 007 and 008 are applied on the live project since 25 Nov 2026** (gates L6, L7 and L8, reports 36, 38 and
+  40). 009's gate closed with the owner's look at the web app in use.
 - **Expected results.** `agents/src/internpilot/data/baseline_001_006_2026.json` is what the baseline must produce on
   the staging project (catalogue after each file, privilege matrix, exact grants); `scripts/gc0_rehearsal.py --pg-bin
   <PostgreSQL 17 bin> --write-expected` regenerates it and the 009 rollback, and a test fails if either is stale.

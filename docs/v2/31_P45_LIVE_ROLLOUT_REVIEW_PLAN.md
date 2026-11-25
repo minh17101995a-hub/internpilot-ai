@@ -854,3 +854,19 @@ untouched. It goes to the P4.4 session for its check; no L6 command is prepared.
 - **Option C now stands beside option A** in the backup plan (report 33, sections 6 and 16); option A stays available.
   This closes report 38's open item 2.
 - **The L8 day is not chosen yet.** Nothing has run; each hosted step needs its own go-ahead.
+
+### 15.29 Gate L8 done: 008 applied on the live project (25 Nov 2026)
+
+- **The owner ran L8 in their own Terminal on 25 Nov,** from report 39 and the export of `598de23`. The P4.4 session
+  read each step's records itself.
+- **008 is applied, and its gate closed at 18:14:41 by the evidence** (report 40):
+  - the backup 19 of 19, and its restore test 12 of 12 with the stored file checked;
+  - the preflight 29 of 29, run with an empty backup record, so its four backup checks were skipped. The P4.4
+    session covered it by comparing the backup's data with the preflight's; the execution ran them in full;
+  - the dry run 36 of 36; the execution 98 of 98, committed; the validation 38 of 38. The derived 98 is measured.
+- **The encrypted copy by option C:** a new image, the downloaded copy equal to the local one. The paste has gaps,
+  covered by the two images being unchanged and identical. Drive sharing for this upload is not confirmed as
+  Restricted.
+- **With 008, all three migrations of P4.5 are on the live project:** 009, 007 and 008.
+- **Open:** L9, the close-out, is not prepared and needs the owner's go-ahead; the Drive confirmation; sign-ups ON;
+  the downloaded image in `~/Downloads`.
