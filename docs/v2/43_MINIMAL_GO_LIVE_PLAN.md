@@ -106,6 +106,8 @@ exists (report 07).
   (07:02:46 SGT, `disable_signup: False`) and after (07:08:24, `True`) are traced; anonymous sign-ins stay off.
 - **Approach B decided, 26 Nov 2026** ("Approach B (no GitHub)", report 47 section 3): D3's row above now reads
   "deploys only by the owner's command", in place of "automatic production deploys only from the reviewed branch".
+- **D3, 26 Nov 2026:** prepared as report 49, for the P4.4 session's review: the CLI, the project without Git, the web
+  settings, the project settings, the upload for D4, and D2's step 2. Nothing is deployed in D3.
 
 ## 5. Item 3: controlled live internship discovery
 
