@@ -477,7 +477,7 @@ PYTHONDONTWRITEBYTECODE=1 "$PY" "$TOOLS/scripts/live_target.py" set-key --repo-r
 |---|---|---|
 | L2 | the owner | **done** on 25 Nov, by its evidence (section 15) |
 | L3 `inventory` | the owner | **done** on 25 Nov, by its evidence (section 17) |
-| L4 | me, offline | **done** on 25 Nov at the owner's "Yes, start L4" (report 34): the model is the live picture, 113 of 113 on it; recommendation B; for the P4.4 session's check |
+| L4 | me, offline | **done** on 25 Nov at the owner's "Yes, start L4" (report 34): the model is the live picture, 113 of 113 on it; recommendation B; confirmed by the P4.4 session from its own copy (report 34, section 12) |
 | L5 the backup (the owner's "L4") | the owner | report 33, approved with option A (item 7) on 25 Nov. The practice run passed (report 33, section 15): dump 19 of 19 with the shared snapshot, restore test 12 of 12; the encrypted copy reported, not verified. The real backup on the day of 009 needs its own go-ahead |
 | L6 009 | the owner | first, the owner's decision on the probe fix (section 17.4; scope in report 34, section 9); the real backup that day (report 33); a dry run on its own go-ahead, whose rollback should be `cad47371c6e9aee6…` (report 34, section 6); then "EXECUTE 009 ON LIVE"; then the look at the app |
 | L7 007, L8 008 | the owner | each a dry run, then its phrase |
