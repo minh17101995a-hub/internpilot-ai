@@ -61,9 +61,13 @@ All times are Singapore time (UTC+8) unless marked UTC. The records' names carry
     `diff -rq` finds both identical; the dump checksums `cffdb4c2…ff98` and `a59ed913…e343`. Each equals in full its
     record: `live-backup_20261125T061255Z.json` and `live-backup_20261125T073236Z.json`.
   - **This closes report 36's open item 1:** the 009-day backup now has a traced encrypted copy.
-  - **For honesty:** twice the copy was reported before it existed. First, the image had never been created; then,
-    an empty image was uploaded and reported "verified". Both were caught by checking the evidence, and nothing was
-    harmed.
+  - **For honesty:** once, the copy was reported done before it existed.
+    - A first attempt was pasted as it was: the image had never been created, so the attach and the copy failed. No
+      success was claimed.
+    - Then "Drive copy verified" came at about 15:43, while the image, created at 15:42:23, was still empty: the copy
+      into it had never run. Whether that empty image ever reached Drive is not known.
+    - The copy in Drive now is the full one: the download at 15:56 has the full image's SHA-256, `e02171b5…`.
+    - It was caught by checking the evidence, and nothing was harmed.
 - **Before step B (16:05),** the P4.4 session checked:
   - the export of `598de23`: byte-identical to a fresh archive (503 files);
   - no web app or worker process; nothing listening on ports 3000, 3001 or 8000.
