@@ -97,6 +97,8 @@ exists (report 07).
 - **D1, 26 Nov 2026:** prepared as report 47, for the P4.4 session's review; its install awaits the owner's approval.
   Report 47 recommends a hosting project with no Git connection, deployed by command (approach B). That would replace
   D3's "automatic production deploys only from the reviewed branch"; the owner decides before D3.
+- **D1 done, 26 Nov 2026** (report 47, section 11): reviewed, approved ("Yes, run D1") and run by the owner. The clean
+  install, the checks and the production build passed. Both bundle scans find nothing in the served output.
 
 ## 5. Item 3: controlled live internship discovery
 

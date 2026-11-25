@@ -405,3 +405,97 @@ change. It agrees with approach B. The choice of B or A stays the owner's, befor
 
 **Nothing changed** in the steps. Next, the owner decides on step 1 (the install) and, before D3, on approach B or
 A. D2's step 1 (sign-ups off) comes after D1, with its own small package.
+
+## 11. D1 run by the owner (26 Nov 2026)
+
+**The approval,** relayed by the P4.4 session after its review: "Yes, run D1", answering "Run D1's clean export,
+install and build now?". Its time comes from the run's own logs: the first one is from 00:08:22 SGT.
+
+**The run,** from section 5's blocks in the owner's Terminal, as their logs in `~/code/internpilot-d1/evidence`
+show (SGT, 26 Nov):
+
+| Step | Log, time | Result | As expected? |
+|---|---|---|---|
+| 0, the export and its tree | `d1-0-tree.log`, 00:08:22 | `42dfd45adb5b96c36cfa3b61e4f1d0cb676f230f` | yes |
+| 0, the versions | `d1-0-versions.log`, 00:08:27 | `2026-11-25T16:08:26Z`, `arm64`, `v24.15.0`, `11.12.1`, `0` | yes |
+| 1, the install | `d1-1-npm-ci.log`, 00:08:49 | `added 477 packages in 12s`; the one eslint 9.39.5 warning; `npm ci exit 0` | yes |
+| 2, the checks | `d1-2-checks.log`, 00:09:15 | type check exit 0, for the web app and `packages/contracts`; lint exit 0; tests: 12 files, 102 passed, exit 0 | yes. Also one notice from Vite about a future default (`vitest.config.ts` loaded as CommonJS); not a failure |
+| 3, the build | `d1-3-build.log`, 00:09:32 | Next.js 16.4.6 (Turbopack): compiled, TypeScript checked, 21 static pages, the route table, `build exit 0`, in one run | yes: no lockfile warning, no advisory stop, no download line |
+
+- **The routes:** 2 static (`/`, `/_not-found`), 3 partial prerenders (`/history/[id]`, `/jobs/[id]`,
+  `/review/[id]`), the rest dynamic, and the proxy.
+- **The output:** `.next` holds 108 MB: `static` 21 files (1.0 MB), `server` 585 files (35 MB), `cache` 23 files
+  (71 MB). No public folder, no symbolic link.
+- **The logs' SHA-256,** first 16 characters: tree `370dbe7cab598f6e`, versions `ff612ed32fbe6b1f`, install
+  `7fdce2e585f7e1ed`, checks `9d5f300226d959a8`, build `b51149c6176b64b7`.
+
+**The owner reported** "D1 build done". The P4.4 session read the same logs and found no npm or next process still
+running.
+
+### 11.1 My bundle scan (section 6)
+
+Run offline at 00:15:22-00:15:53 SGT (31 s), over the whole `.next` of
+`~/code/internpilot-d1/42dfd45/apps/web`. Revision 2 of the scanner, with S1's rules executed from S1's own file.
+
+| Tier | Files | Bytes | What it found |
+|---|---|---|---|
+| **Served: browser assets** (`.next/static`) | 21 | 1,043,891 | **nothing.** The two public canaries once each; no server canary; no source map |
+| **Served: prerendered documents** (under `.next/server/app` and `pages`) | 216 | 596,305 | **nothing.** No canary; no source map |
+| Not served: server code and manifests | 403 | 35,412,076 | see below; 171 server source maps |
+| Not served: the build cache | 23 | 74,422,414 | one byte sequence shaped like a URL with a password (below) |
+
+**In the served output:** no credential, no live ref, none of report 10's terms, no identifier, no local path, no
+source map. **The possible finding does not occur:** the three exercise names never reach the browser.
+
+**In the files that are not served,** every match is explained:
+
+| Match | Count | Where | Judged |
+|---|---|---|---|
+| The macOS home path and user name | 8 each | `required-server-files.json` and `.js` | the build's own absolute paths, written by Next.js for its server |
+| Report 10's kept terms (the guard constant) | 3 each | the server chunks of `lib/profile/review.ts` and `review-form.tsx` | server code, as expected |
+| Report 10's removed term #12 (4 letters) | 13 | Next.js's own source, inside server source maps | a common word in the framework's code, not personal data |
+| "Quoted password assignment" | 66 | `@supabase/auth-js`'s source (`GoTrueClient.ts` 48, `GoTrueAdminApi.ts` 18), inside server source maps | example values in the library's comments, each a plain lowercase word; not credentials |
+| "URL with a password" | 1 | a compressed Turbopack cache file | random bytes in binary data; its "user" part is not even valid text |
+| The public canaries | 6 each | server code | Next.js writes public values into server code too, as expected |
+| The server canaries | 0 | — | read at run time, never written into the build |
+
+**The live ref:** 2,093 distinct tokens (7, 291, 1,786 and 9 by tier), 21,402 candidates fingerprinted: no match.
+
+### 11.2 The P4.4 session's independent scan of the same `.next`, for comparison
+
+| Check | Its result | Agrees? |
+|---|---|---|
+| Served | 111 files, 1.2 MB: nothing found | yes. My served tier is broader on purpose: 237 files, because it also counts the route manifests and the partial-prerender segment files under `server/app` |
+| Canaries | public: 1 served chunk each, 6 server files; server: absent everywhere | yes |
+| Credentials (private keys, `sb_secret`, JWTs, `sk-ant`, secret-name assignments, URLs with passwords) | 0 served, 0 elsewhere | yes for served. Elsewhere, my patterns are wider (S1's quoted password assignment) and include the build cache: the 67 extra matches above are documentation and noise |
+| The owner's email, its local part, the GitHub handle | 0 | yes |
+| The home path and the user name | 0 served; 8 in 2 server files | yes |
+| The exercise names | 0 served; 3 each in server code | yes |
+| The live ref | 2,115 tokens, 21,922 candidates, 0 matches | yes (the token rules differ slightly) |
+
+### 11.3 A mistake of mine, corrected before this record
+
+- **What happened:** today's earlier runs gave the scanner git's configured address as "the owner's email". S1 used
+  the owner's school address, whose domain is its "school mail domain". So the school address, its local part and its
+  domain were not among the identifiers of:
+  - the self-test and the preview (section 6);
+  - the staged scans of `78fa175` and `8108eaf`;
+  - a first run of this scan, stopped before it finished.
+- **The correction:**
+  - the scanner's revision 2 takes S1's address plus any other, here git's;
+  - the self-test was repeated, with both addresses planted: all found;
+  - the preview was repeated: the same result, only the six kept terms;
+  - today's commits were checked for the school address, its local part and its domain: 0;
+  - this scan ran with both addresses.
+- **Revision 2's other change:** before each term or identifier pattern, a substring check, which is a necessary
+  condition of a match, so it only skips work. It also covers the four non-ASCII letters that Python's
+  case-insensitive matching equates with i, s and k; the self-test plants one of them.
+
+### 11.4 Verdict, and a note for D3 and D4
+
+- **D1 passes.** The install, the checks and the build ran as expected, and nothing in the served output breaks a
+  rule. The clean install and production build of plan 43's D1 are done.
+- **The note for D3/D4,** from the P4.4 session: an uploaded prebuilt `.next` (`vercel deploy --prebuilt`) would
+  carry the two files with this Mac's paths, and the 171 server source maps, to Vercel's storage (not served). A remote
+  build from the exported source avoids that. D3/D4's package weighs it.
+- **Next:** D2's step 1 (sign-ups off), its package being prepared; the owner's choice of approach B or A before D3.
