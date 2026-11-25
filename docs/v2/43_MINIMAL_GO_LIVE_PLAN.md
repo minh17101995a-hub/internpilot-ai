@@ -1,0 +1,191 @@
+# 43 · InternPilot: a minimal go-live plan (for the owner's approval; nothing approved, nothing run)
+
+25 Nov 2026 · local branch `p44/gate-d-tooling` at `152c063` (not pushed).
+- **Asked for by the owner,** relayed: "prepare a minimal go-live plan focused on: 1. Secure GitHub synchronization.
+  2. Application deployment. 3. Controlled live internship discovery. 4. Relevance scoring and tailored CV
+  generation. 5. Owner review and email notifications. 6. Daily automation. No new feature development, hosted
+  operations, GitHub push or deployment without separate approval."
+- **Planning only.** Each gate below needs the owner's own approval when it comes; every hosted step is a separate
+  approval, run by the owner or with their explicit go-ahead. The P4.4 session reviews this plan first.
+- **Minimal:** it uses what is built and tested (report 42). Where an item cannot go live without new code, the
+  plan says so and names the smallest change, which then needs its own approval as development.
+
+## 1. The rules every item keeps (CLAUDE.md)
+
+| Non-negotiable | How it holds in this plan |
+|---|---|
+| No external submission | `SUBMISSION_MODE` stays `disabled` in every environment; the worker refuses to start otherwise. `DAILY_APPLICATION_LIMIT=0`. Nothing in this plan submits, contacts an employer or creates an ATS account. A later submission would need exact-package approval (owner, job, package, package hash, answers hash, version), already enforced in the database since 002 (`approve_package()`, immutable approvals, execution refused); it is out of scope here |
+| `applied` only with a confirmation | not reachable: nothing is submitted |
+| No invented facts | CVs use only approved candidate facts; unknowns stay `needs_review`; nothing is written by a model (`MODEL_CALLS_ENABLED=false`) unless the owner approves otherwise |
+| Content is data, not instructions | job descriptions and fetched pages are parsed as data; no tool acts on text found in them |
+| No real PII in git, logs, bundles or screenshots | the pre-push scan (gate S1); the service-role key never in the web bundle; logs redacted; CVs and notifications stay in private storage |
+| Public job data within the providers' terms | only the documented public job-board APIs already built (Greenhouse, Lever), GET only, within their rate limits; **no LinkedIn scraping**; discovery never grants permission to apply |
+| Human approval and verified outcomes in code | state transitions, owner-only decisions, idempotency and access checks stay in code and the database (proposal 007's state machine) |
+| Uncertain outcomes | a run that may or may not have finished is checked, never repeated blindly |
+| Append-only records | runs and events are appended; nothing historical is edited |
+| Secrets | only in the hosting platform's secret manager, or the owner's own env file on the Mac; never in git, chat or a command line. Two local findings for the owner's secrets decision: `agents/.env` and `apps/web/.env.local` are mode 644, and `agents/.env.save` is an extra copy of the live credentials (report 42, section 6) |
+
+## 2. The order, and what can go live without new code
+
+| # | Item | Without new code? | Smallest change if not |
+|---|---|---|---|
+| 1 | Secure GitHub synchronization | yes | — |
+| 2 | Application deployment (the web app) | yes: a hosting project and its settings | — |
+| 3 | Controlled live discovery | yes, through the daily run's own read of Greenhouse boards (both switches) | the adapter from the P2 discovery tables to the daily run, only if those tables are to feed it |
+| 4 | Relevance scoring and tailored CVs | yes, in the daily run, with files in private storage on the Mac | storing CVs in `resume_versions` and the private buckets, only if the web app is to show them |
+| 5 | Owner review and email notifications | review: yes; email: **no** | a live email sender with tests (`EMAIL_DELIVERY_MODE` has only `disabled` and `dry_run`) |
+| 6 | Daily automation | yes: a scheduler entry for the daily run | — |
+
+## 3. Item 1: secure GitHub synchronization
+
+**Where things stand** (local references, 25 Nov; nothing fetched; report 42, section 4):
+- the remote is the owner's private repository; its default branch is `p2/job-scout`, which holds original history;
+- the sanitized line is on GitHub as `internpilot-v2` (`9f35ce5`);
+- all of P4.4 and P4.5 is on the local branch `p44/gate-d-tooling`: `internpilot-v2` plus 123 commits, never pushed;
+- GitHub's `main` shares no history with local `main`;
+- three GitHub apps have access to all repositories; Vercel has no project for this one (report 11, section 8).
+
+| Gate | What | Who | Approval |
+|---|---|---|---|
+| S1 | **The pre-push scan** of exactly what would be pushed, `9f35ce5..p44/gate-d-tooling`: every commit's tree, message and author fields, for secrets (keys, tokens, connection strings with a password, private keys), `private/` paths, env files, evidence, dumps and images, the full live ref, and report 10's personal terms. Each match is shown masked and judged. Two items are known already: the author identity (S2), and one test host starting `zvgc` (`agents/tests/test_p44_gate_e.py`, line 72), which someone allowed to read the approval compares with the live ref | me, offline; the comparison by the P4.4 session | none: nothing hosted |
+| S2 | **The author identity:** 100 of the 123 commits carry the owner's personal GitHub identity, 23 a neutral one. Keep it (the repository is private), or rewrite those commits to the neutral identity before the push. A rewrite changes every SHA from `d4c7e7f` on, and reports 32 to 41 cite those SHAs | the owner | a decision |
+| S3 | **The push:** `p44/gate-d-tooling` as a new branch on GitHub, then a pull request with base `internpilot-v2`, its parent there, so that it shows exactly the 123 commits. First, the repository's integrations are checked, so that no app deploys on push | the owner | its own approval |
+| S4 | **The review and the merge** of that pull request into `internpilot-v2` | the owner | its own approval |
+| S5 | **Separate decisions,** not needed for go-live: GitHub's default branch (now `p2/job-scout`; `internpilot-v2` would be the sanitized choice); deleting `p1` and `p2` on GitHub (report 10); what `main` should be, locally and on GitHub; cleaning the P0 base commits (a history rewrite) | the owner | each its own |
+
+- **Never pushed:** `p3/eligibility-scoring`, `p4/internpilot-2.0` and any other branch with the original history.
+  `p44/staging-validation` is already inside `p44/gate-d-tooling`.
+- **Risks:** a secret or personal datum in history (S1 finds it before anything leaves the Mac); an app that deploys
+  on push (S3 checks first); a push to the wrong base (S3 names it).
+
+## 4. Item 2: application deployment
+
+**What exists:** the web app (`apps/web`, Next.js 16.4.6) runs only on the owner's Mac. No hosting configuration
+exists (report 07).
+- **The design** (`docs/ADR_DECISIONS.md`): the web app on Vercel (ADR-001); the worker as one always-on Docker
+  container on Railway (ADR-002, its cost never verified). The service-role key stays on the worker: "worker only,
+  never on Vercel" (`.env.example`).
+- **The web tier already guards itself:** it refuses the worker's secrets and any `SUBMISSION_MODE` but `disabled`
+  (`apps/web/src/lib/env.ts`); the signed-in user must be `OWNER_USER_ID`, and the database checks the owner again.
+- **The worker stays on the owner's Mac in this minimal plan.** The 2.0 daily run is a command, not a step of the
+  worker's queue, so hosting the worker would not run it. Hosting it later needs its own decision: a least-privilege
+  database role first (P4.4 finding F3), its settings in the platform's store, `.env` in `agents/.dockerignore`, and
+  the queue taught the 2.0 steps, which is development.
+
+| Gate | What | Who | Approval |
+|---|---|---|---|
+| D1 | **The deployment checklist,** offline: which settings the web tier gets (the public Supabase URL and publishable key, `OWNER_USER_ID`, `APP_BASE_URL`, `SUBMISSION_MODE=disabled`) and which it never gets (the service-role key, the database URL, model keys); a production build from a clean install | me; the install needs the owner's approval | the install |
+| D2 | **Before any public URL:** new sign-ups off (today ON; the README's own setup turns them off); the deployed address added to Auth's allowed redirect URLs | the owner, in the dashboard | its own approval |
+| D3 | **The hosting project,** from the merged branch (item 1): settings only in the platform's encrypted environment variables; previews protected; automatic production deploys only from the reviewed branch | the owner | its own approval |
+| D4 | **A first deployment as a preview,** the owner's look at each page (as L6's step F), then promotion to production. The kit's release gate applies: the web app behind sign-in, no personal data exposed, `SUBMISSION_MODE=disabled` (`docs/07_DEPLOY_RUNBOOK.md`) | the owner | its own approval |
+
+- **Rollback:** the platform's previous deployment; the database is unaffected.
+- **Risks:** an open sign-up surface (D2 closes it); a server-only setting exposed to the browser (D1); deploys from an
+  unreviewed branch (D3).
+
+## 5. Item 3: controlled live internship discovery
+
+**What exists:** read-only adapters for the Greenhouse Job Board and Lever Postings public APIs, GET only, behind two
+switches (`WORKER_MODE=live_readonly` and `ENABLE_REAL_JOB_FETCH=true`): one alone never reads a real board (report 10,
+section 3).
+- **The network client:** an allowlist, a guard against redirects to other hosts, a 5 MB cap, bounded retries that
+  honour `Retry-After`, one request a second per host; at most 50 Greenhouse detail fetches and 20 Lever pages a scan
+  (`agents/src/internpilot/net.py`, `sources/`).
+- **Sources are off by default;** the owner enables one on the settings page (`upsert_job_source`).
+- **Two paths:** the P2 scan stores jobs for the web app's jobs page, but nothing connects those to scoring yet. The
+  daily run reads Greenhouse boards itself, in the same run as screening and CVs (report 06). This plan uses the
+  daily run's path; the connection from the jobs table is development, not needed here.
+- The last real scan was on 26 Oct; the live check of the EU-hosted boards is still open (report 10).
+
+| Gate | What | Who | Approval |
+|---|---|---|---|
+| V1 | **The source list:** each board, its public API endpoint, its terms and rate limits; the worker's egress allowlist | me, offline; the owner chooses the boards | a decision |
+| V2 | **One supervised, read-only run** on one board, both switches on for that run only; counts and stored records checked | the owner | its own approval |
+| V3 | **Widening,** board by board | the owner | each its own |
+
+- **Kept apart:** discovery reads postings; it never grants permission to apply. `SUBMISSION_MODE` stays `disabled`.
+- **Never:** LinkedIn, scraping, logins, CAPTCHA or MFA workarounds; only documented public endpoints.
+- **Risks:** a provider's rate limit or terms (V1, one board at a time); text in a posting that reads like an
+  instruction, which stays data.
+
+## 6. Item 4: relevance scoring and tailored CV generation
+
+**What exists:** the daily run screens, scores and routes each posting (report 06).
+- **Requirement checks** answer pass, fail or unknown; an unknown never counts as a pass.
+- **The relevance score** has five dimensions weighted 35, 25, 15, 15 and 10, capped at 60 when only the title
+  matches. From 80, a CV is prepared automatically; 65 to 79 goes to the owner's review; below 65 is archived; three
+  CVs a run at most.
+- **CVs use approved registry entries only;** an entry pending review fails the package's checks. No file is ever
+  overwritten. Files stay in the private run folder on the Mac; storing them in the database is not built.
+- **Weights and themes are provisional,** not calibrated on real postings (report 07). Nothing is written by a model.
+
+| Gate | What | Who | Approval |
+|---|---|---|---|
+| C1 | **The owner's confirmation** of the screening profile: track weights and thresholds | the owner | a decision |
+| C2 | **One supervised daily run** on the postings of V2: screening, scores, CV packages and their checks, all local | the owner | its own approval |
+| C3 | **The owner's review** of the packages, in the run folder | the owner | — |
+
+- **Facts:** only approved candidate facts; unknowns stay `needs_review`; no invented employer, date, metric or
+  eligibility.
+- **Risks:** uncalibrated weights (C1, then C3's review); missing document tools on the Mac (the run holds a CV
+  back and makes it later).
+
+## 7. Item 5: owner review and email notifications
+
+**What exists:** the review pages (queue, role page with the owner's decisions, tracker) compile and need proposal
+007, now applied; they have not been opened in a browser against live data. Email templates, idempotency, attempt
+tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELIVERY_MODE`: `disabled` or `dry_run`).
+
+| Gate | What | Who | Approval |
+|---|---|---|---|
+| R1 | **A browser check of each owner decision** on the review pages, locally or on the preview of D4 | the owner | its own approval |
+| E1 | **The email provider** | the owner | a decision |
+| E2 | **The live sender, with tests:** new code, the one development item of this plan. It sends only to the owner's own address, only messages the run recorded, at most three attempts each, each attempt appended to `notification_attempts` (proposal 007). The CV alert already goes out only after the CV's checks pass | me, on approval | development approval |
+| E3 | **The provider's secret** in the secret manager; the provider on the worker's egress allowlist | the owner | its own approval |
+| E4 | **One supervised message,** to the owner's own address only | the owner | its own approval |
+
+- **Email only after approval,** only to the owner; never to an employer.
+- **Until E4,** notifications stay files from the dry-run sender, and the owner reviews in the web app.
+
+## 8. Item 6: daily automation
+
+**What exists:** the daily run, by hand. The 09:00 Singapore gate is implemented and tested, not enabled (report 06).
+- **The kit's schedule** (ADR-004) has `pg_cron` queue the P2 scan at 00:00 UTC for the worker. That is not the 2.0
+  daily run, which is not a step of the queue.
+- **For the 2.0 daily run,** report 06 asks for a reviewed scheduler entry on a machine that is on at that time, and
+  one supervised run first. No such entry exists in the repository.
+
+| Gate | What | Who | Approval |
+|---|---|---|---|
+| A1 | **The scheduler entry,** prepared for review: the owner's Mac, 09:00 Singapore, the reviewed settings, the caps (`MAX_CV_PACKAGES_PER_RUN`, `MAX_EVALUATIONS_PER_RUN`), a log without personal data | me, offline | none |
+| A2 | **Several clean supervised runs** by hand first (C2 and after) | the owner | each its own |
+| A3 | **Installing the entry** | the owner | its own approval |
+| A4 | **The stop switch,** tried once: unloading the entry, and `ENABLE_REAL_JOB_FETCH=false` | the owner | — |
+
+- **A run that may not have finished** is checked from its records, never repeated blindly.
+- **Risks:** a run while the Mac sleeps (the 09:00 gate runs it once per local date when due); a provider's change
+  (the run records it; a failed listing closes nothing).
+
+## 9. Out of scope
+
+- Any application submission, employer contact or ATS account; `SUBMISSION_MODE` other than `disabled`.
+- LinkedIn, scraping, or any undocumented source.
+- Model calls (`MODEL_CALLS_ENABLED`), unless the owner approves them separately.
+- New features. The one development item named here, the live email sender (E2), needs its own approval.
+- Hosting the worker elsewhere than the owner's Mac (ADR-002's Railway): it needs a least-privilege role first (F3),
+  and the queue taught the 2.0 steps.
+- Connecting the P2 jobs table to the daily run, and storing CVs in the database: development, not needed here.
+
+## 10. The owner's decisions, in order
+
+1. S2: the author identity of the 100 commits, before any push.
+2. S3 and S4: the push and the pull request into `internpilot-v2`; its merge.
+3. D2: sign-ups off, and the redirect URLs, before any public address.
+4. D3 and D4: the hosting project, then the preview and production.
+5. V1 and V2: the first board, then one supervised read-only run.
+6. C1 and C2: the screening profile, then one supervised daily run.
+7. R1: the browser check of the review pages.
+8. E1 to E4: the email provider, the sender's development, the secret, one message.
+9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
+10. Separately, at any time: GitHub's default branch, the old branches, `main`, the P0 base commits, the env files'
+    modes (644), the backups' retention.
