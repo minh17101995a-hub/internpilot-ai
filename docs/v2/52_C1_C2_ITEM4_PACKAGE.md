@@ -11,6 +11,8 @@ P4.4 session at about 12:58 (checked with `date`) · **preparation only: nothing
 - **Reviewed by the P4.4 session** the same day: correct. Nothing blocks C1, a screening-only C2 or later packages for T1
   and T2 (section 17). Note 1 is clarified in sections 7 and 11; notes 2 and 3 are recorded in sections 14 and 17. The
   helpers, the blocks and the export are unchanged. The review approves nothing.
+- **C1 done,** 26 Nov 2026: the owner confirmed the settings as shown; a new profile version, its fingerprint recorded
+  (section 18).
 
 ## 1. Outcome
 
@@ -490,6 +492,45 @@ home paths.
 - the rehearsal result, and appendices A and B.
 
 **Next:** the owner's C1, starting with block C1-1 (`show`).
+
+## 18. C1 done (26 Nov 2026)
+
+**Recorded from the P4.4 session's reading of the two traces.** The builder cross-checked their result fields, but not
+the settings themselves.
+
+**The sequence:**
+- The owner ran block C1-1 at 13:29:07 (+08), then block C1-2 at 13:30:05.
+- Asked "Confirm your screening settings as shown?", the owner replied "Confirm as shown" at about 13:30, checked with
+  `date`. C1-2 had already run by then.
+
+| | C1-1, `show` | C1-2, `confirm` |
+|---|---|---|
+| Trace | `c1-show_20261126T052907Z` (`.txt`, `.json`) | `c1-confirm_20261126T053005Z` (`.txt`, `.json`) |
+| Result | `DONE`: the settings shown | `DONE`: a new version written; changes none |
+| The helper | `87da23fe…`, the reviewed one | the same |
+| The profile read | `screening_profile.json`, version `2026-11-18.1`, fingerprint `8b4c62de…6c5c` | the same |
+| Provenance recorded for the settings | none | |
+| The new version | | `screening_profile.c1-20261126T053005Z.json`, permissions 600; version `2026-11-18.1+c1-20261126`; fingerprint `ff97e87b3793cf714c6ccb11a4def4dd812790b0702e30f367fde1fad0235300` |
+
+**Facts to note:**
+- **The current file is unchanged:** its file SHA-256 matches both traces' records, and its modification time is still
+  18 Nov.
+- **The owner asked for no change,** neither to the profile's weights nor to the code's constants shown beside them, so no
+  development follows from C1.
+- **The settings themselves stay in the private traces.** This record holds only the version, the fingerprint and the
+  owner's words.
+- **One deviation, harmless:** the C1-2 block the owner received also repeated C1-1's three lines (`R`, `H`, `PY`) and had
+  `FP` already filled in from the `show` trace, so it would run in any window. The command line itself was as in
+  section 10.
+
+**For C2:** block C2-2 takes `PROFILE='screening_profile.c1-20261126T053005Z.json'` and this version's fingerprint
+(`ff97e87b…5300`) in `FP`, so the run checks it is the confirmed version.
+
+**Next, the owner's choice:**
+- **CVs:** the T1 and T2 install packages first, each with its own approval; or
+- **screening only.**
+
+Either way, the postings file (step C2-0) is the owner's own work.
 
 ## Appendix A: `c1_profile_settings.py` (SHA-256 `87da23fef7878056d2bcc1e20f7dd847b410e13fb6b704e1104d5ee8d320765b`)
 
