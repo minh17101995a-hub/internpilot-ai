@@ -1095,12 +1095,27 @@ off.
 12. **The block headers, and B2b.** Every D4b block began with the set block and A2's corrected DEP line. B2b was added
     by the P4.4 session, with the same helper as B2.
 
-**Still open:**
-- **The functions' region, for speed only.** The runtime log's region field says `sin1` on every function line,
-  `/api/health` included. `x-vercel-id` (`sin1::syd1`) and `inspect` (`[syd1]`) both say `syd1`. Worth settling
-  later.
+**Settled after the record;** nothing of D4 stays open:
+- **The functions run in Sydney (`syd1`), as configured.** The P4.4 session settled this offline on 26 Nov, at the
+  owner's request ("Yes, look into it"); nothing contacted the site. Four sources agree:
+  1. **The project's setting:** Settings, Functions, `syd1` (D3, report 49 section 5, step 2). The repository has no
+     `vercel.json`.
+  2. **The deployment's `inspect`:** every function in `[syd1]` (`d4a-2-inspect.log`).
+  3. **B2's `/api/health`,** a function, answered `x-vercel-id: sin1::syd1`.
+     - Vercel's response-headers page describes that header as the regions a request passed through, plus the region
+       where the function ran.
+     - The request log names the edge region for the same request as `sin1`, so `syd1` is where the function ran.
+     - The order of the header's parts is an inference, though one consistent with the rest.
+  4. **The runtime log's region:** Vercel's runtime-logs page defines it as the edge region that processed the
+     request.
+     - That explains `sin1` on every line, the owner's own browsing included: the edge near the owner in Singapore,
+       not where the code ran.
+     - Vercel's log-drain schema keeps the two apart (`proxy.region` for the edge; `executionRegion` and
+       `proxy.lambdaRegion` for the execution).
+     - That the CLI's bare `region` field means the edge is an inference, from that definition and from all-`sin1`
+       values on functions deployed only to `syd1`.
 
-**Settled after the record:**
+  The Hobby plan allows a single function region, and multi-region failover is documented for Enterprise only.
 - **The visit at 10:23 was the owner's.** Someone signed in to Vercel had browsed the deployment's own address; the
   pages were cache hits. The owner confirmed it at about 10:48: "Yes, that was me".
 

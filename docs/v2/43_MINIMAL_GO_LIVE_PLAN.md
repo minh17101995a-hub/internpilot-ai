@@ -134,8 +134,9 @@ exists (report 07).
   - The settings page shows `SUBMISSION_MODE` `disabled` and no forbidden name.
   - Two scans of the public assets found nothing.
 
-  **Item 2 is done.** One point stays open: the functions' region in the runtime log (speed only). The 10:23 visit
-  was the owner's ("Yes, that was me").
+  **Item 2 is done,** and nothing of it stays open:
+  - the functions run in `syd1`, as configured; the runtime log's region is the edge's;
+  - the 10:23 visit was the owner's ("Yes, that was me").
 
 ## 5. Item 3: controlled live internship discovery
 
