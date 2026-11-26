@@ -330,6 +330,8 @@ def split_007_acl(acl: Iterable[Iterable[Any]]) -> tuple[list[list[Any]], list[l
 # ---- proposal 008: upload verification (docs/v2/22) -----------------------------------------------------------------
 PROPOSAL_008 = REPO / "db" / "proposals" / "008_upload_verification.proposed.sql"
 ROLLBACK_008 = REPO / "db" / "proposals" / "008_rollback.proposed.sql"
+PROPOSAL_010 = REPO / "db" / "proposals" / "010_daily_cv_cap.proposed.sql"      # the daily CV cap (docs/v2/55, s. 31)
+ROLLBACK_010 = REPO / "db" / "proposals" / "010_rollback.proposed.sql"
 FUNCTION_008 = "reject_candidate_document(uuid,text)"
 POLICY_008 = ("storage", "objects", "owner_delete_unverified_objects")
 UPLOAD_LIMIT_BYTES = 10485760
@@ -415,6 +417,44 @@ def no_008_objects(conn: Any) -> Check:
     found = [k for k, v in objects_present_008(conn).items() if v]
     return ("proposal 008 is not applied: no function, no delete policy, the three private buckets without limits",
             not found, ", ".join(found))
+
+
+def no_010_objects(conn: Any) -> Check:
+    """Before 010: neither of its tables nor its functions exists."""
+    names = [n for n, q in (("cv_daily_counts", "select to_regclass('public.cv_daily_counts') is not null"),
+                            ("cv_daily_ledger", "select to_regclass('public.cv_daily_ledger') is not null"),
+                            ("cv_cap_today()", "select to_regprocedure('public.cv_cap_today()') is not null"),
+                            ("reserve_cv_slot(text,integer)",
+                             "select to_regprocedure('public.reserve_cv_slot(text,integer)') is not null")) if _one(conn, q)]
+    return ("no object of 010 exists yet", not names, ", ".join(names))
+
+
+def verify_010(conn: Any) -> list[Check]:
+    """What 010 must leave (docs/v2/55, section 31): two tables with row-level security and no API-role privilege, two
+    SECURITY DEFINER functions with a fixed search_path, executable by service_role only, and the cap of 10. Read-only."""
+    checks: list[Check] = []
+    rls = _rows(conn, "select relname, relrowsecurity from pg_class where oid in "
+                      "(to_regclass('public.cv_daily_counts'), to_regclass('public.cv_daily_ledger')) order by 1")
+    checks.append(("both tables exist with row-level security on", [list(x) for x in rls] ==
+                   [["cv_daily_counts", True], ["cv_daily_ledger", True]], str(rls)))
+    if len(rls) == 2:
+        granted = [f"{r} {p} {t}" for r in ("public", "anon", "authenticated", "service_role")
+                   for t in ("cv_daily_counts", "cv_daily_ledger") for p in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE")
+                   if _one(conn, "select has_table_privilege(%s, %s, %s)", (r, f"public.{t}", p))]
+        checks.append(("no API role has a privilege on either table", not granted, ", ".join(granted)[:120]))
+    for sig in ("cv_cap_today()", "reserve_cv_slot(text,integer)"):
+        row = _rows(conn, "select p.prosecdef, coalesce(array_to_string(p.proconfig, ','), '') from pg_proc p "
+                          "where p.oid = to_regprocedure(%s)", (f"public.{sig}",))
+        checks.append((f"{sig} is SECURITY DEFINER with search_path=public, pg_temp",
+                       bool(row) and row[0][0] is True and row[0][1] == "search_path=public, pg_temp", str(row)))
+        ex = {r: bool(_one(conn, "select has_function_privilege(%s, %s, 'execute')", (r, f"public.{sig}"))) if row else None
+              for r in ("public", "anon", "authenticated", "service_role")}
+        checks.append((f"execute {sig}: service_role only", ex == {"public": False, "anon": False, "authenticated": False,
+                                                                   "service_role": True}, str(ex)))
+    src = _one(conn, "select prosrc from pg_proc where oid = to_regprocedure('public.reserve_cv_slot(text,integer)')") or ""
+    checks.append(("the cap is 10 and the day is the local date in Asia/Singapore",
+                   "v_cap constant integer := 10" in src and "Asia/Singapore" in src, ""))
+    return checks
 
 
 def verify_008(conn: Any) -> list[Check]:

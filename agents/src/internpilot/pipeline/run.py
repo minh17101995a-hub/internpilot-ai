@@ -37,6 +37,7 @@ from internpilot.notify.messages import (
     digest_message,
 )
 from internpilot.notify.outbox import InMemoryOutbox, Sender, deliver
+from internpilot.pipeline.cap import CapUnavailable, DailyCap
 from internpilot.pipeline.identity import Snapshot, detect_change, job_identity
 from internpilot.pipeline.policy import (
     DEFAULT_POLICY,
@@ -363,10 +364,12 @@ class _Run:
 def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, registry: EvidenceRegistry, store: Store,
               now: datetime, local_date: str, cv_dir: Path, sender: Sender, owner_ref: str, app_base_url: str,
               history: HistoryIndex | None = None, policy: Policy = DEFAULT_POLICY, mode: Mode = "dry_run",
-              tailor: bool = True, resolutions: ResolutionSet | None = None) -> RunReport:
+              tailor: bool = True, resolutions: ResolutionSet | None = None, cap: DailyCap | None = None) -> RunReport:
     """One run. `now` and `local_date` are passed in, never read from the clock, so a run can be reproduced.
     `resolutions` are the owner's recorded decisions (report 55, finding 5); each applies only to its posting's exact
-    JD snapshot."""
+    JD snapshot. `cap` is database mode for the daily CV cap (proposal 010): the run plans against the larger of the
+    state file's and the database's count for the day, reserves a slot before each CV, and makes no CV at all when the
+    database cannot be reached (fail closed). Without it the state file's count is the cap, as before."""
     if now.tzinfo is None:
         raise ValueError("pass a timezone-aware time")
     if mode != "dry_run":
@@ -545,7 +548,16 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         redraft[k] = (ask, act.reasons)
         cands.append(replace(cand, first_seen=o.first_seen))
     wanted = {c.key for c in cands if decide(c, policy).auto_tailor}
-    decisions = {d.key: d for d in plan_run(cands, policy, already_tailored_this_run=store.cv_made_on.get(local_date, 0))}
+    already = store.cv_made_on.get(local_date, 0)
+    cap_closed = ""                 # database mode, and the database cap could not be read: no CV this run
+    if cap is not None:
+        try:
+            already = max(already, cap.today()[1])
+        except CapUnavailable as e:
+            cap_closed = str(e)
+            already = policy.max_cv_packages_per_run
+            report.warnings.append(f"{cap_closed}; no CV is made in this run (fail closed)")
+    decisions = {d.key: d for d in plan_run(cands, policy, already_tailored_this_run=already)}
     to_tailor: list[str] = []
     for key in sorted(screened):
         opp, s, d = store.opportunities[key], screened[key], decisions[key]
@@ -594,8 +606,19 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
                 opp.auto_tailor_pending = False
                 report.warnings.append(f"{key}: document attempts used up; waiting for you")
                 continue
-            opp.document_attempts += 1
             version = len(opp.resume_versions) + 1
+            if cap is not None and not cap_closed:
+                try:
+                    slot = cap.reserve(key, version)
+                except CapUnavailable as e:
+                    cap_closed = str(e)
+                    report.warnings.append(f"{cap_closed}; no further CV is made in this run (fail closed)")
+                    break
+                if not slot.reserved:
+                    report.warnings.append(f"the daily CV cap of {slot.cap} in the database is reached for {slot.local_date}; "
+                                           "the remaining CVs wait for a later day")
+                    break
+            opp.document_attempts += 1
             target = _target(opp)
             content = cv_content_sha256(registry, target)
             short = _title_part(opp.employer, opp.title)

@@ -256,6 +256,15 @@ TARGET_008: dict[str, Any] = {
     "functions": {**TARGET_007["functions"], "authenticated": [*TARGET_007["functions"]["authenticated"], FUNCTION_008]},
 }
 
+# ---- proposal 010 on top of 009, 007 and 008: the daily CV cap (docs/v2/55, section 31) ----------------------------
+# Two tables with no privilege for any API role (row-level security on); two functions for service_role only.
+TABLES_010 = ("cv_daily_counts", "cv_daily_ledger")
+FUNCTIONS_010 = ("cv_cap_today()", "reserve_cv_slot(text,integer)")
+TARGET_010: dict[str, Any] = {
+    **TARGET_008,
+    "functions": {**TARGET_008["functions"], "service_role": [*TARGET_008["functions"]["service_role"], *FUNCTIONS_010]},
+}
+
 
 # ---- exact grants of the four roles: snapshot and restore (rollback generation) -------------------------------------
 _KIND_SQL = {"table": "table", "view": "table", "sequence": "sequence", "function": "function"}

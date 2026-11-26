@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from internpilot.cv.registry import RegistryError, load_registry
 from internpilot.history.manifest import HistoryError, HistoryIndex, load_manifest
 from internpilot.net import SafeHttpClient
 from internpilot.notify.outbox import DryRunSender
+from internpilot.pipeline.cap import CapUnavailable, DailyCap, DatabaseCap
 from internpilot.pipeline.discovery import postings_from_run
 from internpilot.pipeline.policy import Policy
 from internpilot.pipeline.resolutions import ResolutionError, ResolutionSet
@@ -70,6 +72,10 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
     ap.add_argument("--timezone", default="Asia/Singapore")
     ap.add_argument("--app-base-url", default="http://localhost:3000")
     ap.add_argument("--max-cv", type=int, default=10)
+    ap.add_argument("--cap-dsn-env", metavar="NAME",
+                    help="database mode for the daily CV cap (proposal 010): the name of the environment variable that "
+                         "holds the database connection string. Without it the state file's count is the cap. With it, "
+                         "the run refuses to start when the database cannot be reached (fail closed)")
     a = ap.parse_args(argv)
     now = datetime.fromisoformat(a.now) if a.now else datetime.now(UTC)
     if now.tzinfo is None:
@@ -99,6 +105,30 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
         print(str(e))
         return 2
     local_date = now.astimezone(ZoneInfo(a.timezone)).strftime("%Y-%m-%d")
+    cap: DailyCap | None = None
+    cap_conn = None
+    if a.cap_dsn_env:
+        if a.demo:
+            print("REFUSED: database mode for the CV cap cannot be combined with --demo")
+            return 2
+        dsn = os.environ.get(a.cap_dsn_env, "")
+        if not dsn:
+            print(f"REFUSED: database mode needs the connection string in {a.cap_dsn_env}; no CV is made (fail closed)")
+            return 2
+        # the database driver is loaded only in database mode
+        try:
+            from internpilot.db import connect
+
+            cap_conn = connect(dsn)
+            cap = DatabaseCap(cap_conn)
+            used = cap.today()[1]
+        except (CapUnavailable, Exception) as e:   # noqa: BLE001 - any failure to reach the cap refuses the run
+            print(f"REFUSED: the daily CV cap in the database is unavailable ({type(e).__name__}); no CV is made "
+                  "(fail closed)")
+            if cap_conn is not None:
+                cap_conn.close()
+            return 2
+        print(f"cap:      database mode; {used} of 10 CV versions already reserved today")
     store = Store.load(state_dir / "state.json")
     notes: list[str] = []
     found = closed = 0
@@ -127,7 +157,9 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
     report = run_daily(postings, profile=profile, registry=registry, store=store, now=now, local_date=local_date,
                        cv_dir=state_dir / "cv", sender=DryRunSender(state_dir / "outbox"), owner_ref="owner",
                        app_base_url=a.app_base_url, history=history, policy=Policy(max_cv_packages_per_run=a.max_cv), tailor=not a.no_cv,
-                       resolutions=resolutions)
+                       resolutions=resolutions, cap=cap)
+    if cap_conn is not None:
+        cap_conn.close()
     report.warnings.extend(notes)
     store.save(state_dir / "state.json")
     (state_dir / f"run_report_{local_date}.json").write_text(json.dumps(report.as_dict(), indent=1, ensure_ascii=False), encoding="utf-8")
