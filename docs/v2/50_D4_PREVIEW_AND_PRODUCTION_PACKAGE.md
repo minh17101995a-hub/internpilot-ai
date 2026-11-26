@@ -1133,3 +1133,18 @@ The texts that ran are kept, with their SHA-256, in the shared notes folder, und
 - sign out or revoke the older sign-in of 22 Nov;
 - keep or remove the four Preview settings;
 - later, `NEXT_TELEMETRY_DISABLED` as a build setting (Next.js printed its telemetry notice on Vercel's builder).
+
+**After D4: the owner's clean-up (26 Nov 2026),** relayed by the P4.4 session, which ran nothing against Vercel. I
+checked what files can show.
+
+| Item (section 9) | Outcome | Trace |
+|---|---|---|
+| D3's sign-in | **ended** by the owner at 11:49 | `~/code/internpilot-d3/evidence/d3-logout.log`: "Vercel CLI 65.14.0 / Logging out… / > Success! Logged out!". `~/code/internpilot-d3/global/auth.json` is now absent. The CLI's logout revokes the token at Vercel before it reports success, by the P4.4 session's reading of the CLI's code, and then clears the local copy |
+| The older sign-in of 22 Nov | **kept**, in the owner's words "Keep it"; it may serve the owner's other Vercel projects | the default folder is unchanged, its `auth.json` dated 22 Nov |
+| D1's build copy, `~/code/internpilot-d1/42dfd45` (683 MB, a re-creatable export of tree `42dfd45` with `node_modules` and the build) | **moved to the Trash** by the P4.4 session at 11:53:09, at the owner's "Yes, move it", as `~/.Trash/internpilot-d1-42dfd45-20261126`. It can be recovered until the Trash is emptied | `~/code/internpilot-d1` now holds only `evidence`; the Trash entry is there, 683 MB |
+| The other working folders | **kept,** as recommended | present: `~/code/internpilot-d1/evidence`; in `~/code/internpilot-d3`, `evidence`, `cli` (the pinned 65.14.0), `upload` (ready for the next deploy) and `global` (now with no sign-in); in `~/code/internpilot-d4`, `evidence` and `served` |
+| The four Preview settings | **left in place,** as recommended: unused, and nothing secret. Removing them now would need a new sign-in | not checkable without contacting Vercel; recorded as the owner's decision |
+
+- **One early report:** the owner's first "Signed it out", at about 11:48, came before the run. There was no log yet
+  and the file was unchanged; the run followed at 11:49.
+- **From now on:** any later deploy, or any read of the deployment's logs, needs a fresh sign-in.

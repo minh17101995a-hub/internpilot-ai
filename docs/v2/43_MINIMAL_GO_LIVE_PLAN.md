@@ -137,6 +137,11 @@ exists (report 07).
   **Item 2 is done,** and nothing of it stays open:
   - the functions run in `syd1`, as configured; the runtime log's region is the edge's;
   - the 10:23 visit was the owner's ("Yes, that was me").
+- **After D4, the clean-up, 26 Nov 2026** (report 50, section 16):
+  - D3's sign-in ended (11:49), its token revoked and removed;
+  - D1's build copy moved to the Trash;
+  - the older sign-in of 22 Nov and the four Preview settings kept, at the owner's decision;
+  - the evidence, the fetched files, the pinned CLI and the upload folder kept for the next deploy.
 
 ## 5. Item 3: controlled live internship discovery
 
