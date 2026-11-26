@@ -895,3 +895,141 @@ A posting without a CV is `new` when it is clear at 50 or more. The run's own re
 | 8 | ineligible: no CV |
 
 So once the block is approved and the entry recorded: reused 1, revised 1, new 0 to 3.
+
+## 24. The P4.4 session's review, the R-COHORT fix and the final blocks (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.** Earlier sections stay as written. This section:
+- supersedes section 23.3's final commit and export, and section 23.4's blocks;
+- corrects one row of section 17's table.
+
+### 24.1 The review of `c4e063d..05aa534`: correct, with one fix
+
+**What the P4.4 session checked itself:**
+- the suite, independently: 1,267 passed, 35 skipped, 0 failed (clean environment, at `692938d`);
+- export `692938d`: the digest recomputed, 84 files, no bytecode caches, `agents/src` identical to the commit;
+- helper v3's SHA-256 (`d67040b4…`), and its difference from v2: the cap of 10, the seed checked against its trace, the
+  resolutions chain verified, and `--expect-profile-sha` required;
+- a privacy scan of the 3,041 added lines: clean;
+- the material point (section 23.1): agreed. The P4.4 session records the owner's words of 17:40 with the CLI after the
+  block's approval.
+
+**The fix it asked for,** within the owner's approved rule and with no approval round: R-COHORT took the basis
+`owner_accepts_gap`. A stated graduation cohort is the employer's eligibility condition, and accepting that gap would
+override it, against the owner's rule "Never allow an override of hard eligibility failures or genuine mandatory
+qualification gaps."
+
+### 24.2 The fix (commit `1ddfc18`)
+
+- **The change:** in `pipeline/resolutions.py`, R-COHORT takes `employer_confirmation` and `owner_fact` only. R-PERIOD
+  keeps `owner_accepts_gap`, because the availability is the owner's own.
+- **Tests:** `owner_accepts_gap` is refused for R-COHORT; `employer_confirmation` and `owner_fact` are accepted; R-PERIOD
+  is unchanged.
+- **A correction to section 17's table:** R-COHORT now sits with R-DEGREE, R-SCHOOL, R-ACADEMIC, R-CLEARANCE, R-AUTH and
+  R-ROLE (`employer_confirmation`, `owner_fact`). R-PERIOD alone takes all three bases.
+- **The suite at `1ddfc18`:** 1,269 passed, 35 skipped, 0 failed. `mypy --strict` and `ruff` are clean.
+- **The final export:** `build/p52-item4/1ddfc18`, digest
+  `19f71e78e0a69d9cbb805c466dc0e9c8d80f58b84fcfd8db8029f8fb4e5aa6ca`, 84 files, no bytecode caches. Only
+  `pipeline/resolutions.py` differs from `692938d`, which is now superseded.
+- **Helper v3 is unchanged** (`d67040b4…`): it does not name R-COHORT. Its rehearsal on this export: 14 of 14 scenarios, 148 of 148 checks.
+
+### 24.3 The private updates (the P4.4 session, 19:28 to 19:29 +08), for the record
+
+**The profile:** `screening_profile.c3-20261126T112812Z.json`, version
+`2026-11-18.1+c1-20261126+facts-20261126+c3-20261126`, fingerprint
+`9ccdabd5b72711cf83d38059c5d382414d424f47da285d13541455edce207efb`.
+- It changes only `credit_bearing`, now `owner_confirmed`, and the provenance: the "recorded only" note is replaced by
+  the field's provenance.
+- Under the new code, C1's fingerprint (`ff97e87b…`) and the facts version's (`9def8412…`) are unchanged. The P4.4
+  session checked this.
+
+**The registry:** version `2026-11-26.2`, file SHA-256 `53a0ae4a…`, canonical hash `e2228862…`.
+- Version `2026-11-26.1` is kept byte-identical as `evidence_registry.v2026-11-26.1.json`.
+- It adds one owner-confirmed source quoting the owner's 26 Nov confirmations and the approved wording.
+- No composed block is added yet: that waits for the owner's approval of each block's exact lines.
+
+### 24.4 The P4.4 session's in-memory preview of the 8 postings
+
+Positions only. It used the new code with the new profile and registry `.2`, and wrote nothing.
+
+| Posting | C2 | Now | CV |
+|---|---|---|---|
+| 1 | held, 71.2 | clear, 71.2 (medium band) | **new** |
+| 2 | held (degree wording) | held (R-DEGREE) | none |
+| 3 | CV v1 | unchanged | **reused** (v1) while the composed block is pending; **revised** ("approved Office evidence") once approved, made only with the `redraft_cv` entry |
+| 4 | held | held (R-DEGREE; R-SKILL) | none |
+| 5 | held, 81.2 | clear, 84.0 (high band) | **new** |
+| 6 | CV v1 | unchanged | **reused** (v1), with the composed blocks pending or approved |
+| 7 | held, 73.6 | clear, 79.0 (medium band) | **new** |
+| 8 | ineligible | ineligible (R-LOCATION fails) | none |
+
+- **The scores:** `relevance.py` is byte-identical between `bcab860` and the new code, so the weights are unchanged.
+  Postings 5 and 7 moved because their skill needs are now read correctly.
+- **The composer** gave 9 candidates, one per approved block. Each changes one line: "Excel (Intermediate)" becomes
+  "Microsoft Office; Microsoft Excel (Intermediate)".
+- **For the owner's package,** not a change here: a forbidden pattern in the registry names Microsoft Office terms. It
+  would fail QA check A10 on any CV that uses a composed block. Narrowing it is the owner's decision.
+- **The expected counts for the next run:** new 3 (postings 1, 5 and 7); reused 1 (posting 6), plus posting 3 while its
+  block is pending; revised 1 (posting 3), only after the owner approves the block and the `redraft_cv` entry is
+  recorded.
+
+### 24.5 The final blocks: NOT APPROVED to run (they supersede section 23.4)
+
+**Which pair:** C3-1a with C3-2a for a run without owner decisions. C3-1b with C3-2b once `owner_resolutions.json`
+exists, which is when the P4.4 session records the owner's `redraft_cv` decision for posting 3 after the block's
+approval.
+
+**Block C3-1a (checks; names only):**
+
+```zsh
+R=${HOME}/code/internpilot-ai
+H=${R}/build/p44-gate-d-tooling/build/p52-item4
+PY=${R}/agents/.venv/bin/python
+print -r -- "d67040b4b422678ac8bd0df346b2b9bce9fb9f03ed763c9dd9784e6aba9d66f8  ${H}/helper/c2_daily_run_v3.py" | shasum -a 256 -c
+print -r -- "a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085  ${H}/t2/c2-offline.sb" | shasum -a 256 -c
+ls -d ${R}/private/internpilot2/c2_postings.json ${R}/private/internpilot2/screening_profile.c3-20261126T112812Z.json ${R}/private/internpilot2/evidence_registry.json ${R}/private/internpilot2/c2_run/20261126T091811Z ${R}/private/internpilot2/live_evidence/c2-daily_20261126T091811Z.json /Applications/LibreOffice.app ${H}/node_modules/docx ${H}/1ddfc18
+```
+
+**Block C3-1b (as C3-1a, also listing the owner-resolutions file):**
+
+```zsh
+R=${HOME}/code/internpilot-ai
+H=${R}/build/p44-gate-d-tooling/build/p52-item4
+PY=${R}/agents/.venv/bin/python
+print -r -- "d67040b4b422678ac8bd0df346b2b9bce9fb9f03ed763c9dd9784e6aba9d66f8  ${H}/helper/c2_daily_run_v3.py" | shasum -a 256 -c
+print -r -- "a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085  ${H}/t2/c2-offline.sb" | shasum -a 256 -c
+ls -d ${R}/private/internpilot2/c2_postings.json ${R}/private/internpilot2/screening_profile.c3-20261126T112812Z.json ${R}/private/internpilot2/evidence_registry.json ${R}/private/internpilot2/c2_run/20261126T091811Z ${R}/private/internpilot2/live_evidence/c2-daily_20261126T091811Z.json /Applications/LibreOffice.app ${H}/node_modules/docx ${H}/1ddfc18 ${R}/private/internpilot2/owner_resolutions.json
+```
+
+**Block C3-2a (the run, without owner decisions):**
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v3.py --root ${R} --export ${H}/1ddfc18 --expect-digest 19f71e78e0a69d9cbb805c466dc0e9c8d80f58b84fcfd8db8029f8fb4e5aa6ca --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile screening_profile.c3-20261126T112812Z.json --expect-profile-sha 9ccdabd5b72711cf83d38059c5d382414d424f47da285d13541455edce207efb --postings c2_postings.json --seed-trace c2-daily_20261126T091811Z.json
+```
+
+**Block C3-2b (the run, with the owner-resolutions file):**
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v3.py --root ${R} --export ${H}/1ddfc18 --expect-digest 19f71e78e0a69d9cbb805c466dc0e9c8d80f58b84fcfd8db8029f8fb4e5aa6ca --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile screening_profile.c3-20261126T112812Z.json --expect-profile-sha 9ccdabd5b72711cf83d38059c5d382414d424f47da285d13541455edce207efb --postings c2_postings.json --seed-trace c2-daily_20261126T091811Z.json --resolutions owner_resolutions.json
+```
+
+**Checked offline:**
+
+| Check | Result |
+|---|---|
+| `zsh -n` | all four blocks parse |
+| The owner-block rules | no `!` or `#`; every variable braced; no user name, no secret |
+| C3-1a against C3-1b, word by word | they differ only by `${R}/private/internpilot2/owner_resolutions.json` |
+| C3-2a against C3-2b, word by word | they differ only by `--resolutions owner_resolutions.json` |
+| A stand-in interpreter | exactly 10 environment names. 21 and 23 arguments, with the export `1ddfc18` and its digest, the profile file and its fingerprint, and the seed trace |
+| C3-1a, run for real (checksums, then names only) | both checksums `OK`; all eight names present |
+| C3-1b, run for real | both checksums `OK`; `owner_resolutions.json` not present yet, as expected until the `redraft_cv` entry |
+
+**What the helper checks at the start of the run:**
+- the export digest;
+- the sandbox profile;
+- the profile fingerprint `9ccdabd5…`;
+- the seed run against C2's trace;
+- with C3-2b, the resolutions chain.
+
+**What to check in the trace afterwards** (the P4.4 session): the result; `cv_actions` (expected: new 3, reused 1, plus a
+revision only with C3-2b); the bands; the seed folder unchanged; and section 13's checks.
