@@ -325,16 +325,21 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 22). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 23). The owner approved the five
   improvements and a revised CV policy (before 17:35).
-  - Six local commits, `cd0d072` to `88634d9` (the sixth a fix the rehearsal found):
+  - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
+    reused / revised / new classification, `cv_action`):
     - CV bands 80, 65 and 50, all with a CV, archive below 50; a cap of 10;
     - the credit-bearing field;
     - owner-confirmed skills evidence and its composer;
     - parser fixes for duties, "needs", "Skills for Success", LLM use and OR groups;
     - owner resolutions with a CLI, and new CV versions only on changed content.
-  - Weights unchanged. The worker suite: 1,259 passed, 35 skipped, 0 failed.
-  - A fresh frozen export `88634d9` (`2079e295…`, 83 files) and helper v3, rehearsed offline.
+  - Weights unchanged. The worker suite: 1,267 passed, 35 skipped, 0 failed.
+  - The final frozen export `692938d` (`5297da68…`, 84 files) and helper v3 (`d67040b4…`), rehearsed offline: 14 of 14
+    scenarios, 148 checks.
+  - A revision of a CV under review is made only on the owner's `redraft_cv` decision (an owner override in the state
+    machine, which the web app and migration 007 mirror). Posting 6 is reused; posting 3 is revised after the owner
+    approves the composed block (report 55, section 23).
   - Draft command blocks are marked NOT APPROVED.
   - Next: the P4.4 session's independent review, its private updates (profile with the credit-bearing field; registry
     with the owner-confirmed source and the blocks the owner approves) and its preview on the eight real postings.
@@ -409,7 +414,7 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); **C2
    done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. **C2 closed**
    (section 26). **C3:** the owner's private review of the two CVs (open), and five improvement proposals (report 55),
-   **approved and implemented locally** (sections 12 to 22); the independent review, the private updates and a preview
+   **approved and implemented locally** (sections 12 to 23); the independent review, the private updates and a preview
    come next, then a separate approval of any run.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.

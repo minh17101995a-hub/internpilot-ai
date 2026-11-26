@@ -737,3 +737,161 @@ The owner's review of the two C2 CVs stays open.
   - the superseded `build/p52-item4/69508b9`;
   - the notes folder `p55-c3/`: the helper, the rehearsal, `SHA256SUMS`, the rehearsal record and four example traces.
 - **Nothing under `private/` was read beyond names, and nothing was written there.**
+
+## 23. The owner's refinements: reused, revised or new (26 Nov 2026)
+
+**Recorded from the P4.4 session's two messages.** Sections 12 to 22 stay as written. This section supersedes their final
+commit, export, helper SHA and draft blocks (sections 19 and 20).
+
+**The owner's words, before 17:40 (+08),** verbatim, with employers bracketed:
+- "I accept the implementation plan and the separation of responsibilities. Please continue within the approved scope."
+- **CV versioning:**
+  - "Preserve the original C2 run as an immutable baseline."
+  - "Carry forward existing CV records and generation history."
+  - "Reuse the [posting 6] CV unless a meaningful content change is required."
+  - "Generate [posting 3] CV version 2 after the new skills block is approved."
+  - "Preserve previous CV versions and their evidence records."
+- **Skills evidence:**
+  - "I confirm proficiency in Microsoft Office and Intermediate proficiency in Microsoft Excel."
+  - "I approve the exact wording: 'Microsoft Office; Microsoft Excel (Intermediate)'."
+  - "Any newly composed full skills block must still be presented for my approval."
+- **Routing policy:** "Minimum CV generation score: 50." "Daily CV generation cap: 10." "Prioritize eligible
+  opportunities by relevance score." "Preserve all hard eligibility gates."
+- **Acceptance:** "Complete implementation and regression testing. Conduct independent review. Produce the
+  before-and-after preview using the same eight postings. Clearly distinguish reused CVs, revised CVs and newly
+  generated CVs."
+- "No additional feature development beyond the approved scope. Do not execute the next real run, access production,
+  submit applications, send emails, push GitHub or deploy without separate approval. My C3 review of actual CV content
+  remains open."
+
+**At about 17:44 (+08):**
+- "Confirmed. Continue the implementation within the approved scope."
+- "I accept the deterministic Reused / Revised / New CV classification and the preservation of all previous CV versions."
+- One consolidated review package at the end, which the P4.4 session assembles.
+- "Avoid additional intermediate approval rounds unless a material issue arises."
+- The minimum of 50, the cap of 10 and the hard gates are unchanged.
+- "My review of actual CV content remains open."
+
+### 23.1 The decision: `cv_action` (commit `692938d`)
+
+- **Where:** `internpilot.cv.versions.cv_action(registry, target, previous)` returns a `CvAction`: `action` (`new`,
+  `reuse` or `revise`), `reasons`, `content_sha256`, `previous_version` and `skill_block_id`.
+- **It is pure:** it writes nothing, and uses approved registry entries only.
+- **The rules:**
+  - **new:** no earlier version passed QA;
+  - **reuse:** what the run would make now equals the latest valid version. No new files;
+  - **revise:** otherwise, with the reasons: "approved Office evidence", "approved owner-confirmed evidence", "skills block
+    changed", "JD snapshot changed", "statements changed", "summary changed", "layout changed", "template changed".
+- **The comparison:**
+  - a version made by this code records `content_sha256`, which is compared exactly;
+  - a C2 version has no fingerprint, so its private record is compared instead: the template, the JD snapshot, the
+    skills block and summary (by id), the section order and headings, and every bullet's id and text. The plan is made
+    again at the record's own compaction level, so a fit-to-page step is not mistaken for a change;
+  - a version with a fingerprint but no record gets the generic reason "content changed".
+- **`PreviousCv(version, qa_status, content_sha256, record)`** describes an earlier version; the record is the version's
+  private `.record.json`.
+
+**A material point, raised as asked: a revision is made only on the owner's `redraft_cv` decision.**
+- **Why:** re-drafting a CV that waits for the owner's review (`READY_FOR_OWNER_REVIEW` → `CV_DRAFTED`) is an owner
+  override in the state machine. That table is mirrored in the web app (`apps/web/src/lib/pipeline/transitions.json`,
+  kept equal by `test_contract_parity.py`) and in migration 007, which is applied on the live database.
+- **So** making revisions automatic would change a production contract, which is outside the approved scope.
+- **The run therefore:**
+  - classifies every CV waiting for review in its input;
+  - reuses an unchanged CV (no files);
+  - makes a revision only where the owner has recorded `redraft_cv`;
+  - counts any other revision as `revision_available`, for the owner to decide.
+- **For posting 3,** the owner's words ("Generate [posting 3] CV version 2 after the new skills block is approved") are
+  that decision. Recording them once with the CLI after the block's approval is the mechanism; it is not a further
+  approval round.
+
+**The run:**
+- `RunReport.cv_actions` counts `new`, `revised`, `reused` and `revision_available`;
+- `cv_action_details` lists, privately, each posting's action and reasons;
+- a revised version records `revision_reasons`;
+- every earlier version and its record stay.
+
+**The block order:** a registry is now invalid unless blocks citing an owner-confirmed source come after all other
+blocks. On a tie, the planner keeps the earlier block, so a posting that does not ask for the confirmed tool keeps its
+original block.
+
+**Routing is unchanged:** a minimum of 50, a cap of 10, score order, and every hard gate.
+
+### 23.2 Postings 3 and 6
+
+- **Posting 6:** reused. The test: a posting like 6 is reused when only an unrelated composed block was added, whether
+  pending or approved.
+- **Posting 3:**
+  - reused while the composed block is pending;
+  - once the owner approves its exact lines, revise with "approved Office evidence" (the test);
+  - v2 is made in a later approved run, with the `redraft_cv` entry; v1 and its record stay.
+- **History:**
+  - helper v3 seeds from C2's `state.json` and `cv/` folder (the CV files and their records), checked against C2's
+    trace;
+  - `c2_run/20261126T091811Z` is only read, and checked again after the run;
+  - each later run folder holds the whole carried history.
+
+### 23.3 Tests, the export, the helper and its rehearsal
+
+- **The suite after `692938d`:** 1,267 passed, 35 skipped, 0 failed. `mypy --strict` and `ruff` are clean.
+- **New tests:** `test_c3_cv_versions.py` (8 tests) and run-level reuse and revise counts in `test_c3_resolutions.py`.
+- **The final export:** `build/p52-item4/692938d`, digest
+  `5297da6897f7eedf127e611e12eb8116e0a11f05f2b1fc811f83d039a1cac4fe`, 84 files, no bytecode caches. The exports
+  `69508b9` and `88634d9` are superseded; the pinned digest refuses them.
+- **The final helper v3:** `build/p52-item4/helper/c2_daily_run_v3.py`, 660 lines, SHA-256
+  `d67040b4b422678ac8bd0df346b2b9bce9fb9f03ed763c9dd9784e6aba9d66f8`. It adds the run's `cv_actions` counts to the
+  trace.
+- **The rehearsal on this export** (`p55-c3/rehearse_c2v3.py`, `a7bdce3b…`): 14 of 14 scenarios, 148 of 148 checks.
+  The classification checks:
+  - A: 5 new;
+  - B, a chained run: 5 reused, none made again;
+  - C: 1 new (the resolved posting) and 5 reused;
+  - D: 5 reused, and the redraft refused as "not applied: the CV is reused (its content would not change)".
+
+### 23.4 The draft blocks: NOT APPROVED (they supersede section 20's)
+
+They are the same as section 20's except for three values: the helper SHA-256, the export folder and its digest.
+`PROFILE_FILE_TBD` and `PROFILE_SHA_TBD` still wait for the private profile update.
+
+```zsh
+R=${HOME}/code/internpilot-ai
+H=${R}/build/p44-gate-d-tooling/build/p52-item4
+PY=${R}/agents/.venv/bin/python
+print -r -- "d67040b4b422678ac8bd0df346b2b9bce9fb9f03ed763c9dd9784e6aba9d66f8  ${H}/helper/c2_daily_run_v3.py" | shasum -a 256 -c
+print -r -- "a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085  ${H}/t2/c2-offline.sb" | shasum -a 256 -c
+ls -d ${R}/private/internpilot2/c2_postings.json ${R}/private/internpilot2/PROFILE_FILE_TBD ${R}/private/internpilot2/c2_run/20261126T091811Z ${R}/private/internpilot2/live_evidence/c2-daily_20261126T091811Z.json /Applications/LibreOffice.app ${H}/node_modules/docx ${H}/692938d
+```
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v3.py --root ${R} --export ${H}/692938d --expect-digest 5297da6897f7eedf127e611e12eb8116e0a11f05f2b1fc811f83d039a1cac4fe --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile PROFILE_FILE_TBD --expect-profile-sha PROFILE_SHA_TBD --postings c2_postings.json --seed-trace c2-daily_20261126T091811Z.json
+```
+
+- **C3-2b** is C3-2a with ` --resolutions owner_resolutions.json` added at the end. It is the block for a run that
+  makes posting 3's v2 after its `redraft_cv` entry.
+- **Checked offline:** `zsh -n`; no `!` or `#`; every variable braced; no user name or secret; a stand-in interpreter (10
+  environment names; 21 and 23 arguments).
+
+### 23.5 For the P4.4 session's preview: the classification in memory
+
+Nothing needs to leave `private/`. For each posting with a CV in C2's state (posting 3, posting 6):
+1. Load the new profile and registry.
+2. Screen the posting with `screen()` to get its family and CV terms. These are `terms_for_cv(...)` plus the tool tags:
+   one `tool:<skill>` per verified tool the posting asks for, as `pipeline/run.py` builds them.
+3. Build `PreviousCv` from the store's version entries, reading each version's `.record.json` from
+   `c2_run/20261126T091811Z/cv/<folder>/`.
+4. Call `cv_action`.
+
+A posting without a CV is `new` when it is clear at 50 or more. The run's own report gives the same counts
+(`cv_actions`).
+
+**The builder's expected classification,** subject to the preview:
+
+| Posting | Expected |
+|---|---|
+| 6 | reused |
+| 3 | reused while the block is pending; revised (v2, "approved Office evidence") after the owner's approval and the `redraft_cv` entry |
+| 1, 5, 7 | new, if clear |
+| 2, 4 | held: no CV |
+| 8 | ineligible: no CV |
+
+So once the block is approved and the entry recorded: reused 1, revised 1, new 0 to 3.
