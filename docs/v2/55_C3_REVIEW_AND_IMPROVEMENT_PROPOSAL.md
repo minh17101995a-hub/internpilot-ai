@@ -1282,3 +1282,177 @@ The owner's review of the CV content stays open, and the run is not approved.
   - the helper should ignore Finder metadata in the seed folder, while still refusing anything else;
   - the builder's sketch for its review is in section 26.4 (it names `.DS_Store` and AppleDouble `._*` files);
   - it is a code change, so it needs a new helper SHA-256, a review and new blocks.
+
+## 27. C3 done, as previewed: four CVs made (26 Nov 2026)
+
+**Recorded from the P4.4 session's reading** of the trace, the run's store and the file checks.
+- **The builder cross-checked the trace itself,** the text and the JSON: every fact below that the trace holds matches.
+  The builder opened nothing else under `private/`.
+- **Earlier sections stay as written.**
+- **The content rule:** positions, counts and hashes only. No employer, title or job ID, and never CV content.
+
+### 27.1 The run
+
+- The owner ran blocks C3-1b and C3-2b (section 24.5) in their own Terminal and reported "C3 done". The P4.4 session
+  checked the time with `date`, at 19:53:46 (+08).
+- It was the re-run after the Finder file was moved (section 26.5). The refused attempt's trace stays as evidence.
+- **The trace:** `private/internpilot2/live_evidence/c3-daily_20261126T115307Z.txt` (6,043 bytes) and `.json` (10,349
+  bytes). It records helper v3 `d67040b4…` (trace version 3).
+- **The run:** START 11:53:08.719Z, END 11:53:24.257Z (19:53:08 to 19:53:24 +08). The sandboxed part took 15.5 s, with
+  inner exit code 0. The daily run was given at most 10 CVs and a 1,800 s limit.
+- **`RESULT: COMPLETED`**, "no stop rule fired"; 0 stderr lines.
+
+### 27.2 The checks before the run: all ok
+
+| Check | Recorded |
+|---|---|
+| Python | 3.14.6, isolated, no bytecode files |
+| Environment | exactly 10 names; both live-read switches off |
+| Sandbox profile | `a0526421…`; the inner part proves it is active |
+| Export | digest `19f71e78…` (84 files) |
+| Code origin | the export |
+| Settings | live reads off; `SUBMISSION_MODE` disabled; `DAILY_APPLICATION_LIMIT` 0; model calls off; email disabled; credentials unset 4 of 4 |
+| Profile | `screening_profile.c3-20261126T112812Z.json`, version `…+c3-20261126`, fingerprint `9ccdabd5…`: the approved one |
+| Postings | 8 owner-picked, each with an `https` link and a description; inputs 3 of 3 present; file SHA-256 `29d1f19d…`: the approved one |
+| Seed run | C2's `state.json` and the 6 files of its `cv/` folder (4 CV files and 2 records) match C2's trace; only read |
+| Owner resolutions | 1 entry (`redraft_cv`), chain verified; file `8f2d8fda…` |
+| Run folder | new: `c2_run/20261126T115307Z` |
+| Document tools | Node v24.15.0, `docx 9.8.1`, LibreOffice 26.2.7.3, with a dedicated profile in the run folder |
+| Database | no driver loaded; no database credential in the environment |
+| Seed | those 7 files copied into the new folder; C2's folder only read |
+
+### 27.3 The daily run's counts
+
+| | Recorded |
+|---|---|
+| Postings | seen 8: new 0, changed 0, unchanged 8, closed 0; evaluated 6 |
+| Store states | `INELIGIBLE` 35, `NEEDS_CONFIRMATION` 16 (C2: 19), `READY_FOR_OWNER_REVIEW` 5 (C2: 2), `SOURCE_LIMITED` 722 |
+| Store totals | 778 opportunities (as after C2); events 1,708 (28 added); CVs owed 0; CV versions 6 (C2's 2 plus 4) |
+| CVs | planned 4, created 4, QA passed 4 |
+| CV actions | new 3, revised 1, reused 1 |
+| CV bands | high 2, medium 2 |
+| Owner decisions | 1: `redraft_cv`, "version 2 made (approved Office evidence)". Resolutions applied 0 (the file holds no resolve decision) |
+| CVs made on 26 Nov | 6 (C2's 2 plus 4), within the cap of 10 a day (the P4.4 session, from the store) |
+| Messages | 4 written as files (dry run, nothing sent); warnings 0 |
+| Safeguards | applications submitted 0; employer forms opened 0; employer messages 0; real emails 0 |
+
+### 27.4 The eight postings
+
+From the run's store; the P4.4 session read only the state, the score, the eligibility and the CV versions of the 8
+keys. **The results match the final preview (section 25.5) exactly,** scores included.
+
+| Posting | After C2 (report 54, section 25.4) | After C3 | CV |
+|---|---|---|---|
+| 1 | `NEEDS_CONFIRMATION`, 71.2 | `READY_FOR_OWNER_REVIEW`, 71.2, clear | **new**: v1 `650240cc7eba` |
+| 2 | `NEEDS_CONFIRMATION`, 82.3 | unchanged: held (R-DEGREE) | none |
+| 3 | `READY_FOR_OWNER_REVIEW`, 86.6 | unchanged | **revised**: v2 `89ec0401cc41` made ("approved Office evidence", `res-0001`); v1 `4f6c750f9a64` kept |
+| 4 | `NEEDS_CONFIRMATION`, 73.8 | unchanged: held (R-DEGREE, R-SKILL) | none |
+| 5 | `NEEDS_CONFIRMATION`, 81.2 | `READY_FOR_OWNER_REVIEW`, 84.0, clear | **new**: v1 `d6ed7eede793` |
+| 6 | `READY_FOR_OWNER_REVIEW`, 92.2 | unchanged | **reused**: v1 `62a09688e3f3`; no new files |
+| 7 | `NEEDS_CONFIRMATION`, 73.6 | `READY_FOR_OWNER_REVIEW`, 79.0, clear | **new**: v1 `d18e95e15820` |
+| 8 | `INELIGIBLE`, 75.3 | unchanged: R-LOCATION fails (R-SKILL and R-COHORT open) | none |
+
+**Why they moved** (section 24.4): posting 1 clears at the same score because the profile now records the
+credit-bearing status; postings 5 and 7 score higher because their skill needs are now read correctly. The weights are
+unchanged.
+
+### 27.5 The CVs
+
+All 6 CVs in the run folder: C2's 2, copied with the seed, and the 4 this run made.
+
+| CV | Posting | Version | This run | QA | Checks | Failed |
+|---|---|---|---|---|---|---|
+| `650240cc7eba` | 1 | 1 | new | passed | 19: A1-A11, B1-B8 | none |
+| `89ec0401cc41` | 3 | 2 | revised | passed | 19: A1-A11, B1-B8 | none |
+| `d6ed7eede793` | 5 | 1 | new | passed | 19: A1-A11, B1-B8 | none |
+| `d18e95e15820` | 7 | 1 | new | passed | 19: A1-A11, B1-B8 | none |
+| `4f6c750f9a64` | 3 | 1 | kept (C2's) | passed | 19: A1-A11, B1-B8 | none |
+| `62a09688e3f3` | 6 | 1 | reused (C2's) | passed | 19: A1-A11, B1-B8 | none |
+
+- **The files:** PDF 6, DOCX 6, record 6, other 0; temporary files 0.
+- **The 8 new CV files' SHA-256:** `04ae1787…`, `38e16037…`, `650240cc…`, `7b948a27…`, `89ec0401…`, `94b342a6…`,
+  `d18e95e1…`, `d6ed7eed…`.
+  - C2's 4 (`0a2923c9…`, `4f6c750f…`, `62a09688…`, `fef17d97…`) are the same as in report 54, section 25.5.
+  - The P4.4 session re-hashed all 12 against the trace: all match.
+- **The run's outputs,** also matching the trace: review queue `0732f1f7…`, run report `f757fe35…`, `state.json`
+  `ad495b14…`.
+- **The run folder:** 25 files, plus 49 in LibreOffice's dedicated profile. The outbox holds 4 `.eml` messages, written,
+  not sent.
+- **Opened by nobody but the owner:** neither the P4.4 session nor the builder opened any CV, record, message or the
+  review queue.
+
+### 27.6 Network, processes and leftovers
+
+- **Sandbox probes:** ip "denied", dns_daemon "denied".
+- **Tripwire attempts:** 0.
+- **Denials logged for this run:** 0, with no targets.
+  - The probe gauge caught 0 of 2 (log query exit 0), so macOS's best-effort log was not complete for this run. C2's
+    gauge had caught 2 of 2 (report 54, section 25.6).
+  - The probes' own results prove the denial, as in report 53, section 21.
+- **Processes:** group signalled 0, leftovers 0. The P4.4 session found none left at 19:54.
+- **`~/Library`:** nothing LibreOffice-related changed since 19:52 (the P4.4 session).
+- **The seed folder:** unchanged.
+  - The helper compared its 7 files before and after, and the two tree digests match.
+  - The P4.4 session re-checked C2's `state.json` `fab32585…` and its 4 CV files, and found no extra files.
+
+### 27.7 The inputs after the run (the P4.4 session, 19:54 +08): all unchanged
+
+| Input | After the run |
+|---|---|
+| Postings | `29d1f19d…` |
+| Profile file | `05476105…` (fingerprint `9ccdabd5…`) |
+| Registry | `8f05a0fe…` (`2026-11-26.3`) |
+| History | `58b3bde5…` |
+| Owner resolutions | `8f2d8fda…` |
+
+The trace agrees on the postings file, the profile's fingerprint and the resolutions file.
+
+### 27.8 Against the final preview (section 25.5) and the run's checks
+
+| Check | Result |
+|---|---|
+| The result | `COMPLETED` |
+| The pinned inputs | helper `d67040b4…`, export `19f71e78…`, sandbox `a0526421…`, profile `9ccdabd5…`: the approved ones |
+| The postings | 8, file `29d1f19d…`; seen 8, unchanged 8 |
+| New 3: postings 1, 5 and 7 | 3: postings 1, 5 and 7, at 71.2, 84.0 and 79.0 |
+| Revised 1: posting 3, v2 | posting 3: v2 made; v1 and its record kept |
+| Reused 1: posting 6 | posting 6: v1, no new files |
+| Held 2: postings 2 and 4 | postings 2 and 4, unchanged |
+| Ineligible 1: posting 8 | posting 8, `INELIGIBLE` |
+| 4 CVs, within the 8 left for 26 Nov | 4 made; 6 on 26 Nov in all |
+| Each CV's result | all 6 in the folder passed 19 of 19; failed none |
+| The safeguards | all 0 |
+| Messages | 4 written, none sent |
+| The sandbox probes and tripwire | both denied; 0 |
+| Leftover processes | none |
+| The seed folder | unchanged |
+| LibreOffice's profile only in the run folder; nothing new in `~/Library` | 49 files in the run folder; nothing changed |
+| No database driver | none loaded |
+
+**Every check holds. C3 is done, as previewed.**
+
+### 27.9 Observations (not faults)
+
+- **The probe gauge caught 0 of 2 this time** (C2: 2 of 2). So "denials logged 0" cannot be read as complete for this
+  run. The denial itself is proven by the probes inside the sandbox.
+- **The next run would be seeded from this run's folder** (helper v3 seeds from the last completed run).
+  - If Finder opens its `cv/` folder during the owner's review of the new CVs, it may write a `.DS_Store` there. That
+    run would then be refused the same way as in section 26.
+  - So requirement (b) (section 26.5) should land before the next cycle. Until then, keep the folder closed in Finder,
+    or move such a file away again, as in (a).
+
+### 27.10 Next
+
+- **The owner's private review of the new CVs:** postings 1, 5 and 7, and posting 3's v2, in
+  `c2_run/20261126T115307Z`. It goes alongside the still-open review of C2's two CVs. Each PDF should be one A4 page,
+  with selectable text, and read right.
+- **Posting 1's duration** against the owner's six-month requirement, before any application (section 25.5).
+- **The requirements recorded earlier:**
+  - before live automation: the daily cap enforced in the database (section 25.4; plan 43, item 9);
+  - before the next cycle: the helper ignoring Finder metadata in the seed folder (section 26.5).
+- **Carried over:** the LibreOffice cleanup stays deferred (section 25).
+- **Nothing was submitted,** and nothing can be without the owner's explicit approval. Nothing was pushed, and there
+  was no live access.
+
+**The builder's deferred scan** (section 26.5): `b49f648..dbee82f`, run after C3 ended, with both addresses: no
+findings, no ref-shaped tokens, no binary files.

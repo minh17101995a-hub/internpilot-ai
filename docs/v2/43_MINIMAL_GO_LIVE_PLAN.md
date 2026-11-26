@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 26). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 27). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -379,6 +379,16 @@ section 3).
   - A requirement before the next cycle (option (b)): the helper should ignore Finder metadata in the seed folder while
     still refusing anything else. It is a code change, so it needs a new helper SHA-256, a review and new blocks.
   - The owner's review of the two C2 CVs stays open.
+- **C3 done, as previewed, 26 Nov 2026** (report 55, section 27). The owner ran C3-1b and C3-2b and reported "C3
+  done"; the P4.4 session's `date` read 19:53:46.
+  - Trace `c3-daily_20261126T115307Z`: `COMPLETED` in 15.5 s, every check ok. The builder cross-checked the trace.
+  - 4 CVs made, exactly as previewed: new 3 (postings 1, 5 and 7), revised 1 (posting 3, v2; v1 kept), reused 1
+    (posting 6). All 6 CVs in the folder passed 19 of 19 checks. Postings 2 and 4 stay held; posting 8 is ineligible.
+  - 6 CVs made on 26 Nov in all, within the cap of 10. Safeguards all 0; 4 messages written, none sent; both probes
+    denied; no process left; the seed folder and the inputs unchanged.
+  - Next: the owner's private review of the new CVs, alongside the C2 CVs' review; posting 1's duration before any
+    application; the two requirements (the cap in the database before live automation; the Finder-metadata fix before
+    the next cycle, which the next run, seeded from this run's folder, also needs).
 
 ## 7. Item 5: owner review and email notifications
 
@@ -450,8 +460,10 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    (section 26). **C3:** the owner's private review of the two CVs (open), and five improvement proposals (report 55),
    **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section
    25); **the C3 run approved, its first attempt refused by the seed check over a Finder file** (section 26); **option
-   (a) chosen: the file moved to the Trash, blocks C3-1b and C3-2b handed over again** (section 26.5). Next: the
-   re-run's result. Before the next cycle: the helper ignores Finder metadata in the seed folder (option (b)).
+   (a) chosen: the file moved to the Trash, blocks C3-1b and C3-2b handed over again** (section 26.5); **C3 done, as
+   previewed** (section 27): `COMPLETED`, 4 CVs (new 3, revised 1, reused 1), each passing 19 of 19 checks. Next: the
+   owner's private review of the new CVs, and posting 1's duration before any application. Before the next cycle: the
+   helper ignores Finder metadata in the seed folder (option (b)).
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live
