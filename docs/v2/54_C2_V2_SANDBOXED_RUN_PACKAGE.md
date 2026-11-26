@@ -309,6 +309,60 @@ only the owner sees them.
   - the block checks (section 12).
   - LibreOffice and Node were run only on synthetic data, offline, inside the sandbox.
 
+## 17. The P4.4 session's review (26 Nov 2026)
+
+**Verdict:** correct, with nothing blocking. C2's approval now waits only for the owner's postings file (step C2-0). The
+review approves nothing.
+
+It also checked three commits, and none of the three diffs holds UUIDs, IDs, a team name, a ref, email addresses or home
+paths:
+- `dc63758`, T2 recorded;
+- `138dfdb`, this report, with report 53's section 21;
+- `3c0aefb`, T2 done.
+
+**What it checked itself:**
+- **The helper:** `c2_daily_run_v2.py` is `c8246b0a…0ed6`, and appendix A is byte-identical (612 lines). Against v1 there
+  are 370 changed lines, matching section 2: the outer/inner split, the probes, the process group, the sweep, the log
+  reading, the check IDs and the dedicated LibreOffice profile.
+- **The inner part, read line by line:**
+  - `-I -B` is required;
+  - the environment check takes exactly the ten names, with `SOFFICE_BIN` being the program plus `-env:UserInstallation`
+    in the run folder;
+  - the probes are a TCP connection to `127.0.0.1:9` and a Unix-socket connection to the DNS daemon. Only a permission
+    error counts as "denied", and both must be denied, or the part refuses. The probe line is printed early;
+  - the daily run is loaded from the export, with its origin checked;
+  - the tripwire is installed;
+  - `daily_run.main` runs with `--postings` and never `--greenhouse`.
+- **The outer part, read:**
+  - `sandbox-exec -f <pinned profile>`, in a new session;
+  - SIGTERM to the group, then SIGKILL after the grace period;
+  - the sweep, by process group or by the run folder's unique path in `ps`;
+  - `log show` for the run's window.
+- **Its own test of the inner part,** run directly under `sandbox-exec` from a temporary root, with the exact environment:
+  - **under the pinned `c2-offline.sb` (`a0526421…`):** the probes gave `{"ip": "denied", "dns_daemon": "denied"}`. The
+    inner part then loaded the daily run from the export, which refused a deliberately bare postings name (exit 2).
+    Result `FAILED`, tripwire 0;
+  - **under a permissive `(version 1)(allow default)`:** the probes gave
+    `{"ip": "not denied (ConnectionRefusedError)", "dns_daemon": "connected"}`, so `REFUSED`, exit 2;
+  - 0 files were written in the temporary run folder, and the export stayed clean.
+- **Block C2-2** names C1's confirmed `screening_profile.c1-20261126T053005Z.json` with the fingerprint `ff97e87b…`,
+  matching C1's traces.
+
+**Its notes, none blocking, and what was done:**
+
+| | Note | Done |
+|---|---|---|
+| 1 | The outer part runs outside the sandbox, because it needs `ps` and `log`. It contacts nothing | **Noted;** already documented (section 4, limits) |
+| 2 | The denial log is best-effort; the probes are the proof in each run | **Noted;** already documented, with the gauge (sections 4 and 8) |
+| 3 | Section 15's first open item, T2's close, is now closed by `3c0aefb` | **Noted:** closed by report 53, section 22. Section 15 stays as written |
+
+**Unchanged by this review:**
+- the helper (`c8246b0a…`), the sandbox profile (`a0526421…`) and every pinned value;
+- blocks C2-1 and C2-2;
+- the rehearsal result.
+
+**Next:** the owner's step C2-0, the postings file; then C2's own approval.
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python

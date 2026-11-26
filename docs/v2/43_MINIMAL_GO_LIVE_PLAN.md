@@ -255,6 +255,9 @@ section 3).
   LibreOffice uses a dedicated profile in the run folder, and each CV's check IDs go in the trace. The helper is quoted
   in full and pinned. Rehearsed offline with real rendering: 16 of 16 scenarios, 3 synthetic CVs passing 19 of 19 checks
   each. Next: the owner's postings file (C2-0) and C2's own approval.
+- **C2 v2 reviewed, 26 Nov 2026** (report 54, section 17): correct, with nothing blocking. The P4.4 session also tested
+  the inner part itself under the pinned profile (both probes denied) and under a permissive one (refused). Its three
+  notes are already documented. C2's approval waits only for the owner's postings file (C2-0).
 
 ## 7. Item 5: owner review and email notifications
 
@@ -318,8 +321,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    expected.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
-   sections 17 and 22); **C2 v2 prepared** (report 54), for the P4.4 session's review; then the owner's postings file
-   and C2's own approval.
+   sections 17 and 22); **C2 v2 prepared and reviewed, correct** (report 54, section 17); then the owner's
+   postings file (C2-0) and C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
