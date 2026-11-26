@@ -128,6 +128,14 @@ exists (report 07).
 - **D4a done, 26 Nov 2026** (report 50, section 15). Approved ("Approve D4a") and run from 09:24 to 10:10. The
   production build, held back from the domain and protected, is Ready; Vercel received 103 files; the functions are
   in `syd1`. The owner looked at every page, and the look is traced. Six deviations, all handled. D4b is next.
+- **D4 done, 26 Nov 2026** (report 50, section 16). D4b was approved ("Approve D4b"); the deployment was promoted at
+  about 10:15. The web app runs at `https://internpilot-web.vercel.app`, behind its sign-in, with new sign-ups off.
+  - Anonymous requests: health 200, `/` to `/login`, signed-in pages to `/login`, `/api/jobs` 401.
+  - The settings page shows `SUBMISSION_MODE` `disabled` and no forbidden name.
+  - Two scans of the public assets found nothing.
+
+  **Item 2 is done.** Two points stay open: the functions' region in the runtime log (speed only), and who made a
+  10:23 visit.
 
 ## 5. Item 3: controlled live internship discovery
 
@@ -230,8 +238,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 3. D1 and D2: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off on the
    live project (report 48, section 10); the Site URL and the one redirect URL (report 48, section 11).
 4. D3 and D4: the hosting project, then the preview and production. Approach B **decided** (26 Nov 2026,
-   report 47 section 3): no Git connection; deploys only by the owner's command. D3 **done** (26 Nov 2026, report
-   49 section 15). Next: D4's package, the protected preview first, then production.
+   report 47 section 3): no Git connection; deploys only by the owner's command. D3 and D4 **done** (26 Nov 2026,
+   reports 49 section 15 and 50 section 16): the web app is live at `https://internpilot-web.vercel.app`, behind its
+   sign-in.
 5. V1 and V2: the first board, then one supervised read-only run.
 6. C1 and C2: the screening profile, then one supervised daily run.
 7. R1: the browser check of the review pages.

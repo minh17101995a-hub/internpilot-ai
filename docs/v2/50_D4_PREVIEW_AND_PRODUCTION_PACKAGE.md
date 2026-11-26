@@ -857,9 +857,9 @@ DPL="$(grep -oE 'dpl_[A-Za-z0-9]+' "${LOGS}/d4a-2-inspect.log" | head -1)" && ec
 ## 12. Next
 
 1. The P4.4 session's review of revision 2: done, correct (section 14).
-2. The owner's approval of D4a (steps 0 and A0 to A4), then the record of its results.
-3. The owner's approval of D4b (steps B1 to B4), my scan of the fetched files, and the record. With that, plan 43's
-   item 2, the web app's deployment, is done.
+2. The owner's approval of D4a (steps 0 and A0 to A4), then the record of its results: done (section 15).
+3. The owner's approval of D4b (steps B1 to B4), my scan of the fetched files, and the record: done (section 16).
+   With that, plan 43's item 2, the web app's deployment, is done.
 
 ## 13. Revision 2 (26 Nov 2026): the review, and a redesign of D4a and D4b
 
@@ -1008,3 +1008,111 @@ did I. Addresses, IDs and the account's name are left out here.
 **After D4,** the record corrects this report's A2 address block and its A4 and B3 trace blocks to what ran.
 
 **Next:** D4b, with its own approval: the promotion (B1), then B2 to B4 and my scan.
+
+## 16. D4b run by the owner, and D4 done (26 Nov 2026)
+
+**The approval,** relayed by the P4.4 session: "Approve D4b" (about 10:13). The owner ran B1 to B4 step by step with
+the P4.4 session. Each block began with the set block and A2's corrected DEP line, so that it worked in any Terminal
+window.
+
+**D4b is done, and so is D4,** from the logs in `~/code/internpilot-d4/evidence`. The P4.4 session read them all; I
+read B2's, B2b's and B4's myself. The account's name, deployment IDs and record IDs are left out here.
+
+| Step | Log, time (SGT) | Result | As expected? |
+|---|---|---|---|
+| B1 | about 10:15 | `promote`: "Success! internpilot-web was promoted to <deployment> (<id>) [1s]" | yes |
+| B1, read-back | `d4b-1-inspect.log`; then `d4b-1-inspect-domain.log` and `d4b-1-aliases.log`, about 10:24 | the deployment's own `inspect` shows no alias (deviation 7). `inspect https://internpilot-web.vercel.app` resolves to the same deployment, production, Ready. `alias ls` lists `internpilot-web.vercel.app` and `internpilot-web-<team>.vercel.app` for it | yes, by the second read-back |
+| B2 | `d4b-2-anonymous.log`, 10:27 | health: 200, `ok` true, `build_sha` empty (deviation 9), regions `sin1/syd1`. `/`: 307 to `/login`. `/login`: 200, the app's text, region `sin1` (deviation 8). `/api/jobs`: 401, `UNAUTHENTICATED`. The 404 page: 404 | yes, with two deviations |
+| B2b, added | `d4b-2b-anonymous-pages.log`, 10:34 | anonymous `/dashboard`, `/settings`, `/jobs` and one history entry: each 307 to `/login`, 15 bytes, no app text | yes |
+| B3 | the owner's paste, about 10:39; `d4b-3-pages-2.log` | Settings: `SUBMISSION_MODE` `disabled`; "Authorized employer sends to date: 0"; the five web names set; the four forbidden names absent. The trace: the visit from 10:38:32 to 10:38:55 | yes |
+| B4 | `d4b-4-fetch.log`, 10:42 | `/login` 200, `/auth/d4-scan` 404, `/api/health` 200; 9 assets (8 JavaScript, 1 CSS) under `/_next/static/immutable/chunks/`, all 200; no source map; saved with a manifest | yes |
+| The scan, mine | 10:44 | no finding | yes |
+| The scan, the P4.4 session's | about 10:47 | no finding | yes |
+
+**B2's diagnosis of `/login`'s region,** the P4.4 session's. It was read-only, from `logs requests` and `logs runtime`
+since 10:10, through a reader that prints no message, IP address or user agent.
+- `/login` was served as a partial prerender from the edge's cache (`sin1`), with no function. That is Cache
+  Components, from `cacheComponents` and `partialPrefetching` in `next.config.ts`. So the expectation of `syd1` was
+  wrong for `/login`.
+- `/api/jobs`'s 401 came from the proxy.
+- Health is a function, and shows `sin1/syd1`.
+
+**B3's traces:**
+- **Trace 1** (`d4b-3-pages.log`, 10:36:58) ran before the look, so it shows only B2 and B2b (deviation 11).
+- **Trace 2** shows the look. Window 09:41 to 10:41, nothing excluded, errors log empty.
+  - `/` 307 and `/login` 200;
+  - one POST to `/login` at 10:38:43, then `/` 200 and `/dashboard` 200;
+  - the menu's preloads;
+  - `/settings` 200 and `/settings/sources` 200.
+
+  No other POST, no `/api` request, and no 4xx or 5xx but B2's planned 401 and 404.
+
+**The served-output scan: no finding, twice.**
+- **Mine,** with scanner revision 3 in production mode, offline, against the real live identity, at 10:44. It covered 9
+  browser assets (601,960 bytes) and 3 documents (21,719 bytes). It found:
+  - no credential;
+  - no live ref (15 fingerprint candidates, none live);
+  - no publishable key;
+  - none of report 10's terms or the identifiers;
+  - no local path;
+  - no source map.
+- **The P4.4 session's,** offline, counting pattern matches only, at about 10:47. It covered 13 files (625,750 bytes
+  with the manifest) and found zero matches for each of:
+  - `supabase.co`, the live ref's prefix, and a 20-letter ref before `.supabase`;
+  - `sb_publishable_`, `sb_secret_` and `service_role`;
+  - JWT-like tokens;
+  - `sourceMappingURL`;
+  - `/Users/` and `/home/` paths;
+  - email-like strings and the school's domain;
+  - `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY` and `sk-ant-`;
+  - UUID-v4 values.
+- **Better than section 5 expected:** the Supabase URL and the publishable key are not in the public assets at all
+  (deviation 10).
+  - Only the signed-in profile page's CV upload (`app/(app)/profile/cv-upload.tsx`) loads the browser Supabase client;
+    `/login` signs in through a Server Action.
+  - In D1's build, those values sat in that one component's chunk, which no public page names, and D1 scanned it.
+
+**D4 is done.** The web app runs at **`https://internpilot-web.vercel.app`**, behind its sign-in, with new sign-ups
+off.
+- **How it was built:** by Vercel, from the 103 files of tree `42dfd45` (the content of `8cf8985`), with Production's
+  settings, Node 24.x and the functions in `syd1`, and with no Git connection.
+- **The kit's release gate holds:** the web app is behind sign-in; no personal data is exposed, by two scans; and
+  `SUBMISSION_MODE` is `disabled`.
+- **Plan 43's item 2, the web app's deployment, is done.**
+
+**D4b's deviations,** numbered after D4a's six:
+7. **B1's expectation.** The deployment's own `inspect` keeps the aliases it had when it was created, so it shows none
+   after a promotion. The promotion was confirmed by `inspect` of the domain and by `alias ls`. The CLI's bare `alias`
+   would set an alias; only `alias ls` was used.
+8. **B2's `/login` region.** It answered from the edge (`sin1`), not `syd1`, because it is a partial prerender served
+   from cache. The expectation was wrong for `/login`, not the setting.
+9. **B2's `build_sha`.** Health's value is an empty string, not none: the variable is empty without Git, and
+   `?? null` keeps an empty string.
+10. **The absent public values.** The Supabase URL and the publishable key, expected in the public assets, are absent
+    from them.
+11. **B3's traces.** Trace 1 ran before the look; trace 2, with `-2` file names, traced it. B3 used the same parser as
+    A4's runs 3 to 5, called from a file.
+12. **The block headers, and B2b.** Every D4b block began with the set block and A2's corrected DEP line. B2b was added
+    by the P4.4 session, with the same helper as B2.
+
+**Still open:**
+- **The functions' region, for speed only.** The runtime log's region field says `sin1` on every function line,
+  `/api/health` included. `x-vercel-id` (`sin1::syd1`) and `inspect` (`[syd1]`) both say `syd1`. Worth settling
+  later.
+- **A visit at 10:23.** Someone signed in to Vercel browsed the deployment's own address; the pages were cache hits.
+  Presumably the owner; the P4.4 session has asked.
+
+**The corrections made to this report,** so that section 6 now reads as it ran:
+- A2's address line;
+- A4's trace block, run 4's;
+- B3's trace block, with the parser inline. The run called the same bytes from a file.
+
+The texts that ran are kept, with their SHA-256, in the shared notes folder, under `p50-d4a-trace-blocks/` and
+`p50-d4b-blocks/`.
+
+**After D4, the owner's options** (section 9):
+- end D3's sign-in;
+- delete the working folders;
+- sign out or revoke the older sign-in of 22 Nov;
+- keep or remove the four Preview settings;
+- later, `NEXT_TELEMETRY_DISABLED` as a build setting (Next.js printed its telemetry notice on Vercel's builder).
