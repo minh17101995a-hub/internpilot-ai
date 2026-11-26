@@ -230,6 +230,8 @@ section 3).
   - T2: LibreOffice 26.2.7 (recommended), its official SHA-256 checked before installing, with the signature, the Team ID
     and Gatekeeper; after installing, one offline conversion inside a deny-network sandbox.
   - C2 then needs a sandboxed run block and, recommended, a helper revision (v2) with its own review.
+- **T1 and T2 reviewed, 26 Nov 2026** (report 53, section 15): correct. T1 ready for the owner's approval; block T2-2 made
+  fail-closed (a checksum re-check before mounting, each step only after the one before), the checkers unchanged.
 
 ## 7. Item 5: owner review and email notifications
 

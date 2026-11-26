@@ -7,6 +7,9 @@ the P4.4 session at about 13:31 (checked with `date`) · **preparation only: not
   the checksums and the documented options (section 14). No binary was downloaded.
 - **Nothing new in the product.** Two small owner-run checkers sit outside it, quoted in full in appendices A and B and
   pinned by SHA-256, with the T1 pins in appendix C. Both were rehearsed offline with synthetic material.
+- **Reviewed by the P4.4 session** the same day: correct. T1 is ready for the owner's approval. Block T2-2 is now
+  fail-closed, with a checksum re-check just before mounting (section 15). The checkers and the pinned files are
+  unchanged. The review approves nothing.
 
 ## 1. Outcome
 
@@ -400,17 +403,32 @@ env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/bin:/bin ${PY} -I -B ${B}/helpe
 
 Expected: `OK`, then eight `ok` lines and `RESULT: PASSED`. Anything else: stop, and install nothing.
 
-**Block T2-2: the install.** Only after T2-1 passed, in the same window. The first line must answer
-`No such file or directory`, because the app must not exist yet; if it exists, stop.
+**Block T2-2: the install.** Only after T2-1 passed, in the same window. It is fail-closed (revised after the P4.4
+session's review, section 15):
+- **Line 1:** if the app already exists, it prints STOP.
+- **Line 2:** runs only when the app does not exist. It re-checks the image's SHA-256 just before mounting, then each step
+  runs only after the one before succeeded:
+  - the mount point is made;
+  - the image is mounted read-only;
+  - the app is copied.
+
+  The image is detached whenever it was mounted, even if the copy failed. The mount point is removed whenever it was made.
+- **Line 3:** shows the result.
 
 ```zsh
+[[ -e /Applications/LibreOffice.app ]] && print -r -- "STOP: /Applications/LibreOffice.app already exists; nothing installed"
+[[ -e /Applications/LibreOffice.app ]] || { print -r -- "58601808ae2b919c82dc7c4d6a26389de0e167f344ca48e5b6c9189218eb95ae  ${HOME}/Downloads/LibreOffice_26.2.7_MacOS_aarch64.dmg" | shasum -a 256 -c && mkdir ${B}/t2/mnt-install && { hdiutil attach -nobrowse -readonly -noautoopen -mountpoint ${B}/t2/mnt-install ${HOME}/Downloads/LibreOffice_26.2.7_MacOS_aarch64.dmg && { ditto ${B}/t2/mnt-install/LibreOffice.app /Applications/LibreOffice.app; hdiutil detach ${B}/t2/mnt-install; }; rmdir ${B}/t2/mnt-install; }; }
 ls -d /Applications/LibreOffice.app
-mkdir ${B}/t2/mnt-install
-hdiutil attach -nobrowse -readonly -noautoopen -mountpoint ${B}/t2/mnt-install ${HOME}/Downloads/LibreOffice_26.2.7_MacOS_aarch64.dmg
-ditto ${B}/t2/mnt-install/LibreOffice.app /Applications/LibreOffice.app
-hdiutil detach ${B}/t2/mnt-install
-rmdir ${B}/t2/mnt-install
 ```
+
+**Expected:**
+- the checksum's `OK`, then `hdiutil`'s mount and detach messages;
+- finally `/Applications/LibreOffice.app`.
+
+**What a failure looks like:**
+- a STOP line, a checksum `FAILED`, or a mount error: nothing is copied;
+- a copy error: the image is still detached, and T2-3 then fails on the signature. A partial app is moved to the Trash
+  before any retry.
 
 **Block T2-3: check the installed app and convert one test page offline.** In the same window.
 
@@ -485,7 +503,7 @@ T1-2, T2-1 and T2-3 show those for the first time.
 | T1-2, with a stand-in for `npm` and the folder pointed at a scratch copy | the arguments exactly as in section 3.3, the marker made, the log written through `sed` and `tee`; the environment `HOME` and `PATH=/usr/local/bin:/usr/bin:/bin` |
 | T1-3, with a stand-in interpreter | exactly `HOME LC_ALL PATH`, and the arguments as designed |
 | T2-1: the checksum line run for real, the helper replaced by the stand-in | `…/t2_convert_check.py: OK`; `HOME LC_ALL PATH` with `PATH=/usr/bin:/bin`; `verify-dmg` with the official SHA-256, the version and the Team ID |
-| T2-2: `ls` run for real, `mkdir`, `hdiutil`, `ditto` and `rmdir` replaced by stand-ins that only print | `/Applications/LibreOffice.app: No such file or directory`, then the mount, copy, detach and clean-up, each on the expected paths |
+| T2-2, revised to be fail-closed (section 15), with `mkdir`, `hdiutil`, `ditto` and `rmdir` replaced by stand-ins that only print | Five paths: (S0) the real block with no image in `Downloads`: the checksum `FAILED`, nothing after it; (S1) a correct stand-in image: the checksum `OK`, then the mount point, mount, copy, detach and clean-up, in that order; (S2) the app already there: only `STOP`; (S3) the mount failing: no copy, no detach, the mount point removed; (S4) the copy failing: still detached and cleaned up |
 | T2-3, with the stand-in | `check-installed` with the sandbox profile's and the test document's SHA-256, and the export's digest |
 
 The npm stand-in is itself a Python file, so it also showed `LC_CTYPE`: Python adds that by itself when no locale is set
@@ -545,6 +563,52 @@ their three names, as the rehearsal confirmed.
     `profile_safe_mode.html`;
   - the wiki's `UserProfile` page (refused automated reading).
 - **Two web searches:** the current version, and the Document Foundation's signing identity.
+
+## 15. The P4.4 session's review (26 Nov 2026)
+
+**Verdict:** correct. T1 is ready for the owner's approval; T2 waited for one text-only fix to block T2-2, now made. The
+review approves nothing. It also checked `51f6e16` (C1 done): neither diff holds UUIDs, IDs, a team name, a ref, email
+addresses or home paths.
+
+**What it checked itself:**
+- **The hashes:** `package.json` `27b99fe7`, `package-lock.json` `2c8b949f`, both empty npm settings files `e3b0c442`,
+  `c2-offline.sb` `a0526421`, `synthetic-a4.docx` `58bc6ab4`, `t1_check.py` `ee2e8072` and `t2_convert_check.py`
+  `0ce6f9f3`. Appendices A and B are byte-identical to the checkers.
+- **T1's pins:** it recomputed `docx` 9.8.1's closure itself from the root lock at `bcab860`, in npm's resolution order. It
+  is exactly the 22 entries, identical in version, `resolved`, integrity, license and dependencies:
+  - all sha512, all from `registry.npmjs.org`;
+  - no `hasInstallScript`, and none dev, optional or peer;
+  - `bin` only in `docx/node_modules/nanoid` and `xml-js`;
+  - lock version 3; `package.json` has one dependency and no scripts.
+- **T2's version and checksum:** a fetch agent read the official mirrorlist page (no binary downloaded): 297,813,809
+  bytes, SHA-256 `58601808…95ae`. The release notes call 26.2.7 the mature version recommended for enterprises.
+- **The sandbox P3, run itself on this Mac:**
+  - TCP and UDP to `127.0.0.1:9`: refused, and sent, outside; a permission error inside;
+  - Node: `EPERM`;
+  - a named Unix socket works, and `localhost` resolves;
+  - a bare connection to the DNS daemon works outside and is denied inside, with no lookup made;
+  - macOS logged the 3 denials.
+- **The checkers:**
+  - T1 runs only `node -e`, and writes its traces with "x" (never overwriting), the home folder redacted in both;
+  - T2 checks the signature and the Team ID with a Developer ID authority, then Gatekeeper's "Notarized Developer ID";
+  - it mounts read-only inside the build folder, and always detaches;
+  - the sandboxed conversion has a timeout and is killed when it runs over; pdfplumber reads the PDF.
+
+**Its findings, and what was done:**
+
+| | Finding | Done |
+|---|---|---|
+| 1 | **Block T2-2 was not fail-closed.** Its first line, `ls -d /Applications/LibreOffice.app`, was meant as a stop, but a pasted block runs the following lines anyway, so `ditto` could copy over an existing app. Also re-check the image's SHA-256 just before mounting, to close the gap after the check | **Applied** (section 9; the checkers unchanged). Line 1 prints STOP if the app exists. Line 2 runs only when it does not: the checksum again, then the mount point, the read-only mount and the copy, each only after the one before succeeded. The image is detached whenever it was mounted, and the mount point removed whenever it was made. The suggested `[ ! -e … ]` was replaced by `[[ -e … ]] &&` and `[[ -e … ]] \|\|`, which keeps the blocks free of `!`. Re-checked: `zsh -n`, no `!` or `#`, and the five dry-run paths in section 11 |
+| 2 | Minor: the Team ID 7P5S3ZLCN7 comes from a 2020 tracker entry. The check is fail-closed, so a wrong value can only stop the install, never let a bad one through | **Noted**; no change |
+| 3 | Minor, for C2 v2: on a timeout, T2's checker kills only the direct `soffice` process. If LibreOffice leaves helper processes, v2 should end the whole process group | **Noted for C2 v2:** start the conversion in its own process group and end the group on a timeout |
+| 4 | Notes: Gatekeeper's check and the first launch may contact Apple outside the sandbox (documented); C2 v2 is still to come | **Noted** |
+
+**Unchanged by this review:**
+- both checkers (`ee2e8072…`, `0ce6f9f3…`) and every pinned file;
+- blocks T1-1 to T1-3, T2-1 and T2-3;
+- the rehearsal result.
+
+**Next:** the owner's approval of T1; T2's approval after this fix.
 
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 
