@@ -1824,3 +1824,76 @@ an empty role and a repeat all fail.
   2. the real five-posting comparison with `preview_positioning`;
   3. an independent review of `918c064..db22529`;
   4. the owner's single package.
+
+## 30. Positioning calibrated after the P4.4 session's review of the real preview (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.**
+- **The review:** the code of `918c064..db22529` is sound. The real five-posting preview (read only, positions only),
+  however, showed calibration defects: the risk flagged in section 29.12, confirmed.
+- **The fix:** made within the approved scope. It is not a new feature, and not an owner approval round.
+- **Unchanged:** earlier sections stay as written.
+- **The content rule:** registry IDs and positions only. The registry's first summary appears as `S-[first]`, as in
+  section 28.
+
+### 30.1 What the review found sound
+
+- the independent suite on `db22529` (1,342 passed, 35 skipped, 0 failed); the export digest recomputed, 89 files,
+  equal to the commit;
+- the A8 fix; the draft and approval path (no approval without an exact-SHA record, traceable facts required, no draft
+  behind a skills block);
+- the revised A7 (core within stated, stated and recorded-omitted equal to the full set, at least one per role, every
+  role present, a reason required, core recomputed independently); the tie-break order; generator 1.1.0 and schema 2.1.
+- The P4.4 session has entered drafts A and B privately, pending and unplaced, in registry `2026-11-26.4` (`.3` kept).
+
+### 30.2 The real preview against the owner's directions
+
+| Posting | The preview on `db22529` | The owner's direction |
+|---|---|---|
+| 5 | Product Management & Delivery (18.5 against AI Product's 17.5; the title gave AI 4, product 2), so `S-A04` and `K-A04` | "Position me as an AI product owner and builder." |
+| 6 | Financial Products, right; but `S-[first]` and `K-A02`; `M2a`, a user-growth achievement, left out, while `D1a` ranked among the strongest | "digital financial products, trading platforms, product adoption, analytics and commercial impact" |
+| 1 | AI Product, right; but `RA2` left out (relevance 0), and no Office variant | "process improvement"; "Include relevant approved Office evidence" |
+| 7 | Product Management & Delivery, right; but `K-A04` rather than `K-A04+office` | "Office" |
+| 3 | Product Management & Delivery (financial 4.5, delivery 8.5); the plan equals v2 except two omissions | "Lending, Liquidity, financial product delivery and customer analysis"; keep v2 unless meaningfully better |
+
+### 30.3 The causes (found with generic phrases) and the fixes
+
+| Rule | Cause | Fix (`cv/positioning.py`, `cv/tailor.py`) |
+|---|---|---|
+| (a) | "partners" alone counted as partnerships | business-development context only: partnerships, alliances, business development, affiliates, partner programmes, referral programmes, KOLs, influencers |
+| (b) | an improvement to how work is done counted only as adoption | process improvement also matches improving or improvements of a process, workflow or operations, and analysis turned into improvements; "improved user satisfaction" alone does not count |
+| (c) | a user-growth figure counted only as adoption | commercial impact also covers user, customer or merchant growth figures, trading and transaction volumes, money figures, market share and cost savings |
+| (d) | finance words in a title did not count | finance, trade finance, banking, payments, lending, liquidity, investing, trading, treasury and wealth count in a title; finance as a domain counts in the body; a finance team does not; "invest" no longer matches "investigation" |
+| (e) | an AI title did not decide the family | title intent: a title naming AI (AI, GenAI, generative AI, LLM, machine learning) decides AI Product, one naming finance decides Financial Products, unless another family's JD tag points are at least double and 4 more; the basis says which |
+| (f) | the breadth rule penalised relevant richness | the weighted matches are divided by the square root of one plus the number of tags the posting gives no weight |
+| (g) | the Office variant lost a tie to its base block | when the posting signals Office, Excel or Microsoft tools (a JD tag, or a tool need from screening) and the chosen block has an approved `<id>+office` variant, the variant is used; the trace says so |
+
+**Unchanged:** the relevance scores (the pinned test passes), the weights, the minimum score, the daily cap, the
+eligibility and duplicate checks, and the A7 rules.
+
+### 30.4 Commits, tests and the frozen copy
+
+- **Commits:**
+  - `91898b5`: the calibration, rules (a) to (g);
+  - `9ea55a5`: the calibration tests and one code comment rephrased with synthetic wording. The review's probe phrases
+    may echo real CV text or real posting titles, which stay out of git. **The final code commit.**
+- **Tests:** `test_pos_calibration.py`, 24 cases (rule (a) 6, (b) 6, (c) 6, (d) 1, (e) 2, (f) 1, (g) 2), on generic
+  phrases and fictional postings only.
+  - One planner test now gives its posting a partnerships-only JD. Under rule (f), a bullet showing three growth tags
+    rightly leads when the JD asks for growth too.
+- **The worker suite:** 1,366 passed, 35 skipped, 0 failed. `mypy --strict` clean (77 files); `ruff` clean.
+- **The export:** `build/p52-item4/9ea55a5`, digest `52c1756fe42756e86e0aab9feba90143a20db0d1619276e638a2f93f20e52702`,
+  89 files, no bytecode caches. Against `db22529`, only `cv/positioning.py` and `cv/tailor.py` differ.
+  - `db22529` and the intermediate `91898b5` are superseded. The rehearsal of `91898b5` was stopped after its first
+    scenario passed, because the comment fix followed.
+- **Helper v3:** unchanged, `d67040b4…`.
+- **The rehearsal on `9ea55a5`:** 14 of 14 scenarios, 148 of 148 checks.
+  - It used synthetic data, the real document tools inside the pinned sandbox, and nothing new appeared in
+    `~/Library`.
+  - No process was left after it, nor after the stopped rehearsal of `91898b5`.
+
+### 30.5 Next
+
+- **The P4.4 session re-runs the real preview** on the five postings with export `9ea55a5` (read only), against the
+  owner's directions. Then the review and the owner's single package.
+- **No tuning on the real postings' text:** the rules stay generic.
+- **Still open, unchanged:** requirement (b), the helper ignoring Finder metadata in the seed folder.

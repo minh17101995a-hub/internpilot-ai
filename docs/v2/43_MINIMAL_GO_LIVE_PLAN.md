@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 29). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 30). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -415,6 +415,14 @@ section 3).
     helper v3 unchanged.
   - Nothing ran for real; no CV was regenerated. Next: the P4.4 session's private registry changes, the real
     five-posting comparison, an independent review, then the owner's single package.
+- **Positioning calibrated after the P4.4 review, 26 Nov 2026** (report 55, section 30). The review found the code
+  sound, but the real preview showed calibration defects (an AI title classified as delivery; broad or off-target
+  summaries and skills blocks; relevant achievements left out; Office variants not chosen).
+  - Seven generic rules fixed in `91898b5` (partners, process improvement, commercial impact, finance titles, title
+    intent, the breadth rule, the Office variant), with synthetic tests; phrasing kept synthetic in `9ea55a5`.
+  - Relevance scores, thresholds, eligibility and the A7 rules unchanged. The worker suite: 1,366 passed, 35 skipped, 0
+    failed. The frozen export `9ea55a5` (`52c1756f…`, 89 files) supersedes `db22529`.
+  - Next: the P4.4 session re-runs the real preview, then the review and the owner's package.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -490,9 +498,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    previewed** (section 27): `COMPLETED`, 4 CVs (new 3, revised 1, reused 1), each passing 19 of 19 checks; **the
    owner's independent review: the CVs for postings 5, 6 and 7 are identical in text; an analysis and minimum changes
    proposed** (section 28); **career positioning and the revised A7 approved and implemented locally** (section 29),
-   for the P4.4 session's review. Next: the private registry changes, the real five-posting comparison, the review and
-   the owner's package; the CV content review; posting 1's duration before any application. Before the next cycle: the
-   helper ignores Finder metadata in the seed folder (option (b)).
+   **calibrated after the P4.4 review** (section 30, export `9ea55a5`). Next: the real five-posting preview again, the
+   review and the owner's package; the CV content review; posting 1's duration before any application. Before the
+   next cycle: the helper ignores Finder metadata in the seed folder (option (b)).
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live
