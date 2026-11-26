@@ -300,6 +300,12 @@ section 3).
   - Four gaps proposed for separate approval; no code changed.
   - Block C2-2 amended in two values (the profile name and fingerprint), for the P4.4 session's review, then the
     owner's final approval of C2.
+- **C2 approved (final), 26 Nov 2026** (report 54, section 24): "Approve C2", about 17:16 (checked at 17:16:55).
+  - It covers one supervised local run on the 8 postings, with block C2-1 and the amended C2-2.
+  - The P4.4 session reviewed `b33e244`: correct, nothing blocking.
+  - It checked the state before the run: the four input fingerprints, the pins, the export's digest recomputed, and no
+    earlier run.
+  - The owner runs C2; the P4.4 session reads the trace and relays the facts.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -366,7 +372,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
    and 18); **the postings file ready** (C2-0, sections 19 and 20); **C2 approved** (about 16:30, section
    21), then **the inputs changed at the owner's request** (sections 22 and 23): two owner-confirmed facts, a new profile
-   version and 8 postings; block C2-2 amended for review; then the owner's final approval of C2.
+   version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); the
+   owner runs C2.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.

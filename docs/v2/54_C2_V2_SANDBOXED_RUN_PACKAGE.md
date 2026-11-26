@@ -921,6 +921,61 @@ env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_
   - the inputs: postings `29d1f19d…`, profile `9def8412…`, registry `2026-11-26.1`, history `2026-11-26.1`.
 - **The P4.4 session will relay the owner's answer verbatim.**
 
+## 24. The owner's final approval of C2 (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.**
+- Earlier sections stay as written.
+- The builder ran nothing, and touches neither `build/p52-item4` nor `private/` while C2 runs.
+
+**The approval:**
+- **The question shown:** "Approve C2 on these eight postings with the new profile?"
+- **The owner's answer:** "Approve C2", in the P4.4 session at about 17:16 (+08). The P4.4 session checked the time with
+  `date`, at 17:16:55.
+- **What it covers:** one supervised local run on the 8 postings of section 23.4, by block C2-1 (section 10, unchanged)
+  and block C2-2 as amended in section 23.8. It covers no later run.
+
+### 24.1 The P4.4 session's review of `b33e244`: correct, nothing blocking
+
+- **Block C2-2,** compared word by word with section 10's: exactly two values differ, `--profile` and
+  `--expect-profile-sha`. They equal the new profile's file name and fingerprint. Everything else is unchanged, and
+  `zsh -n` parses it.
+- **The helper** (`c8246b0a…`) takes any file directly in `private/internpilot2/`, and refuses unless `profile.sha256()`
+  equals `--expect-profile-sha`.
+- **A privacy scan** of the commit's 218 added lines found no employer other than Stripe, no school or programme, and no
+  IDs, email addresses, home paths or slugs.
+- **Section 23.8's note, agreed:** the trace records neither the registry's nor the history's fingerprint. The P4.4
+  session checked both just before giving the blocks (section 24.2), and will check them again after the run.
+
+### 24.2 The state before C2 (checked 17:16 to 17:17 +08)
+
+| Item | Recorded |
+|---|---|
+| Postings | `29d1f19d…` |
+| Registry | `a0db2586…` (version `2026-11-26.1`) |
+| History | `58b3bde5…` (version `2026-11-26.1`) |
+| Profile file | `308ef809…` (fingerprint `9def8412…`) |
+| Modes | 600 on all four |
+| Helper and sandbox profile | both match their pins (`c8246b0a…`, `a0526421…`) |
+| The export's digest | recomputed: `a772de79…` (79 files), equal to the block's pin |
+| V2's state | `7c01b931…` |
+| LibreOffice and `node_modules/docx` | present |
+| Earlier runs | no `c2_run` folder, and 0 `c2-daily` traces |
+
+### 24.3 Afterwards
+
+- **The P4.4 session** reads the `c2-daily` trace itself and relays the facts only: counts, states, CV check IDs, and the
+  four input fingerprints after the run.
+- **The builder records C2 from those facts,** against section 13's checks and section 23.6's expectations:
+  - seen 8, new 6;
+  - automatic CVs at most 2 (postings 3 and 6, subject to the score);
+  - the negative control ineligible;
+  - and section 13's checks:
+    - the sandbox probes denied, tripwire 0, no leftover process;
+    - V2's folder unchanged;
+    - the profile `9def8412…` and the postings `29d1f19d…` in the trace;
+    - the safeguards all 0, and nothing new in `~/Library`;
+    - if CVs are made: each CV's 19 check IDs, and LibreOffice's profile only in the run folder.
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python
