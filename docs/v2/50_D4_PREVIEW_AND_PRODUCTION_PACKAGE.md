@@ -793,3 +793,86 @@ change.
   - the fallback for `logs requests`.
 
 **Nothing changed** in the steps. Next, the owner decides on D4a (steps 0 and A0 to A4).
+
+## 15. D4a run by the owner (26 Nov 2026)
+
+**The approval,** relayed by the P4.4 session: "Approve D4a" (about 09:30). It answered "Approve D4a: build it,
+protected and not yet public?", asked after the review of revision 2.
+- The owner ran this report's blocks as at `fcd5e5d`, step by step with the P4.4 session. Two of them ran in corrected
+  forms (below).
+- **No command block of this report changes until D4 is over.** The corrections follow then.
+
+**D4a is done, as expected,** from the logs in `~/code/internpilot-d4/evidence`. The P4.4 session read them, and so
+did I. Addresses, IDs and the account's name are left out here.
+
+| Step | Log, time (SGT) | Result | As expected? |
+|---|---|---|---|
+| 0 | `d4a-0-predeploy.log`, 09:24 | the top level exact; 104 files equal to the tree; `apps/web/.gitignore` skipped, so 103 expected; ready | yes |
+| A0 | `d4a-0-dry.json` and its check, 09:25 | Next.js (`nextjs`); 103 files listed, `fileCount` 103, `totalSize` 655,286 bytes; ignored: `.vercel` and `apps/web/.gitignore` | yes |
+| A1 | `d4a-1-deploy.log`, 09:26 | the build log streamed, with "Downloading 103 deployment files" and "Build Completed … [38s]". A production deployment at `internpilot-<hash>-<team>.vercel.app`, "Ready in 51s", and "Deployment Protection is on for this project (Vercel Authentication)"; exit 0. The production domain is nowhere in the log | yes |
+| A2, first run | 09:26 to 09:29 | failed harmlessly: the address pattern found nothing (deviation 1) | no |
+| A2, re-run | `d4a-2-inspect.log`, `d4a-2-build.log` and its check, 09:29 | target production, Ready, functions in `syd1`; 103 files received; Next.js 16.4.6; compiled; 7 warn lines, 0 error lines | yes, with two "not stated" lines (deviation 6) |
+| A3 | `d4a-3-protection.log`, 09:30:38 | the deployment: HTTP 302 to Vercel's sign-in, no app text. The domain: HTTP 404, no app text | yes |
+| A4 | five traces, 09:31 to 10:10 | the owner's look, 09:47 to 09:54 and at 10:06: every listed page opened, all 200. No POST but sign-in, no `/api` request, no 4xx or 5xx but the 09:26 favicon 404 | yes, after five runs (deviations 2 to 5) |
+
+**A2's build log:**
+- **The machine:** "Running build in Washington, D.C. – iad1". That is the build machine; the functions run in `syd1`.
+- **The install:** "Installing dependencies…", then "added 469 packages in 12s" on Linux, against 477 on the Mac. The
+  difference is the platform-specific optional packages.
+- **Next.js:** "Detected Next.js version: 16.4.6".
+- **The 7 warn lines:**
+  - npm's `Unknown env config "cache-dir"`, twice;
+  - eslint 9.39.5's deprecation;
+  - four lines saying that `unrs-resolver`'s install script is "not yet covered by allowScripts".
+- **Telemetry:** Next.js printed its telemetry notice on Vercel's builder. Turning it off would be a later build
+  setting.
+- **Node:** its version is not printed. The project's setting reads 24.x.
+
+**A4, the five traces:**
+
+| Run | Log, time (SGT) | Text | Result |
+|---|---|---|---|
+| 1 | about 09:31; its output overwritten by run 2 | this report's block | no record recognised: 65.14.0 puts the records under `data` |
+| 2 | `d4a-4-pages.log`, 09:33 | the P4.4 session's corrected parser | 8 page records of 25: Vercel's own visit at 09:26:56 and A3's request. None of the owner's pages |
+| 3 | `d4a-4-pages-2.log`, 09:43 | the extended parser (with the summary line and host labels) | the same 8. Window 08:43 to 09:43, nothing excluded: the look had not happened yet |
+| 4 | `d4a-4-pages-3.log`, 10:00 | the same parser | 83 page records of 126, all this deployment's: the look from 09:47 to 09:54 |
+| 5 | `d4a-4-pages-4.log`, 10:10 | the same parser, called from a file | 116 page records of 159: the Review page at 10:06:38 (the menu click) and 10:06:49 (the reload) |
+
+- **The look:** separate visits, all 200, to:
+  - the dashboard, activity, jobs and one job;
+  - history and one entry;
+  - profile and its review, review, pipeline;
+  - settings and its sources.
+
+  Preload bursts add more requests: 200s, and 304s after the reload. Only counts are recorded here; the record IDs in
+  the paths stay out.
+- **The sign-in:** seven POSTs to `/login`, all 200. The first six returned the form with its error message; the
+  seventh, at 09:53:23, signed in. Before that came two redirects to Vercel's sign-in, at 09:47:13 and 09:50:19, the
+  second from a fresh browser context.
+- **Nothing was written:** no POST other than the sign-in, and no `/api` request.
+- **The owner's words:** "Look and trace done", then "Looked right".
+
+**The deviations, all handled:**
+1. **A2's address pattern.** Vercel shortens the project's name in a deployment's address
+   (`internpilot-<hash>-<team>.vercel.app`), so `internpilot-web-…` matched nothing and `inspect` got no argument.
+   - The corrected line, the P4.4 session's, uses the pattern `https://internpilot-[a-z0-9]+-[a-z0-9-]+\.vercel\.app`,
+     which cannot match the production domain, and a guard that stops on an empty address.
+   - It found the one address, four times, in A1's log.
+2. **A4's parser.** `logs requests --json` puts the records under `data`. The P4.4 session's corrected parser reads
+   them there. The extended one also prints the summary (window, `hasMore`, excluded intervals) and labels each host
+   without printing it.
+3. **Run 1's output was overwritten** by run 2, which reused its file name. My reading before 09:33 is its only record.
+   The later runs used `-2`, `-3` and `-4` file names.
+4. **The owner's first answer** that every page had been opened came before any look (runs 2 and 3). The look was then
+   done and traced (runs 4 and 5).
+5. **Run 5 called the parser from a file,** not from a heredoc.
+6. **My build-log check printed "not stated"** for the install line, since Vercel writes "Installing dependencies…"
+   and not `Running "install"`, and for Node, which is not printed. This is informational: the promotion does not
+   rebuild.
+
+**The texts that ran** (runs 2 to 5 and the parser) are kept, with their SHA-256, in the shared notes folder, under
+`p50-d4a-trace-blocks/`.
+
+**After D4,** the record corrects this report's A2 address block and its A4 and B3 trace blocks to what ran.
+
+**Next:** D4b, with its own approval: the promotion (B1), then B2 to B4 and my scan.

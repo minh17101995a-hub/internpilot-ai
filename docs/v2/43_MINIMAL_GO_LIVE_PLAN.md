@@ -125,6 +125,9 @@ exists (report 07).
     the settings page, and a scan of its public assets, removed at once on any finding.
 
   Each needs its own approval.
+- **D4a done, 26 Nov 2026** (report 50, section 15). Approved ("Approve D4a") and run from 09:24 to 10:10. The
+  production build, held back from the domain and protected, is Ready; Vercel received 103 files; the functions are
+  in `syd1`. The owner looked at every page, and the look is traced. Six deviations, all handled. D4b is next.
 
 ## 5. Item 3: controlled live internship discovery
 
