@@ -13,6 +13,9 @@ the P4.4 session at about 13:31 (checked with `date`) · **preparation only: not
 - **T1 approved by the owner,** 26 Nov 2026, about 14:12: "Approve T1" (section 16). T2 waits for its own approval.
 - **T1 done, as expected,** 26 Nov 2026: `docx` 9.8.1 and its 22 packages installed, with every check passed (section 17).
 - **T2 approved by the owner,** 26 Nov 2026, about 14:14: "Approve T2" (section 18).
+- **T2: LibreOffice installed, and the offline conversion works** (section 19). Both checks failed on one line only: the
+  expected version in this report was wrong (26.2.7.3 is the official 26.2.7 build; corrected in section 20). There was one
+  deviation: the install ran after a failed check.
 
 ## 1. Outcome
 
@@ -700,6 +703,87 @@ Given in the P4.4 session and relayed to the builder.
   A record of the run follows in its own section, from those facts only.
 - **While T2 runs,** the builder runs nothing and touches neither the build folder nor `/Applications`.
 - **The approval covers T2.** C2 v2, and C2's run, each need their own approval.
+
+## 19. T2: LibreOffice installed, and the offline conversion works; both checks failed on the version only; one deviation (26 Nov 2026)
+
+**Recorded from the P4.4 session's reading** of the three traces and of the owner's paste. The builder cross-checked the
+traces' result fields. The owner's words "T2 done" have not been given.
+
+| Trace | Time (+08) | Result | Why |
+|---|---|---|---|
+| `t2-verify_20261126T061525Z` | 14:15:25 | `REFUSED` | the image was "not found": block T2-1 ran before the download |
+| `t2-verify_20261126T062032Z` | 14:20:32 | `FAILED` | one line only: the version 26.2.7.3, expected 26.2.7 |
+| `t2-check_20261126T062134Z` | 14:21:34 | `FAILED` | the same line only |
+
+All three ran the reviewed helper `0ce6f9f3…`, and no JSON trace holds a home path.
+
+### 19.1 The sequence
+
+1. **14:15:25:** block T2-1 ran before the download and was refused ("not found"). Block T2-2, pasted next, **stopped at
+   its checksum line** ("FAILED open or read"): nothing was mounted or installed. The fail-closed revision (section 15)
+   worked as designed.
+2. The owner downloaded the image.
+3. **14:20:32:** block T2-1 again (section 19.2). `FAILED` on the version line only.
+4. **A deviation:** the owner then ran block T2-2 although T2-1 had said `FAILED`. Section 9 says "Anything else: stop, and
+   install nothing".
+   - T2-2 re-checked the image's checksum (`OK`), mounted it read-only, copied the app with `ditto`, and detached the image
+     ("disk4" ejected). `/Applications/LibreOffice.app` now exists.
+   - **The actual risk was nil.** The only failed check was the version label; the checksum (the root of trust: the
+     official SHA-256), the signature, the Team ID and the notarisation all passed.
+   - **The evidence** is the owner's paste, which the P4.4 session read.
+5. **14:21:34:** block T2-3 (section 19.3). `FAILED` on the same version line only.
+
+### 19.2 The download (`t2-verify_20261126T062032Z`)
+
+| Check | Recorded |
+|---|---|
+| The download's checksum | ok: `LibreOffice_26.2.7_MacOS_aarch64.dmg`, 297,813,809 bytes, SHA-256 `58601808…95ae`, the official value |
+| Mounted read-only | ok, hidden from Finder |
+| The contents | ok: `.DS_Store`, `.background`, `Applications`, `LICENSEs`, `LibreOffice.app`, `READMEs`; no other app or installer |
+| The version | **FAILED: 26.2.7.3, expected 26.2.7** (bundle `org.libreoffice.script`). The expectation was wrong (section 20) |
+| The code signature | ok: deep, strict |
+| The Team ID | ok: `7P5S3ZLCN7`, "Developer ID Application: The Document Foundation (7P5S3ZLCN7)". This confirms the 2020 value |
+| Gatekeeper | ok: accepted, "Notarized Developer ID" |
+| Detached | ok |
+
+### 19.3 The installed app and the conversion (`t2-check_20261126T062134Z`)
+
+| Check | Recorded |
+|---|---|
+| The version | **FAILED: 26.2.7.3, expected 26.2.7** (section 20) |
+| The code signature | ok |
+| The Team ID | ok: `7P5S3ZLCN7`. Authority chain: The Document Foundation, then the Developer ID Certification Authority, then Apple Root CA |
+| Gatekeeper | ok: accepted, "Notarized Developer ID" |
+| The download flag (quarantine) | set on the installed app |
+| The conversion, in the sandbox | ok: exit 0 after 8.2 s; the PDF written |
+| The PDF | ok: 1 page, A4, the expected text, fonts embedded (1); SHA-256 `c0d1091b…` |
+| Network attempts denied by the sandbox | **0** by the conversion process and 0 by other `soffice` processes (log query exit 0) |
+| The dedicated profile | 49 files under `t2/lo-profile-20261126T062134Z` (top level `.lock`, `cache`, `user`) |
+| New entries in `~/Library` | none. The P4.4 session also found no LibreOffice entry in `~/Library/Application Support` |
+
+### 19.4 What T2 shows
+
+- **The install:** LibreOffice 26.2.7 (bundle version 26.2.7.3) is installed from the official image. Before installing, it
+  passed the checksum, the signature, the Team ID 7P5S3ZLCN7 and the notarisation.
+- **Headless conversion works inside the deny-network sandbox P3,** with a dedicated profile, in 8.2 s. macOS logged no
+  denial, so **LibreOffice made no network attempt** during the conversion.
+- **The first headless start was not blocked,** with the download flag set, so section 4.5's contingency was not needed.
+- **No default LibreOffice profile was made** in `~/Library`. The side effects stayed in the build folder and
+  `/Applications`.
+- **Open:**
+  - the owner's "T2 done";
+  - a clean `PASSED` record: a re-run of block T2-3 with the corrected version, offered by the P4.4 session, its own
+    go-ahead.
+
+## 20. Correction: the expected version (appended; the blocks stay as they ran)
+
+- **What was wrong.** The expected version "26.2.7" was the builder's error. It appears in sections 4.1, 4.2 and 4.4 and in
+  blocks T2-1 and T2-3. The app's `CFBundleShortVersionString` and `CFBundleVersion` for the official 26.2.7 release are
+  both **26.2.7.3**, because LibreOffice's bundle carries the build number.
+- **Why 26.2.7.3 is the official release:** the image's SHA-256 equals the official 26.2.7 file's (`58601808…95ae`).
+- **The value to expect is `26.2.7.3`.** Blocks T2-1 and T2-3 are kept as they ran. A re-run of T2-3 passes
+  `--expect-version 26.2.7.3` in place of `26.2.7`, and nothing else changes. No checker changes.
+- **The lesson:** take an expected version from the published file itself, its `Info.plist`, not from the release's name.
 
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 

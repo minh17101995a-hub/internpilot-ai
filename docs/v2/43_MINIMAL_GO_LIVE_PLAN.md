@@ -239,6 +239,11 @@ section 3).
   the export unchanged; `~/.npm` untouched. Next: T2's own approval.
 - **T2 approved, 26 Nov 2026** (report 53, section 18): "Approve T2", about 14:14; the owner runs T2-0 to T2-3 as in
   report 53 (the blocks unchanged since `486d053`).
+- **T2, 26 Nov 2026** (report 53, sections 19 and 20): LibreOffice is installed from the official image (checksum,
+  signature, Team ID 7P5S3ZLCN7, notarisation all passed). The offline conversion works inside the deny-network sandbox:
+  8.2 s, 0 denials, a dedicated profile, nothing new in `~/Library`. Both checks failed on one line only, a wrong expected
+  version in report 53 (26.2.7.3 is the official 26.2.7 build), corrected. A deviation: the install ran after the failed
+  check. Open: the owner's "T2 done", and an offered re-run of T2-3 for a clean record. Next: the C2 v2 package.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -301,8 +306,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
    expected.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
-   **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: T1 and T2 **prepared** (report 53),
-   each its own approval; then C2 v2, the owner's postings file, and C2's own approval.
+   **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 installed** (report 53,
+   sections 17 and 19); then C2 v2, the owner's postings file, and C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
