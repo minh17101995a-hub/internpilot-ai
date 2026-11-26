@@ -177,6 +177,9 @@ section 3).
 - **V1 and V2 reviewed, 26 Nov 2026** (report 51, section 17): correct, and the V2 procedure sound. Three text
   clarifications and one known limitation; the helper, the blocks and the export unchanged. Next: the owner's board
   choice, then V2's own approval.
+- **V1 decided and V2 approved, 26 Nov 2026** (report 51, section 18): the owner chose `stripe` ("stripe
+  (recommended)", about 13:05) and approved V2 ("Approve V2", about 13:08). The owner runs blocks V2-1 and V2-2 as at
+  `07d9c14`; the P4.4 session reads the trace.
 
 ## 6. Item 4: relevance scoring and tailored CV generation
 
@@ -257,8 +260,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    report 47 section 3): no Git connection; deploys only by the owner's command. D3 and D4 **done** (26 Nov 2026,
    reports 49 section 15 and 50 section 16): the web app is live at `https://internpilot-web.vercel.app`, behind its
    sign-in.
-5. V1 and V2: the first board, then one supervised read-only run. **Prepared and reviewed** (26 Nov 2026,
-   report 51, section 17): the board to choose (recommended `stripe`), then V2's own approval.
+5. V1 and V2: the first board, then one supervised read-only run. Prepared and reviewed (report 51, section 17).
+   **V1 decided: `stripe`; V2 approved** (26 Nov 2026, report 51, section 18). The run is the owner's.
 6. C1 and C2: the screening profile, then one supervised daily run.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.

@@ -10,6 +10,8 @@
 - **Reviewed by the P4.4 session** the same day: correct, and the V2 procedure sound (section 17). Its notes 2 to 4 are
   clarified in sections 6.2, 8 and 10, as text only; note 1 is a known limitation (section 13). The helper, the blocks
   and the export are unchanged. The review approves nothing.
+- **Decided by the owner,** 26 Nov 2026: the board `stripe` (V1, about 13:05) and V2 approved (about 13:08). The owner runs
+  blocks V2-1 and V2-2 as at `07d9c14` (section 18).
 
 ## 1. Outcome
 
@@ -528,6 +530,23 @@ The review approves nothing.
 - both blocks;
 - the export (digest `edb5b33856b7ff1344203056944962cc991af0e839ff17c3023304684cda1092`);
 - the rehearsal result, and appendix A.
+
+## 18. The owner's decisions (26 Nov 2026)
+
+Both were given in the P4.4 session and relayed to the builder.
+
+| Gate | When | The owner's words | What it covers |
+|---|---|---|---|
+| V1, the board | about 13:05 | "stripe (recommended)" | the board `stripe`, as recommended in section 4.5 |
+| V2, the run | about 13:08 | "Approve V2" | the question was "Approve V2: one supervised read-only run on the stripe board?" |
+
+- **The commands:** the P4.4 session gives the owner blocks V2-1 and V2-2 exactly as in this report at `07d9c14`, with
+  `V2_BOARD='stripe=Stripe'`. The owner runs them in their own Terminal.
+- **The trace:** the P4.4 session reads the two `v2-discovery_*` files itself and relays the facts. A record of the run
+  follows in its own section, from those facts only.
+- **Unchanged for the run:** the helper (SHA-256 `8c48…c7df`), both blocks, and the export (digest `edb5…1092`). The
+  builder runs nothing and changes no block while V2 runs.
+- **The approval covers one run.** A second run, the EU check and any V3 board each need their own approval.
 
 ## Appendix A: `v2_discovery_run.py` (SHA-256 `8c4833659048cb7fa0dc47e528a1c9c745521e04a0df2ad1b9f960a0b4c3c7df`)
 
