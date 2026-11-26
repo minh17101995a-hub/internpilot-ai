@@ -223,6 +223,13 @@ section 3).
 - **C1 done, 26 Nov 2026** (report 52, section 18): the owner confirmed the settings as shown ("Confirm as shown",
   about 13:30). A new profile version, `2026-11-18.1+c1-20261126`, fingerprint `ff97e87b…5300`; the current file
   unchanged; no change asked for. Next, the owner's choice: CVs (the T1 and T2 install packages first) or screening only.
+- **T1 and T2, 26 Nov 2026:** prepared as report 53 at the owner's "CVs: prepare installs", for the P4.4 session's review.
+  Nothing downloaded, nothing installed.
+  - T1: `docx` 9.8.1 and its 22 dependencies, pinned from the root lock at `bcab860`, by one `npm ci` into
+    `build/p52-item4/node_modules` (scripts off, `registry.npmjs.org` only), then a checker.
+  - T2: LibreOffice 26.2.7 (recommended), its official SHA-256 checked before installing, with the signature, the Team ID
+    and Gatekeeper; after installing, one offline conversion inside a deny-network sandbox.
+  - C2 then needs a sandboxed run block and, recommended, a helper revision (v2) with its own review.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -285,8 +292,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
    expected.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
-   **C1 done** (26 Nov 2026, section 18: confirmed as shown). Next: CVs (T1 and T2 first) or screening only, the
-   owner's postings file, then C2's own approval.
+   **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: T1 and T2 **prepared** (report 53),
+   each its own approval; then C2 v2, the owner's postings file, and C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
