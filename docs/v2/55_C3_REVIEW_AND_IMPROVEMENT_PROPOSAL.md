@@ -1033,3 +1033,166 @@ env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_
 
 **What to check in the trace afterwards** (the P4.4 session): the result; `cv_actions` (expected: new 3, reused 1, plus a
 revision only with C3-2b); the bands; the seed folder unchanged; and section 13's checks.
+
+## 25. The owner's acceptance of C3 and the final inputs (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.** Earlier sections stay as written. No code changed, and nothing was run.
+
+### 25.1 The owner's words
+
+Received in the P4.4 session before 19:45 (+08). Quoted verbatim, with employers bracketed:
+- "I accept the C3 implementation and independent review package, including the final fix at commit `1ddfc18` and the
+  regression results of 1,269 passed, 35 skipped and zero failed."
+- **The composed blocks (4a):**
+  - "I approve the exact wording: 'Microsoft Office; Microsoft Excel (Intermediate)'."
+  - "I approve the nine composed Office skills blocks, conditional on verifying that each block differs from its
+    previously approved original only by this exact replacement."
+  - "If any block contains another change, do not approve that block automatically. Preserve the original blocks and
+    record the exact approval fingerprints."
+- **The pattern (4b):**
+  - "I approve the proposed pattern adjustment: `Microsoft(?! Office\b| Excel\b)|M365|MS Office`."
+  - The checks to make: the approved wording passes; unsupported Microsoft products stay blocked; advanced Excel, VBA,
+    macros and other unsupported capabilities stay blocked; all CV skills still require approved evidence.
+  - "Create registry version `2026-11-26.3` and preserve previous versions."
+- **[Posting 3]:** "I explicitly approve redrafting [posting 3]'s CV using the approved Office skills evidence. Preserve
+  version 1 and its evidence record." "Reuse [posting 6]'s existing CV if its content remains identical."
+- **The preview expected:** 3 new ([1], [5], [7]), 1 revised ([3] v2), 1 reused ([6]), 2 held ([2], [4]) and 1
+  ineligible ([8]).
+- "Keep [posting 1]'s internship duration as an open point to confirm before application."
+- **Operations:**
+  - "The intended CV generation limit is 10 per day, not simply 10 per execution. Please confirm whether the current cap
+    is cumulative across daily runs. If it is only per run, record cumulative daily enforcement as a requirement before
+    live automation. This does not block the next controlled offline run."
+  - "Defer the old LibreOffice settings cleanup unless it causes a functional or security issue."
+- **The next gate:**
+  - verify all final input fingerprints, and confirm the final preview;
+  - "Provide only the applicable reviewed execution blocks for the path with the resolutions file";
+  - report material changes.
+- "Do not execute the real run yet. No production access, external data transfer, application submissions, email
+  sending, GitHub push or deployment. My actual CV content review remains open."
+
+### 25.2 The verification and registry `2026-11-26.3` (the P4.4 session, 19:45 to 19:46)
+
+**Each of the 9 composed blocks was checked against its approved original:**
+- exactly one line differs, with the same label;
+- the original line contains "Excel (Intermediate)" exactly once, and the new line is that line with it replaced by the
+  approved wording;
+- the tags are the base's plus `tool:Microsoft Office`, and the sources are the base's plus the owner-confirmed source;
+- `lines_sha256` equals the fingerprint shown to the owner.
+
+All 9 passed, so all were approved.
+
+**Registry `2026-11-26.3`:** canonical hash `2624f47aea7815240469e2e45e5bb19e715ff3f22ef570c55c90a1f414f25b08`, file
+`8f05a0fe…`, mode 600, 74,074 bytes.
+- **The blocks:** the 9 are appended after every original, approved, each with its approval record (the owner, 2026-11-26,
+  `lines_sha256`).
+- **The pattern:** the forbidden pattern is replaced, as approved.
+- **The note:** one note records both approvals.
+- **Unchanged (checked):** the originals, statements, summaries, sources, layouts and every other pattern.
+- **Kept:** `2026-11-26.2`, byte-identical, as `evidence_registry.v2026-11-26.2.json`.
+
+**The pattern checks (4b):**
+- The approved wording and all 9 blocks' full text pass every pattern.
+- **Still blocked:** Microsoft Copilot, Teams, Power BI, Microsoft 365, Word, Azure, M365, MS Office, PowerPoint, Copilot
+  and VBA.
+- **"Macros" and "advanced Excel"** are not in A10's own list. They are refused at the evidence layer (the registry's
+  no-inference rule, section 14), and no approved entry contains them, so they cannot reach a CV.
+- **"Microsoft Office 365"** passes the narrowed pattern, but no approved entry contains it.
+- **Refused by validation:** a composed line changed without a new approval; "Excel (Advanced)"; an approved composed
+  block without an approval record; a statement backed only by the owner-confirmed source. These rules are section 14's.
+
+### 25.3 The owner's decision for posting 3
+
+The P4.4 session created `owner_resolutions.json` with the CLI from export `1ddfc18` at 19:46: mode 600, 616 bytes,
+SHA-256 `8f2d8fda…`.
+- Entry `res-0001`, kind `redraft_cv`, for posting 3's key and its snapshot `afc132f0…`.
+- The reason quotes the owner's approval; `decided_on` is 2026-11-26. The chain is valid.
+- The builder's names-only listing confirms that the file exists.
+
+### 25.4 The daily cap is cumulative per day (the owner's question)
+
+**How the code counts:**
+- every CV made, new or revised, increments `store.cv_made_on[local_date]` (`pipeline/run.py:593`). The local date is
+  Asia/Singapore (`cli/daily_run.py:101`);
+- the plan's budget is the cap minus that day's count (`pipeline/run.py:530`; `pipeline/policy.py:120`);
+- helper v3 seeds every run from the last completed run's state, so the count carries across chained runs;
+- C2's store records 2 for 26 Nov. So a run on 26 Nov has 8 left, and a run on 27 Nov has 10.
+- The builder checked these references in the final code.
+
+**A requirement before live automation:**
+- the count lives in the run's state file, so a run seeded from an older state, parallel runs, or another path that makes
+  CVs would not share it;
+- the 10-per-day cap must be enforced in the persistent store (the database), across every path that makes CVs;
+- it does not block the next controlled offline run.
+
+### 25.5 The final preview
+
+Made in memory by the P4.4 session, with the final code `1ddfc18`, profile `9ccdabd5…`, registry `.3` and the
+resolutions file. Positions only. It is exactly what the owner expected:
+
+| Posting | Result |
+|---|---|
+| 1 | **new** (medium band, 71.2) |
+| 5 | **new** (high band, 84.0) |
+| 7 | **new** (medium band, 79.0) |
+| 3 | **revised**, v1 to v2 ("approved Office evidence", `res-0001`); v1 and its record kept |
+| 6 | **reused** (v1) |
+| 2 | held (R-DEGREE) |
+| 4 | held (R-DEGREE, R-SKILL) |
+| 8 | ineligible (R-LOCATION) |
+
+- **CVs to make:** 4, within the 8 left that day.
+- **Posting 1's duration** (16 to 24 weeks, against the owner's six-month requirement) stays an open point before any
+  application. The run does not judge duration (section 14).
+
+### 25.6 The final inputs (19:47 +08)
+
+| Input | Fingerprint |
+|---|---|
+| Postings | `29d1f19d…` |
+| Profile file | `05476105…` (fingerprint `9ccdabd5…`) |
+| Registry | `8f05a0fe…` (version `2026-11-26.3`, canonical `2624f47a…`) |
+| History | `58b3bde5…` |
+| Owner resolutions | `8f2d8fda…` |
+| Seed | C2's `state.json` `fab32585…` and its 4 CV files, matching C2's trace |
+| Seed trace (file) | `6926c6f0…` |
+| Export | `1ddfc18`, digest `19f71e78…` (the builder recomputed it: 84 files) |
+| Helper v3 | `d67040b4…` (the builder checked it) |
+| Sandbox profile | `a0526421…` |
+
+- There is no `c3-daily` trace, and no second run folder; the builder's names-only listing agrees.
+- The LibreOffice cleanup is deferred, as the owner said.
+
+### 25.7 The applicable blocks: C3-1b and C3-2b, unchanged from section 24.5, NOT APPROVED to run
+
+These are the blocks for the path with the resolutions file. They name the registry and the resolutions file by name,
+and they pin the profile, the export and the helper. They are byte-identical to section 24.5's, and no other block
+applies.
+
+**Block C3-1b:**
+
+```zsh
+R=${HOME}/code/internpilot-ai
+H=${R}/build/p44-gate-d-tooling/build/p52-item4
+PY=${R}/agents/.venv/bin/python
+print -r -- "d67040b4b422678ac8bd0df346b2b9bce9fb9f03ed763c9dd9784e6aba9d66f8  ${H}/helper/c2_daily_run_v3.py" | shasum -a 256 -c
+print -r -- "a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085  ${H}/t2/c2-offline.sb" | shasum -a 256 -c
+ls -d ${R}/private/internpilot2/c2_postings.json ${R}/private/internpilot2/screening_profile.c3-20261126T112812Z.json ${R}/private/internpilot2/evidence_registry.json ${R}/private/internpilot2/c2_run/20261126T091811Z ${R}/private/internpilot2/live_evidence/c2-daily_20261126T091811Z.json /Applications/LibreOffice.app ${H}/node_modules/docx ${H}/1ddfc18 ${R}/private/internpilot2/owner_resolutions.json
+```
+
+**Block C3-2b:**
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v3.py --root ${R} --export ${H}/1ddfc18 --expect-digest 19f71e78e0a69d9cbb805c466dc0e9c8d80f58b84fcfd8db8029f8fb4e5aa6ca --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile screening_profile.c3-20261126T112812Z.json --expect-profile-sha 9ccdabd5b72711cf83d38059c5d382414d424f47da285d13541455edce207efb --postings c2_postings.json --seed-trace c2-daily_20261126T091811Z.json --resolutions owner_resolutions.json
+```
+
+**What to check in the trace afterwards** (the P4.4 session):
+- the result;
+- `cv_actions`: expected `{"new": 3, "revised": 1, "reused": 1}`;
+- the owner decision's outcome: "version 2 made (approved Office evidence)";
+- the bands;
+- the seed folder unchanged;
+- each CV's 19 check IDs;
+- section 13's checks.
+
+The owner's review of the CV content stays open, and the run is not approved.

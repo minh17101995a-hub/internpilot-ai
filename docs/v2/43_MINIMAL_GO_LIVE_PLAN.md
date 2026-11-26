@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 24). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 25). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -344,6 +344,18 @@ section 3).
   - The preview: postings 1, 5 and 7 new; 6 reused; 3 reused, then revised after the block's approval; 2 and 4 held;
     8 ineligible.
   - The final blocks are in report 55, section 24, NOT APPROVED.
+- **C3 accepted; final inputs approved, 26 Nov 2026** (report 55, section 25). Before 19:45, the owner accepted the
+  package and the fix `1ddfc18`, with its 1,269 passed and 0 failed.
+  - The owner approved the exact Office wording, the 9 composed blocks (each verified to differ from its original by
+    that one replacement only), and the narrowed A10 pattern.
+  - Registry `2026-11-26.3` was written, with `.2` kept. The resolutions file holds posting 3's redraft decision
+    (`res-0001`).
+  - The final preview is exactly as expected: new 3 (postings 1, 5 and 7), revised 1 (posting 3, v2), reused 1 (posting
+    6), held 2 (postings 2 and 4), ineligible 1 (posting 8). That is 4 CVs, within the 8 left for 26 Nov.
+  - The cap is cumulative per day in the run's state. A requirement before live automation: enforce the 10-per-day cap
+    in the database, across every path that makes CVs.
+  - The applicable blocks are C3-1b and C3-2b, NOT APPROVED to run. The LibreOffice cleanup is deferred. The owner's CV
+    content review stays open.
   - A revision of a CV under review is made only on the owner's `redraft_cv` decision (an owner override in the state
     machine, which the web app and migration 007 mirror). Posting 6 is reused; posting 3 is revised after the owner
     approves the composed block (report 55, section 23).
@@ -421,11 +433,13 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); **C2
    done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. **C2 closed**
    (section 26). **C3:** the owner's private review of the two CVs (open), and five improvement proposals (report 55),
-   **approved and implemented locally** (sections 12 to 24); the independent review, the private updates and a preview
+   **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section 25); the independent review, the private updates and a preview
    come next, then a separate approval of any run.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
-9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
+9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live
+   automation (report 55, section 25.4): enforce the 10-per-day CV cap in the database across every path that makes
+   CVs, not only in a run's state file.
 10. Separately, at any time: GitHub's default branch, the old branches, `main`, the P0 base commits, the env files'
     modes (644), the backups' retention, and the three GitHub apps' access to all repositories (report 45,
     section 8).
