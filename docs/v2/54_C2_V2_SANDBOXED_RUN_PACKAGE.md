@@ -1,0 +1,927 @@
+# 54 · C2 v2: the supervised daily run with CVs, inside the deny-network sandbox, the owner's package
+
+26 Nov 2026 · local branch `p44/gate-d-tooling` (not pushed) · prepared at the P4.4 session's request as the next step on
+the CV path the owner chose ("CVs: prepare installs"; T1 done, T2 installed: report 53, sections 17 and 19) ·
+**preparation only: nothing approved, nothing run on the owner's data.**
+- **No contact** with production, the job boards, GitHub or Vercel; nothing downloaded, installed or read from the web.
+- **Nothing new in the product.** C2 v2 is a revision of report 52's owner-run helper, outside the product, quoted in full
+  in appendix A and pinned by SHA-256.
+- **The rehearsal** used the repository's synthetic profile and registry with the real tools now on the Mac: the `docx`
+  library (T1) and LibreOffice (T2). **CVs were rendered for real, offline, inside the sandbox.**
+
+## 1. Outcome
+
+- **What C2 v2 adds to C2 v1:**
+  - the deny-network sandbox, which the run proves on itself;
+  - the denials macOS logged during the run;
+  - each CV's check IDs, IDs only;
+  - a dedicated LibreOffice profile inside the run folder;
+  - **the whole process group ended on the time limit or Ctrl-C** (note 3 of report 53's review);
+  - leftover processes swept.
+
+  Everything else is v1's: the checks before the run, the seed copy of V2's store, the counts-only trace, the limits.
+- **One design change from report 53, section 5.3, said plainly:**
+  - **Why:** inside the sandbox, `ps` cannot start (it is a setuid program) and `log` refuses ("Cannot run while
+    sandboxed"); both were tested.
+  - **So the helper has two parts:** an **outer** part, outside the sandbox, which checks, launches, times out, sweeps,
+    and reads macOS's log; and an **inner** part, which `sandbox-exec` starts inside the pinned profile.
+  - **The C2-2 block** therefore does not prefix `sandbox-exec`. It gives the helper the pinned profile, and the helper
+    proves the sandbox from inside it.
+- **A finding: macOS's log of sandbox denials is best-effort.**
+  - With both probe connections refused every time, the denials were logged in some runs and not in others.
+  - So the log cannot prove "no network attempt". The proof is the sandbox itself, which refuses either way, together with
+    the inner part's two probes, which show it is active in that run.
+  - The trace now gives the log's denials together with how many of the two known probe denials it caught.
+  - This also corrects one sentence of report 53, section 19.4 (report 53, section 21, appended).
+- **Rehearsed offline: 16 of 16 scenarios, 160 of 160 checks.**
+  - **Real CVs:** 3 rendered from synthetic data inside the sandbox, **each passing all 19 package checks**.
+  - **The time limit and Ctrl-C** ended the run's whole process group while the CVs were being made, with nothing left
+    running.
+  - **A permissive profile** was refused by the inner part's probes.
+- **The owner's next steps:**
+  - the postings file (step C2-0, the owner's own work, as report 52 says);
+  - C2's approval, with blocks C2-1 and C2-2 below.
+
+## 2. What changed from C2 v1 (report 52)
+
+| | C2 v1 (`c2_daily_run.py`, `bf029453…`) | C2 v2 (`c2_daily_run_v2.py`, `c8246b0a…`) |
+|---|---|---|
+| Network guard | a tripwire in the helper's process only | the same tripwire in the inner process, **plus the deny-network sandbox around the inner process and everything it starts** (Node, LibreOffice) |
+| Proof of the guard | none beyond the tripwire | **the inner part's two probes,** which must both be refused: a loopback TCP connection and the DNS daemon's socket. Otherwise it refuses to run |
+| The sandbox profile | | `--sandbox-profile` with `--expect-sandbox-sha` (`c2-offline.sb`, `a0526421…`, from report 53) |
+| Network evidence | tripwire count | the tripwire count; the denials macOS logged during the run (best-effort); how many of the 2 probe denials the log caught |
+| LibreOffice's profile | the default, under `~/Library` | **dedicated, inside the run folder** (`c2_run/<stamp>/lo-profile`), through `SOFFICE_BIN` with `-env:UserInstallation` |
+| Time limit, Ctrl-C | an alarm in the helper's own process; no process group, so a process that Node or LibreOffice started could outlive the run, and nothing checked for one | the inner part runs in its own process group: **SIGTERM to the whole group, then SIGKILL after 5 s**. Ctrl-C reaches only the outer part, which ends the group |
+| Leftovers | not checked | after the run, any process of this run (in its group, or naming its run folder) is ended and counted |
+| CV checks in the trace | each CV's result | each CV's result **and its check IDs with pass or fail** (A1-A11, B1-B8; B0 appears only when a file cannot be read). IDs only, never the detail, which can quote the CV |
+| Inputs, limits, V2's folder, seed, trace format | | unchanged |
+
+## 3. How C2 v2 works
+
+1. **Outer, before the run:** report 52, section 7's checks, plus the sandbox profile's SHA-256 (`a0526421…`) and
+   `/usr/bin/sandbox-exec` present.
+   - As in v1, the document tools are recorded by version, not checked: the rehearsal saw Node `v24.15.0`, `docx 9.8.1`
+     and LibreOffice `26.2.7.3`.
+   - A missing tool shows as "missing"; the daily run then makes no CV and says so (report 52, rehearsal C2-A).
+2. **Outer:** copies V2's `state.json` into the new run folder (checked by hash).
+3. **Outer:** starts `/usr/bin/sandbox-exec -f c2-offline.sb python -I -B c2_daily_run_v2.py --inner …` in a new session,
+   so in its own process group. `SOFFICE_BIN` names the dedicated profile in the run folder.
+4. **Inner, inside the sandbox:**
+   - checks the Python flags and the exact environment;
+   - **probes:** a TCP connection to `127.0.0.1:9` and a connection to `/private/var/run/mDNSResponder` must both fail
+     with a permission error. It prints the result at once, so even a stopped run keeps it, and refuses if either was not
+     denied;
+   - loads the daily run from the export (its origin checked) and installs v1's tripwire;
+   - runs `daily_run.main` with `--postings` and never `--greenhouse`;
+   - prints the daily run's own count lines, then one result line.
+5. **Outer, while waiting:** at the time limit, or on the owner's Ctrl-C, it ends the whole group (section 5).
+6. **Outer, after the run:**
+   - ends any leftover process of this run;
+   - reads macOS's log for the run's window;
+   - compares V2's folder with V2's trace again;
+   - counts the store, the run report and the files, the hashes, and each CV's check IDs;
+   - writes the trace.
+
+## 4. The sandbox: proof, evidence, limits
+
+- **The profile:** `build/p52-item4/t2/c2-offline.sb`, reviewed in report 53, section 5.2. It denies outgoing IP, incoming
+  and binding IP, and the DNS daemon's socket. It keeps local Unix sockets, which LibreOffice needs.
+- **The proof, per run:** the inner part's two probes are refused with a permission error, or the run does not start.
+  Rehearsal F ran the helper with a permissive profile, `(version 1)(allow default)`: the TCP probe got "connection
+  refused" instead of a permission error, the DNS daemon's socket connected, and the run was refused.
+- **T2 is the evidence that LibreOffice works under it:** a real conversion in the sandbox in 8.2 s (report 53, section 19).
+  The rehearsal here rendered real CVs under it.
+- **macOS's log is best-effort.**
+  - In isolated tests, the two probe denials were logged sometimes twice, sometimes not at all, with both connections
+    refused each time.
+  - In the rehearsal, scenario A's log caught 0 of the 2.
+  - So "denials logged: 0" means none were logged, not that none happened. Any attempt is still refused by the sandbox.
+  - The trace says how many of the 2 probe denials the log caught: a gauge of that run's log.
+- **Limits:**
+  - `sandbox-exec` is deprecated by Apple, though present and working on macOS 27.0.1;
+  - the outer part runs outside the sandbox, because it must run `ps` and `log`. It contacts nothing: it starts the inner
+    part, signals processes, reads the log and writes files.
+
+## 5. The process group and leftovers (report 53's review, note 3)
+
+- **Why it works:** the inner part starts in a new session, so it leads a process group that its children (Node,
+  LibreOffice) join. The owner's Ctrl-C goes to the Terminal's foreground group, the outer part only. The outer part then
+  ends the inner group in an orderly way.
+- **Ending:** SIGTERM to the whole group. The leader is reaped each round, so a zombie does not count; macOS answers a
+  group check that holds only a zombie with a permission error, which the rehearsal found and the helper now handles.
+  SIGKILL follows if a living member remains after 5 s.
+- **The sweep:** after any run, completed or not, `ps` lists processes still in the group, or naming the run folder, which
+  LibreOffice's dedicated-profile path makes unique. They are ended and counted.
+- **Rehearsal:** with a 4 s limit (D) and Ctrl-C at 4.5 s (E), the group was signalled after the first of the three CVs
+  was finished, and afterwards no process naming the run folder was alive.
+
+## 6. The CVs' checks in the trace
+
+- **What the trace takes:** for each CV, from its private `.record.json`: the CV's short hash, version and check result,
+  and each check's ID with pass or fail. For example `CV 32fe1df36043 v1: QA passed; 19 checks; failed: none`.
+- **The checks:**
+  - **Group A (A1-A11):** content against the registry;
+  - **Group B (B1-B8):** the PDF text equal to the DOCX text, one A4 page inside the margins, one column, 10 pt with
+    fonts embedded and text selectable, no overlap, the headings in order, no hyphen split, real bullets and tabs;
+  - **B0** (files readable) appears only for a file that cannot be read.
+- **Never in the trace:** the check details, which can quote the CV, and the CV file names, which hold the candidate's
+  name.
+
+## 7. LibreOffice's dedicated profile
+
+- **The setting:** the inner part's `SOFFICE_BIN` is `…/soffice -env:UserInstallation=file://<run folder>/lo-profile`.
+  This is LibreOffice's documented option, and the renderer splits `SOFFICE_BIN` into the program and its options.
+- **The result:** the profile, 49 files in the rehearsal, lives and dies with the run folder; moving the folder to the
+  Trash reverts it. The rehearsal found **nothing new in `~/Library`**, as T2 did.
+
+## 8. The trace
+
+`private/internpilot2/live_evidence/c2-daily_<stamp>.txt` and `.json`.
+- **It holds everything from v1** (report 52, section 7), plus:
+  - the sandbox profile's hash;
+  - the inner part's probe results;
+  - the tripwire count;
+  - the denials logged for the run, with their targets, and the probe gauge;
+  - the process-group and leftover counts;
+  - LibreOffice's profile file count;
+  - each CV's check IDs.
+- **It never holds** posting text, a title, an employer, the candidate's name, a CV file name or a check's detail. The
+  home folder becomes `~` in both files.
+
+## 9. Stop rules
+
+| | Rule | Result | Rehearsal |
+|---|---|---|---|
+| 1 | **Any check before the run fails** (v1's list, report 52, section 7): the Python flags; the exact environment, with both switches off; the limits only lowered; the export's digest; the code's and the builder's origin; the settings; the profile and its fingerprint; the inputs; the postings; V2's folder against V2's trace; the run folder new; no database driver. Also the sandbox profile's SHA-256 | `REFUSED`, exit 2; nothing copied | G, R01-R09 |
+| 2 | **The inner part's probes are not both refused** (no sandbox, or a permissive one) | `REFUSED`, exit 2; the daily run never starts; the run folder holds only the seed copy | F |
+| 3 | **A network attempt in the inner Python process** (the tripwire) | `STOPPED`, exit 3 | report 52, C2-E (same code) |
+| 4 | **30 minutes** | the whole group ended; `STOPPED` | D (lowered to 4 s) |
+| 5 | **Ctrl-C** | the whole group ended; `STOPPED` | E |
+| 6 | **V2's folder changed during the run** | `FAILED` | (as v1) |
+
+## 10. The owner's commands (for C2's own, later approval; none run)
+
+**Step C2-0: the postings file** is the owner's own work, exactly as in report 52, section 10:
+`private/internpilot2/c2_postings.json`, 1 to 20 postings, each with an official `https` link and the description pasted.
+
+**Block C2-1: check the helper, the profile and the inputs.** Offline. It names no user and no secret.
+
+```zsh
+R=${HOME}/code/internpilot-ai
+H=${R}/build/p44-gate-d-tooling/build/p52-item4
+PY=${R}/agents/.venv/bin/python
+print -r -- "c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6  ${H}/helper/c2_daily_run_v2.py" | shasum -a 256 -c
+print -r -- "a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085  ${H}/t2/c2-offline.sb" | shasum -a 256 -c
+ls -d ${R}/private/internpilot2/c2_postings.json ${R}/private/internpilot2/discovery_v2/20261126T045524Z ${R}/private/internpilot2/live_evidence /Applications/LibreOffice.app ${H}/node_modules/docx
+```
+
+Expected: two `OK` lines, then the five names. Anything else: stop.
+
+**Block C2-2: the run.** Local only, in the same window. It names C1's confirmed profile version and fingerprint (report
+52, section 18).
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v2.py --root ${R} --export ${H}/bcab860 --expect-digest a772de79a954f2acb9acbeec487baebda8a9856acc243647c368ac9fa96efbd8 --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile screening_profile.c1-20261126T053005Z.json --expect-profile-sha ff97e87b3793cf714c6ccb11a4def4dd812790b0702e30f367fde1fad0235300 --postings c2_postings.json
+```
+
+**What the owner sees:**
+- the check lines, including the tools by version;
+- the seed copy, and START;
+- END, with the sandbox probes "denied";
+- the daily run's counts, including `applications submitted 0; employer forms opened 0; employer messages 0; real emails 0`;
+- the network, process and file lines;
+- one line per CV with its check result;
+- `RESULT: COMPLETED`.
+
+**Exit codes:** 0 completed; 3 stopped; 2 refused; 1 failed.
+
+## 11. Offline rehearsal
+
+Each scenario ran the helper unchanged in a fresh process with the exact environment.
+- **The inputs:**
+  - a synthetic private folder: the repository's synthetic profile and registry, and an empty history;
+  - a V2-style seed store made by the real daily run (12 postings, 4 with text) and a V2-style trace;
+  - 5 synthetic owner postings with text: 3 continuing seed records and 2 new.
+- **The real material:** the reviewed export in `build/p52-item4` (so `docx` resolves from T1's folder), the pinned
+  sandbox profile, and the installed LibreOffice.
+
+| Scenario | Exit | Result |
+|---|---|---|
+| A: real CVs, cap 3 | 0 | completed, the sandboxed part in 8.4 s: **3 CVs rendered, each passing 19 of 19 checks**; probes denied; tripwire 0; denials logged 0; no leftover; LibreOffice profile 49 files in the run folder; nothing new in `~/Library` |
+| B: real CVs, cap 1 | 0 | completed: 1 CV, 19 of 19 |
+| C: cap 0 | 0 | completed: no CV; LibreOffice not started |
+| D: time limit 4 s, while the CVs were being made | 3 | stopped after the first of three CVs: the group signalled; no process of the run left; the sandbox proof kept |
+| E: Ctrl-C at 4.5 s | 3 | stopped, the same |
+| F: a permissive sandbox profile, `(allow default)` only | 2 | refused by the inner part: the TCP probe "not denied (connection refused)", the DNS daemon's socket "connected"; the run folder held only the seed copy |
+| G: the sandbox profile not as pinned | 2 | refused before anything ran |
+| R01-R09: a switch on; a credential variable; a wrong digest; a posting without a description; V2's folder differing; the CV cap raised; the run folder existing; not isolated; no evidence folder | 2 | refused |
+
+**Every scenario also checked:**
+- the exit code and the result;
+- one text and one JSON trace (none without the evidence folder);
+- no synthetic fact, posting text, employer, candidate name or home path in either trace;
+- V2's folder unchanged;
+- writes only to the run folder and the trace;
+- nothing new in `~/Library`.
+
+**For each completed run, also:**
+- the sandbox proved;
+- no denial logged for the run;
+- no process left;
+- the safeguards all 0;
+- one PDF, one DOCX and one record per CV;
+- each CV's 19 check IDs.
+
+**For each stopped run, also:**
+- the group signalled;
+- nothing of the run alive afterwards;
+- the sandbox proof kept.
+
+**Result: 16 of 16 scenarios, 160 of 160 checks,** on the final helper, whose traces record its SHA-256 `c8246b0a…`. The
+export stayed clean.
+
+**Found and fixed by the rehearsal** (the first run passed 11 of 16):
+- **Ending a group whose leader had died raised a permission error:** a zombie-only group, on macOS. The helper now reaps
+  the leader and decides with `ps`.
+- **The probe denials were missing from macOS's log,** so the denial count became best-effort, with a gauge (section 4).
+- **The harness expected 20 check IDs;** a readable CV has 19, because B0 appears only for an unreadable file.
+- **A stopped run lost its sandbox proof;** the inner part now prints the probes at once.
+
+**Not covered:** the owner's real profile, registry and postings, and so the real CVs' content. Only C2 shows those, and
+only the owner sees them.
+
+## 12. The blocks, checked offline
+
+| Check | Result |
+|---|---|
+| `zsh -n` on both blocks | both parse |
+| The owner-block rules | no `!` or `#`; every variable braced; no user name, no secret |
+| C2-1's two checksum lines, run for real | `…/c2_daily_run_v2.py: OK` and `…/c2-offline.sb: OK` |
+| C2-1's listing, run for real (names only) | V2's folder, `live_evidence`, `/Applications/LibreOffice.app` and `node_modules/docx` exist. `c2_postings.json` does not exist yet: it is the owner's step C2-0 |
+| C2-2 with a stand-in interpreter (a Python file that prints what it receives, started directly) | exactly the ten names, with the values above; the arguments as designed, including the sandbox profile and its SHA-256, and C1's profile version and fingerprint |
+
+## 13. What to check after C2 (the first real CVs)
+
+| Who | Checks | Where |
+|---|---|---|
+| The P4.4 session | the result; the document tools' versions (`docx 9.8.1`, LibreOffice `26.2.7.3`); the sandbox probes "denied"; tripwire 0; the denials logged (expected 0) and the probe gauge; no leftover process; V2's folder unchanged; the profile's fingerprint is C1's; the postings counted; CVs at most 3, one PDF, DOCX and record each; **each CV's check result and failed check IDs**; the safeguards all 0; messages written, none sent; LibreOffice's profile only in the run folder; nothing new in `~/Library`; no database driver | the C2 trace |
+| The owner, privately | the review queue; each CV's PDF (one A4 page, selectable, reads right); each CV's record beside it | the run folder |
+| A tracked record | counts, results, check IDs and hashes; never a CV's content | a later report |
+
+## 14. Risks
+
+| Risk | Mitigation |
+|---|---|
+| The real registry's CVs fail a check that the synthetic ones passed | That is a result, not harm: the CV is kept, never announced, and its failed check IDs are in the trace; the owner reads the details privately |
+| The weights still uncalibrated | C1 confirmed them as shown; C2's scores on the owner's own postings are the first calibration evidence (C3) |
+| macOS's log misses denials | The sandbox refuses regardless; the probes prove it active per run; the gauge shows the log's completeness |
+| `sandbox-exec` disappears in a later macOS | The inner part's probes would then fail, and the run would be refused, not run unprotected |
+| LibreOffice leaves a process behind | The group end and the sweep, both rehearsed |
+| A new helper version (612 lines) | Quoted in full; 16 scenarios with real tools; pinned by SHA-256, which each trace records |
+
+## 15. Open items
+
+- T2's close: the owner's "T2 done", and the offered re-run of T2-3 with `--expect-version 26.2.7.3` (report 53,
+  sections 19.4 and 20).
+- C2's own approval, after the owner's postings file exists.
+- C3, the owner's review of the packages (report 52, section 8).
+- Recording the owner's decisions locally (overrides, reviews) remains development, or item 5 once the daily run's
+  results reach the database (report 52, section 14).
+
+## 16. Files, commands and evidence of this preparation
+
+- **Changed:**
+  - this report;
+  - report 53 (section 21 appended: the denial log is best-effort, so section 19.4's sentence is corrected);
+  - `docs/v2/43_MINIMAL_GO_LIVE_PLAN.md` (section 6 status);
+  - `docs/v2/README.md`.
+  - No product code.
+- **Outside git:**
+  - `build/p52-item4/helper/c2_daily_run_v2.py` (SHA-256 `c8246b0a…0ed6`);
+  - the notes folder `p54-c2v2/`: the helper, `rehearse_c2v2.py`, `SHA256SUMS`, the log, the results and five example
+    traces.
+- **Commands run, all offline:**
+  - the sandbox tests: `sandbox-exec` passes the environment unchanged; `ps` and `log` cannot run inside; signalling a
+    sandboxed group works; the log's catch of the probe denials varies;
+  - `ruff` on the helper (clean);
+  - the rehearsal: first 11 of 16 scenarios; after the fixes 16 of 16 (158 checks); then, with the early probe print and
+    its added check for each stopped run, 16 of 16 and 160 of 160;
+  - the block checks (section 12).
+  - LibreOffice and Node were run only on synthetic data, offline, inside the sandbox.
+
+## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
+
+```python
+#!/usr/bin/env python3
+"""C2 v2 (docs/v2/54): one supervised daily run, all local, with CVs, inside a deny-network sandbox.
+
+Owner-run, in the owner's own Terminal, under `env -i` with the run's settings only (both live-read switches OFF). One
+file, two parts:
+
+  outer (the default)  checks before the run, as C2 v1 (report 52), plus the pinned sandbox profile; copies V2's
+                       `state.json` into a new run folder; starts the inner part inside the sandbox
+                       (`/usr/bin/sandbox-exec -f <profile>`) in its own process group; enforces the time limit and
+                       Ctrl-C by ending that whole group; afterwards ends any leftover process of this run, counts the
+                       sandbox's network denials for the run from macOS's log, and records each CV's check IDs. These
+                       steps need `ps` and `log`, which cannot run inside the sandbox, so they stay outside it.
+  inner (`--inner`)    inside the sandbox: proves the sandbox is active (a loopback connection and the DNS daemon's
+                       socket must both be refused), installs C2 v1's tripwire, and calls the daily run's documented
+                       entry `internpilot.cli.daily_run.main(argv, root)` with `--postings`, never `--greenhouse`.
+                       LibreOffice gets a dedicated profile inside the run folder through `SOFFICE_BIN`.
+
+The trace (counts, IDs and hashes; no posting text, title, employer, candidate name or CV file name) goes to
+private/internpilot2/live_evidence/. Exit codes: 0 completed, 1 failed, 2 refused before the run, 3 stopped.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import io
+import json
+import os
+import plistlib
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+SOFFICE = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+DNS_SOCKET = "/private/var/run/mDNSResponder"
+ENV_EXPECTED = {
+    "WORKER_MODE": "dry_run",
+    "ENABLE_REAL_JOB_FETCH": "false",
+    "SUBMISSION_MODE": "disabled",
+    "DAILY_APPLICATION_LIMIT": "0",
+    "MODEL_CALLS_ENABLED": "false",
+    "EMAIL_DELIVERY_MODE": "disabled",
+    "SOFFICE_BIN": SOFFICE,
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+}
+ENV_PLAIN = {"HOME", "LC_ALL"}
+INPUTS = ("evidence_registry.json", "history_manifest.json")
+V2_FILES = ("state.json", "run_report_2026-11-26.json", "review_queue_2026-11-26.md")
+MAX_POSTINGS, MAX_CV, MAX_SECONDS, GRACE = 20, 3, 1800, 5
+DB_MODULES = {"psycopg", "psycopg2", "psycopg_pool", "asyncpg", "supabase", "postgrest"}
+PROBE_TARGETS = ("remote:*:9", DNS_SOCKET)
+
+
+class Refused(Exception):
+    pass
+
+
+class StopRun(BaseException):
+    """A network attempt in the inner part. BaseException, so no handler inside the run swallows it."""
+
+
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _sha_file(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def export_digest(export: Path) -> tuple[str, int]:
+    """SHA-256 over every file of the export (sorted relative path, NUL, file SHA-256, newline); as in reports 51-53."""
+    rels = []
+    for p in export.rglob("*"):
+        if p.is_symlink():
+            raise Refused("the export contains a symbolic link")
+        if p.is_file():
+            rels.append(p.relative_to(export).as_posix())
+    h = hashlib.sha256()
+    for rel in sorted(rels):
+        h.update(rel.encode() + b"\0" + _sha_file(export / rel).encode() + b"\n")
+    return h.hexdigest(), len(rels)
+
+
+def env_check(soffice_bin: str) -> None:
+    names, want = set(os.environ), ENV_PLAIN | set(ENV_EXPECTED)
+    if names != want:
+        raise Refused("environment names differ: extra " + (", ".join(sorted(names - want)) or "none")
+                      + "; missing " + (", ".join(sorted(want - names)) or "none") + " (values not shown)")
+    expected = {**ENV_EXPECTED, "SOFFICE_BIN": soffice_bin}
+    wrong = sorted(k for k, v in expected.items() if os.environ.get(k) != v)
+    if wrong:
+        raise Refused("environment values differ for " + ", ".join(wrong))
+
+
+# ------------------------------------------------------------------------------------------------------------ inner
+def inner_main(argv: list[str]) -> int:
+    """Inside the sandbox. Prints the daily run's own lines (prefixed) and one final `INNER {json}` line."""
+    ap = argparse.ArgumentParser()
+    for n in ("root", "export", "profile", "postings", "state-dir", "max-cv"):
+        ap.add_argument("--" + n, required=True)
+    a = ap.parse_args(argv)
+    res: dict[str, Any] = {"verdict": "", "reason": "", "probes": {}, "tripwire_attempts": 0, "daily_run_exit_code": None}
+    run_dir = Path(a.state_dir).resolve()
+    attempts: list[str] = []
+    out = io.StringIO()
+    try:
+        if not (sys.flags.isolated and sys.dont_write_bytecode):
+            raise Refused("the inner part must run with python -I -B")
+        env_check(f"{SOFFICE} -env:UserInstallation=file://{run_dir}/lo-profile")
+        for label, fn in (("ip", lambda: socket.create_connection(("127.0.0.1", 9), timeout=2)),
+                          ("dns_daemon", lambda: socket.socket(socket.AF_UNIX).connect(DNS_SOCKET))):
+            try:
+                fn()
+                res["probes"][label] = "connected"
+            except PermissionError:
+                res["probes"][label] = "denied"
+            except OSError as e:
+                res["probes"][label] = f"not denied ({type(e).__name__})"
+        sys.__stdout__.write("PROBES " + json.dumps(res["probes"]) + "\n")      # early, so a stopped run keeps it
+        sys.__stdout__.flush()
+        if res["probes"] != {"ip": "denied", "dns_daemon": "denied"}:
+            raise Refused("not inside the deny-network sandbox: " + json.dumps(res["probes"]))
+        src = Path(a.export).resolve() / "agents" / "src"
+        sys.path.insert(0, str(src))
+        import internpilot.cli.daily_run as dr  # noqa: E402
+        if src not in Path(str(dr.__file__)).resolve().parents:
+            raise Refused("the daily run was not loaded from the export")
+
+        def refuse(*_a: Any, **_k: Any) -> Any:
+            attempts.append(_now())
+            raise StopRun("a network connection was attempted")
+
+        socket.socket.connect = refuse  # type: ignore[method-assign]
+        socket.socket.connect_ex = refuse  # type: ignore[method-assign]
+        socket.create_connection = refuse  # type: ignore[assignment]
+        socket.getaddrinfo = refuse  # type: ignore[assignment]
+        inputs = Path(a.root).resolve() / "private" / "internpilot2"
+        argv2 = ["--postings", a.postings, "--profile", a.profile, "--registry", str(inputs / INPUTS[0]),
+                 "--history", str(inputs / INPUTS[1]), "--state-dir", str(run_dir), "--max-cv", a.max_cv]
+        try:
+            with contextlib.redirect_stdout(out):
+                code = dr.main(argv2, root=Path(a.root).resolve())
+            res["daily_run_exit_code"] = code
+            res["verdict"], res["reason"] = ("COMPLETED", "") if code == 0 else ("FAILED", f"the daily run returned {code}")
+        except StopRun as e:
+            res["verdict"], res["reason"] = "STOPPED", str(e)
+        except SystemExit as e:
+            res["verdict"], res["reason"] = "FAILED", f"the daily run exited with {e.code}"
+        except Exception as e:  # noqa: BLE001  (recorded, not hidden)
+            res["verdict"], res["reason"] = "FAILED", f"{type(e).__name__}: {str(e)[:200]}"
+    except Refused as e:
+        res["verdict"], res["reason"] = "REFUSED", str(e)
+    finally:
+        res["tripwire_attempts"] = len(attempts)
+        for ln in out.getvalue().splitlines():
+            sys.__stdout__.write("| " + ln + "\n")
+        sys.__stdout__.write("INNER " + json.dumps(res) + "\n")
+        sys.__stdout__.flush()
+    return {"COMPLETED": 0, "REFUSED": 2, "STOPPED": 3}.get(res["verdict"], 1)
+
+
+# ------------------------------------------------------------------------------------------------------------ outer
+class Trace:
+    """Append-only text trace, flushed line by line; the terminal shows the same lines. The home folder becomes ~."""
+
+    def __init__(self, path: Path, home: str) -> None:
+        self.home = home
+        self._f = open(path, "x", encoding="utf-8")  # noqa: SIM115  (kept open line by line; "x" never overwrites)
+
+    def red(self, text: str) -> str:
+        return text.replace(self.home, "~") if self.home else text
+
+    def line(self, text: str) -> None:
+        text = self.red(text)
+        self._f.write(text + "\n")
+        self._f.flush()
+        os.fsync(self._f.fileno())
+        sys.__stdout__.write(text + "\n")
+        sys.__stdout__.flush()
+
+    def close(self) -> None:
+        self._f.close()
+
+
+def tools(builder: Path) -> dict[str, Any]:
+    """Names and versions only, as C2 v1."""
+    out: dict[str, Any] = {"node": None, "docx": None, "libreoffice": None}
+    node = shutil.which("node")
+    if node:
+        r = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=30, check=False)
+        out["node"] = r.stdout.strip() or None
+        if builder.is_file():
+            js = ("const path=require('path'),fs=require('fs');let d=path.dirname(require.resolve('docx'));"
+                  "for(let i=0;i<8;i++){const f=path.join(d,'package.json');if(fs.existsSync(f)){const j=JSON.parse("
+                  "fs.readFileSync(f,'utf8'));if(j.name==='docx'){process.stdout.write(String(j.version));break}}d=path.dirname(d)}")
+            r = subprocess.run([node, "-e", js], cwd=builder.parent, capture_output=True, text=True, timeout=30, check=False)
+            out["docx"] = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+    plist = Path(SOFFICE).parents[1] / "Info.plist"
+    if Path(SOFFICE).is_file() and plist.is_file():
+        with open(plist, "rb") as f:
+            out["libreoffice"] = str(plistlib.load(f).get("CFBundleShortVersionString") or "present")
+    return out
+
+
+def preflight(a: argparse.Namespace, root: Path, trace: Trace, data: dict[str, Any]) -> dict[str, Any]:
+    def ok(name: str, detail: str) -> None:
+        data["checks"].append({"check": name, "result": "ok", "detail": detail})
+        trace.line(f"check {name}: ok ({detail})")
+
+    if not (sys.flags.isolated and sys.dont_write_bytecode and sys.version_info >= (3, 12)):
+        raise Refused("run with python -I -B (isolated, no bytecode files), Python 3.12 or later")
+    ok("python", f"{sys.version.split()[0]}, isolated, no bytecode files")
+    env_check(SOFFICE)
+    ok("environment", f"exactly {len(ENV_PLAIN) + len(ENV_EXPECTED)} names; both live-read switches off; " +
+       ", ".join(f"{k}={v}" for k, v in ENV_EXPECTED.items() if k not in ("PATH", "SOFFICE_BIN")))
+    if not (1 <= a.max_postings <= MAX_POSTINGS and 0 <= a.max_cv <= MAX_CV and 1 <= a.max_seconds <= MAX_SECONDS):
+        raise Refused(f"the limits may only be lowered (postings 1-{MAX_POSTINGS}, CVs 0-{MAX_CV}, seconds 1-{MAX_SECONDS})")
+    sb = Path(a.sandbox_profile).resolve()
+    if not (Path(SANDBOX_EXEC).is_file() and sb.is_file() and _sha_file(sb) == a.expect_sandbox_sha):
+        raise Refused("the sandbox profile is not the reviewed one, or sandbox-exec is missing")
+    ok("sandbox profile", f"{sb.name}, sha256 {a.expect_sandbox_sha[:12]}…; the inner part proves it is active")
+
+    export = Path(a.export).resolve()
+    if not (export / "agents" / "src" / "internpilot" / "cli" / "daily_run.py").is_file():
+        raise Refused("the export folder does not hold agents/src/internpilot")
+    digest, nfiles = export_digest(export)
+    data["export"] = {"digest": digest, "files": nfiles}
+    if digest != a.expect_digest:
+        raise Refused(f"the export digest is {digest}, not the reviewed one")
+    ok("export", f"digest {digest}, {nfiles} files")
+    src = export / "agents" / "src"
+    sys.path.insert(0, str(src))
+    import internpilot  # noqa: E402  (loaded from the export, checked next)
+    import internpilot.cli.daily_run as dr
+    import internpilot.config as config
+    import internpilot.cv.render as render
+    import internpilot.privacy as privacy
+    import internpilot.screening.profile as prof
+    for mod in (internpilot, dr, config, render, privacy, prof):
+        if src not in Path(str(mod.__file__)).resolve().parents:
+            raise Refused(f"{mod.__name__} was not loaded from the export")
+    builder = render.builder_path() if (export / "packages" / "cv-builder" / "build_cv.js").is_file() else None
+    if builder is None or export not in builder.resolve().parents:
+        raise Refused("the CV builder is not the export's own packages/cv-builder/build_cv.js")
+    ok("code origin", "internpilot, the daily run and the CV builder from the export")
+
+    s = config.Settings()
+    try:
+        s.assert_development_policy()
+    except RuntimeError as e:
+        raise Refused(str(e)) from e
+    creds = (s.SUPABASE_DATABASE_URL, s.SUPABASE_URL, s.SUPABASE_SECRET_KEY, s.ANTHROPIC_API_KEY)
+    if s.live_reads_allowed or s.WORKER_MODE != "dry_run" or s.ENABLE_REAL_JOB_FETCH or s.MODEL_CALLS_ENABLED \
+            or s.EMAIL_DELIVERY_MODE != "disabled" or any(c is not None for c in creds):
+        raise Refused("the worker settings are not the reviewed ones")
+    ok("settings", "live reads off (both switches); SUBMISSION_MODE disabled; DAILY_APPLICATION_LIMIT 0; model calls off; "
+                   "email disabled; credentials unset 4/4")
+
+    inputs = root / "private" / "internpilot2"
+
+    def private_file(name: str) -> Path:
+        try:
+            path = privacy.private_path(inputs / name, root / "private", must_exist=True)
+        except privacy.PrivatePathError as e:
+            raise Refused(str(e)) from e
+        if path.parent != inputs.resolve():
+            raise Refused(f"{Path(name).name} must be directly in private/internpilot2/")
+        return path
+
+    profile_path = private_file(a.profile)
+    try:
+        profile = prof.load_profile(profile_path)
+    except prof.ProfileError as e:
+        raise Refused(str(e)) from e
+    data["profile"] = {"file": profile_path.name, "version": profile.profile_version, "sha256": profile.sha256()}
+    if a.expect_profile_sha and profile.sha256() != a.expect_profile_sha:
+        raise Refused("the profile fingerprint differs from --expect-profile-sha")
+    ok("profile", f"{profile_path.name}, version {profile.profile_version}, fingerprint {profile.sha256()}")
+    for n in INPUTS:
+        private_file(n)
+    postings_path = private_file(a.postings)
+    try:
+        postings = dr.load_postings(postings_path)
+    except Exception as e:  # noqa: BLE001  (the error type only; the content is private)
+        raise Refused(f"the postings file could not be read ({type(e).__name__})") from e
+    no_https = sum(1 for p in postings if not str(p.url).startswith("https://"))
+    no_text = sum(1 for p in postings if not (p.description or "").strip())
+    data["postings"] = {"file": postings_path.name, "count": len(postings), "without_https_link": no_https,
+                        "without_description": no_text, "file_sha256": _sha_file(postings_path)}
+    if not 1 <= len(postings) <= a.max_postings or no_https or no_text:
+        raise Refused(f"the postings file needs 1-{a.max_postings} postings, each with an https link and a description "
+                      f"(found {len(postings)}; {no_https} without https; {no_text} without a description)")
+    ok("postings", f"{len(postings)} owner-picked, each with an https link and a description; inputs 3/3 present")
+
+    evidence = inputs / "live_evidence"
+    try:
+        v2 = json.loads((evidence / a.v2_trace).read_text(encoding="utf-8"))
+        want_sha = v2["outputs"]["sha256"]
+        v2_dir = inputs / "discovery_v2" / v2["stamp"]
+    except (OSError, ValueError, KeyError) as e:
+        raise Refused("V2's trace could not be read for its file hashes") from e
+    if v2.get("verdict") != "COMPLETED" or set(want_sha) != set(V2_FILES):
+        raise Refused("V2's trace does not record a completed run with its three files")
+    got = {f: _sha_file(v2_dir / f) if (v2_dir / f).is_file() else None for f in V2_FILES}
+    if got != want_sha:
+        raise Refused("V2's run folder differs from V2's trace; nothing is copied")
+    data["v2"] = {"trace": a.v2_trace, "folder": f"discovery_v2/{v2['stamp']}", "sha256_before": got}
+    ok("V2 folder", f"3/3 files match V2's trace (discovery_v2/{v2['stamp']}); it is only read")
+
+    run_dir = inputs / "c2_run" / data["stamp"]
+    try:
+        privacy.private_path(run_dir, root / "private")
+    except privacy.PrivatePathError as e:
+        raise Refused(str(e)) from e
+    if run_dir.exists():
+        raise Refused("the run folder already exists")
+    ok("run folder", f"new: private/internpilot2/c2_run/{data['stamp']}")
+
+    t = tools(builder)
+    data["tools"] = t
+    ok("document tools", f"node {t['node'] or 'missing'}; docx {t['docx'] or 'missing'}; "
+       f"LibreOffice {t['libreoffice'] or 'missing'} (with a dedicated profile in the run folder)")
+    loaded = sorted(m for m in sys.modules if m.split(".")[0] in DB_MODULES)
+    if loaded:
+        raise Refused("a database module is loaded: " + ", ".join(loaded))
+    ok("database", "no database driver loaded; no database credential in the environment")
+    return {"dr": dr, "inputs": inputs, "run_dir": run_dir, "v2_dir": v2_dir, "want_sha": want_sha, "sb": sb,
+            "postings": postings_path, "profile": profile_path, "export": export}
+
+
+def group_alive(pgid: int) -> bool:
+    """True while a living (not zombie) process is in the group. On macOS, signal 0 to a group holding only a zombie
+    raises PermissionError, so `ps` decides."""
+    r = subprocess.run(["/bin/ps", "-A", "-o", "pid=,pgid=,stat="], capture_output=True, text=True, check=False)
+    for ln in r.stdout.splitlines():
+        parts = ln.split()
+        if len(parts) == 3 and parts[1] == str(pgid) and not parts[2].startswith("Z"):
+            return True
+    return False
+
+
+def end_group(proc: subprocess.Popen) -> int:
+    """SIGTERM to the run's whole process group, then SIGKILL after the grace period (the inner part, Node and
+    LibreOffice alike). Returns 1 if the group was signalled, 0 if nothing was left to signal."""
+    pgid = proc.pid
+    proc.poll()
+    if not group_alive(pgid):
+        return 0
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGTERM)
+    deadline = time.monotonic() + GRACE
+    while time.monotonic() < deadline:
+        proc.poll()                      # reap the leader, so a zombie does not count as alive
+        if not group_alive(pgid):
+            return 1
+        time.sleep(0.1)
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGKILL)
+    proc.poll()
+    return 1
+
+
+def leftovers(run_dir: Path, pgid: int) -> list[int]:
+    """Processes of this run still alive: in the inner process group, or naming this run's folder (LibreOffice's
+    dedicated profile path) on their command line."""
+    r = subprocess.run(["/bin/ps", "-A", "-o", "pid=,pgid=,command="], capture_output=True, text=True, check=False)
+    found = []
+    for ln in r.stdout.splitlines():
+        parts = ln.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and int(parts[0]) != os.getpid():
+            pid, grp, cmd = int(parts[0]), parts[1], parts[2]
+            if grp == str(pgid) or (str(run_dir) in cmd and "/bin/ps" not in cmd):
+                found.append(pid)
+    return found
+
+
+def denials(start: str, end: str, inner_pid: int) -> dict[str, Any]:
+    r = subprocess.run(["/usr/bin/log", "show", "--start", start, "--end", end, "--style", "compact", "--predicate",
+                        'eventMessage CONTAINS "deny(1) network"'], capture_output=True, text=True, timeout=300, check=False)
+    probes, run = [], []
+    for x in r.stdout.splitlines():
+        m = re.search(r"deny\(1\) (network-\S+) (\S+)", x)
+        if not m:
+            continue
+        target = m.group(2)
+        if f"({inner_pid})" in x and target in PROBE_TARGETS:
+            probes.append(target)
+        elif f"({inner_pid})" in x or re.search(r"\b(soffice|node)\(\d+\)", x):
+            run.append(f"{m.group(1)} {target}")
+    return {"query_exit": r.returncode, "probes_logged": len(probes), "log_complete": len(probes) == len(PROBE_TARGETS),
+            "by_this_run": len(run), "targets": sorted(set(run))}
+
+
+def after_run(ctx: dict[str, Any], data: dict[str, Any]) -> None:
+    run_dir, dr = ctx["run_dir"], ctx["dr"]
+    data["v2"]["sha256_after"] = {f: _sha_file(ctx["v2_dir"] / f) if (ctx["v2_dir"] / f).is_file() else None for f in V2_FILES}
+    data["v2"]["unchanged"] = data["v2"]["sha256_after"] == ctx["want_sha"]
+    info: dict[str, Any] = {"run_folder_created": run_dir.is_dir()}
+    if run_dir.is_dir():
+        files = sorted(p.relative_to(run_dir).as_posix() for p in run_dir.rglob("*") if p.is_file())
+        cv = [f for f in files if f.startswith("cv/")]
+        info.update(files=len([f for f in files if not f.startswith("lo-profile/")]),
+                    lo_profile_files=sum(1 for f in files if f.startswith("lo-profile/")),
+                    outbox_eml=sum(1 for f in files if f.startswith("outbox/") and f.endswith(".eml")),
+                    temp_files=sum(1 for f in files if Path(f).name.startswith(".state_")),
+                    cv_files={"pdf": sum(f.endswith(".pdf") for f in cv), "docx": sum(f.endswith(".docx") for f in cv),
+                              "record": sum(f.endswith(".record.json") for f in cv),
+                              "other": sum(not f.endswith((".pdf", ".docx", ".record.json")) for f in cv)},
+                    cv_sha256=sorted(_sha_file(run_dir / f) for f in cv if f.endswith((".pdf", ".docx"))))
+        checks = []
+        for f in cv:
+            if f.endswith(".record.json"):
+                rec = json.loads((run_dir / f).read_text(encoding="utf-8"))
+                checks.append({"cv_sha256": str(rec.get("cv_sha256"))[:12], "version": rec.get("version"),
+                               "qa_status": rec.get("qa_status"),
+                               "checks": {c["id"]: bool(c["ok"]) for c in (rec.get("qa_report") or {}).get("checks", [])}})
+        info["cv_checks"] = sorted(checks, key=lambda c: c["cv_sha256"])
+        named = [f for f in files if f == "state.json" or re.fullmatch(r"(run_report_[0-9-]+\.json|review_queue_[0-9-]+\.md)", f)]
+        info["sha256"] = {f: _sha_file(run_dir / f) for f in named}
+        if (run_dir / "state.json").is_file():
+            st = dr.Store.load(run_dir / "state.json")
+            opps = list(st.opportunities.values())
+            info["store"] = {"opportunities": len(opps), "states": dict(sorted(Counter(o.state for o in opps).items())),
+                             "with_description": sum(1 for o in opps
+                                                     if o.snapshots and o.snapshots[-1].get("description_sha256")),
+                             "cv_versions": sum(len(o.resume_versions) for o in opps), "cv_owed": sum(
+                                 1 for o in opps if o.auto_tailor_pending and not o.resume_versions), "events": len(st.events)}
+        reports = sorted(run_dir.glob("run_report_*.json"))
+        if reports:
+            rr = json.loads(reports[-1].read_text(encoding="utf-8"))
+            notes = rr.get("notifications") or []
+            info["run_report"] = {
+                **{k: rr.get(k) for k in ("seen", "new", "changed", "unchanged", "closed", "evaluated", "auto_tailor_planned",
+                                          "events_added")},
+                "by_state": rr.get("by_state"),
+                "cv_packages": [{"version": p.get("version"), "qa_status": p.get("qa_status"),
+                                 "cv_sha256": str(p.get("cv_sha256"))[:12]} for p in rr.get("packages") or []],
+                "messages_written_as_files_not_sent": dict(Counter(str(n.get("kind")) for n in notes if n.get("sent_now"))),
+                "warnings": len(rr.get("warnings") or []),
+                "tools_missing_warning": any("document tools are not available" in str(w) for w in rr.get("warnings") or []),
+                "safeguards": rr.get("safeguards"),
+            }
+    data["outputs"] = info
+    data["database"] = {"driver_loaded": sorted(m for m in sys.modules if m.split(".")[0] in DB_MODULES)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--inner"]:
+        return inner_main(argv[1:])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", required=True, help="repository folder whose private/ holds the inputs")
+    ap.add_argument("--export", required=True, help="the reviewed export (agents/src and packages/cv-builder)")
+    ap.add_argument("--expect-digest", required=True, help="the export digest named in report 54")
+    ap.add_argument("--sandbox-profile", required=True, help="the deny-network profile (build/p52-item4/t2/c2-offline.sb)")
+    ap.add_argument("--expect-sandbox-sha", required=True, help="its SHA-256 named in report 54")
+    ap.add_argument("--profile", required=True, help="a profile file name in private/internpilot2/ (C1's new version)")
+    ap.add_argument("--expect-profile-sha", help="the confirmed profile's fingerprint from C1's trace")
+    ap.add_argument("--postings", required=True, help="the owner's postings file name in private/internpilot2/")
+    ap.add_argument("--v2-trace", default="v2-discovery_20261126T045524Z.json", help="V2's JSON trace in live_evidence/")
+    ap.add_argument("--max-postings", type=int, default=MAX_POSTINGS, help="may only be lowered")
+    ap.add_argument("--max-cv", type=int, default=MAX_CV, help="may only be lowered")
+    ap.add_argument("--max-seconds", type=int, default=MAX_SECONDS, help="may only be lowered")
+    a = ap.parse_args(argv)
+    root = Path(a.root).resolve()
+    evidence = root / "private" / "internpilot2" / "live_evidence"
+    if not evidence.is_dir():
+        print("REFUSED: private/internpilot2/live_evidence/ was not found under --root; nothing was run")
+        return 2
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    trace = Trace(evidence / f"c2-daily_{stamp}.txt", os.environ.get("HOME", ""))
+    data: dict[str, Any] = {"trace_version": 2, "stamp": stamp, "checks": [],
+                            "helper_sha256": _sha_file(Path(__file__).resolve())}
+    trace.line(f"C2 v2 supervised daily run (report 54), trace c2-daily_{stamp}")
+    trace.line(f"helper sha256 {data['helper_sha256']}")
+    verdict, why, ctx, proc = "", "", None, None
+    try:
+        try:
+            ctx = preflight(a, root, trace, data)
+        except Refused as e:
+            verdict, why = "REFUSED", str(e)
+            trace.line("REFUSED before the run: " + why)
+            return 2
+        run_dir = ctx["run_dir"]
+        run_dir.mkdir(parents=True)
+        shutil.copyfile(ctx["v2_dir"] / "state.json", run_dir / "state.json")
+        if _sha_file(run_dir / "state.json") != ctx["want_sha"]["state.json"]:
+            raise Refused("the seed copy does not match V2's state.json")
+        trace.line("seed: V2's state.json copied into the new folder (V2's folder only read)")
+        inner_env = {**os.environ, "SOFFICE_BIN": f"{SOFFICE} -env:UserInstallation=file://{run_dir}/lo-profile"}
+        cmd = [SANDBOX_EXEC, "-f", str(ctx["sb"]), sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--inner",
+               "--root", str(root), "--export", str(ctx["export"]), "--profile", str(ctx["profile"]),
+               "--postings", str(ctx["postings"]), "--state-dir", str(run_dir), "--max-cv", str(a.max_cv)]
+        data["daily_run_options"] = ["--postings", "--profile", "--registry", "--history", "--state-dir", f"--max-cv {a.max_cv}"]
+        start_local = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        started = time.monotonic()
+        data["started_at"] = _now()
+        trace.line(f"START {data['started_at']}: the daily run inside the sandbox, local only, at most {a.max_cv} CVs, "
+                   f"{a.max_seconds} s limit; Ctrl-C stops it")
+        proc = subprocess.Popen(cmd, env=inner_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                start_new_session=True)
+        signalled = 0
+        try:
+            out, err = proc.communicate(timeout=a.max_seconds)
+        except subprocess.TimeoutExpired:
+            verdict, why = "STOPPED", f"time limit of {a.max_seconds} s reached"
+            signalled = end_group(proc)
+            out, err = proc.communicate()
+        except KeyboardInterrupt:
+            verdict, why = "STOPPED", "Ctrl-C by the owner"
+            signalled = end_group(proc)
+            out, err = proc.communicate()
+        data["ended_at"], data["seconds"] = _now(), round(time.monotonic() - started, 1)
+        rest = leftovers(run_dir, proc.pid)
+        for pid in rest:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGTERM)
+        time.sleep(GRACE if rest else 0)
+        still = leftovers(run_dir, proc.pid)
+        for pid in still:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+        data["processes"] = {"group_signalled": signalled, "leftovers_found": len(rest), "leftovers_killed": len(still)}
+        time.sleep(2)
+        end_local = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        inner, lines, early = {}, [], {}
+        for ln in (out or "").splitlines():
+            if ln.startswith("INNER "):
+                with contextlib.suppress(ValueError):
+                    inner = json.loads(ln[6:])
+            elif ln.startswith("PROBES "):
+                with contextlib.suppress(ValueError):
+                    early = json.loads(ln[7:])
+            elif ln.startswith("| "):
+                lines.append(trace.red(ln[2:]))
+        if early and not inner.get("probes"):
+            inner["probes"] = early
+        data["inner"] = inner
+        data["inner_pid"] = proc.pid
+        data["daily_run_output"] = lines
+        data["stderr_lines"] = len((err or "").splitlines())
+        trace.line(f"END {data['ended_at']} after {data['seconds']} s; inner exit code {proc.returncode}; "
+                   f"sandbox probes {inner.get('probes') or 'not reached'}")
+        for ln in lines:
+            trace.line("  | " + ln)
+        if not verdict:
+            iv = inner.get("verdict")
+            if iv in ("COMPLETED", "STOPPED", "REFUSED"):
+                verdict, why = iv, inner.get("reason") or "no stop rule fired"
+            else:
+                verdict, why = "FAILED", inner.get("reason") or f"the inner part exited with {proc.returncode}"
+        den = denials(start_local, end_local, proc.pid)
+        data["network_denials"] = den
+        after_run(ctx, data)
+        if not data["v2"]["unchanged"]:
+            verdict, why = "FAILED", "V2's run folder changed during the run"
+        o = data["outputs"]
+        trace.line(f"network: tripwire attempts {inner.get('tripwire_attempts', 0)}; sandbox probes "
+                   f"{inner.get('probes') or 'not reached'}; denials logged for this run {den['by_this_run']} (targets "
+                   f"{', '.join(den['targets']) or 'none'}); macOS's log is best-effort: the 2 probe denials were logged "
+                   f"{den['probes_logged']} of 2 (log query exit {den['query_exit']})")
+        trace.line(f"processes: group signalled {signalled}; leftovers found {len(rest)}, killed {len(still)}")
+        trace.line(f"V2 folder unchanged: {data['v2']['unchanged']} (3 files compared with V2's trace)")
+        trace.line(f"run folder created: {o['run_folder_created']}")
+        for key in ("store", "run_report"):
+            if key in o:
+                trace.line(f"{key}: " + json.dumps(o[key], sort_keys=True))
+        if o.get("run_folder_created"):
+            trace.line(f"files {o['files']} (plus {o['lo_profile_files']} in LibreOffice's dedicated profile); outbox messages "
+                       f"{o['outbox_eml']} (written, not sent); CV files {o['cv_files']}; temporary files {o['temp_files']}")
+            for c in o["cv_checks"]:
+                failed = sorted(k for k, v in c["checks"].items() if not v)
+                trace.line(f"CV {c['cv_sha256']} v{c['version']}: QA {c['qa_status']}; {len(c['checks'])} checks; "
+                           f"failed: {', '.join(failed) or 'none'}")
+            for f, h in o["sha256"].items():
+                trace.line(f"sha256 {f} {h}")
+            for h in o["cv_sha256"]:
+                trace.line(f"sha256 cv file {h}")
+        trace.line(f"database: driver loaded {data['database']['driver_loaded'] or 'none'}")
+        return {"COMPLETED": 0, "STOPPED": 3, "REFUSED": 2}.get(verdict, 1)
+    except KeyboardInterrupt:
+        verdict, why = "STOPPED", "Ctrl-C by the owner"
+        if proc is not None:
+            end_group(proc)
+        return 3
+    except Exception as e:  # noqa: BLE001  (recorded, not hidden)
+        verdict, why = "FAILED", f"{type(e).__name__}: {trace.red(str(e))[:200]}"
+        if proc is not None:
+            end_group(proc)
+        return 1
+    finally:
+        data["verdict"], data["reason"] = verdict, why
+        trace.line(f"RESULT: {verdict}: {why}")
+        body = json.dumps(data, indent=1, sort_keys=True, default=str)
+        with open(evidence / f"c2-daily_{stamp}.json", "x", encoding="utf-8") as f:
+            f.write(trace.red(body))
+        trace.line(f"trace files: private/internpilot2/live_evidence/c2-daily_{stamp}.txt and .json")
+        trace.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```

@@ -785,6 +785,22 @@ All three ran the reviewed helper `0ce6f9f3…`, and no JSON trace holds a home 
   `--expect-version 26.2.7.3` in place of `26.2.7`, and nothing else changes. No checker changes.
 - **The lesson:** take an expected version from the published file itself, its `Info.plist`, not from the release's name.
 
+## 21. Correction: what the denial log shows (appended; section 19 stays as written)
+
+- **What was over-stated.** Section 19.4 says that because macOS logged no denial, "LibreOffice made no network attempt"
+  during the conversion. The log cannot show that.
+- **Why:** preparing C2 v2 showed that macOS's log of sandbox denials is best-effort (report 54, section 4).
+  - In tests where both probe connections were refused every time, the two denials were logged sometimes twice and
+    sometimes not at all.
+  - C2 v2's rehearsal run A logged 0 of the 2.
+- **What T2 does show is unchanged:**
+  - the conversion worked inside the deny-network sandbox P3;
+  - no denial was logged. The "0" in section 19.3's table means none were logged, not that none happened;
+  - any attempt would have been refused by the sandbox either way. So the result stands: LibreOffice converts offline
+    inside P3.
+- **For later runs:** C2 v2 proves the sandbox is active in each run with two probes. Its trace gives the log's denials
+  together with how many of the two known probe denials the log caught.
+
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 
 ```python

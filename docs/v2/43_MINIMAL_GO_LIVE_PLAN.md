@@ -244,6 +244,12 @@ section 3).
   8.2 s, 0 denials, a dedicated profile, nothing new in `~/Library`. Both checks failed on one line only, a wrong expected
   version in report 53 (26.2.7.3 is the official 26.2.7 build), corrected. A deviation: the install ran after the failed
   check. Open: the owner's "T2 done", and an offered re-run of T2-3 for a clean record. Next: the C2 v2 package.
+  "0 denials" means none were logged: macOS's log of sandbox denials is best-effort (report 53, section 21, appended).
+- **C2 v2, 26 Nov 2026:** prepared as report 54 for the P4.4 session's review. The daily run with CVs runs inside the
+  deny-network sandbox and proves it with two probes. The whole process group is ended on the time limit or Ctrl-C.
+  LibreOffice uses a dedicated profile in the run folder, and each CV's check IDs go in the trace. The helper is quoted
+  in full and pinned. Rehearsed offline with real rendering: 16 of 16 scenarios, 3 synthetic CVs passing 19 of 19 checks
+  each. Next: the owner's postings file (C2-0) and C2's own approval.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -307,7 +313,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    expected.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 installed** (report 53,
-   sections 17 and 19); then C2 v2, the owner's postings file, and C2's own approval.
+   sections 17 and 19); **C2 v2 prepared** (report 54), for the P4.4 session's review; then the owner's postings file
+   and C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
