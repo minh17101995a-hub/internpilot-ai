@@ -38,6 +38,7 @@ _HEAD_REQUIRED = re.compile(
     r"|what\s+you(?:'ll|’ll|\s+will)?\s+need|who\s+you\s+are|about\s+you|what\s+we(?:'re|’re|\s+are)\s+looking\s+for"
     r"|who\s+(?:are\s+)?we(?:'re|’re|\s+are)?\s+looking\s+for|what\s+we\s+look\s+for|(?:the\s+)?ideal\s+candidate"
     r"|must[-\s]haves?|skills?(?:\s+(?:required|and\s+(?:experience|abilities|qualifications)))?|knowledge(?:\s+and\s+skills)?"
+    r"|(?:key\s+)?skills?\s+(?:(?:needed|required)\s+)?for\s+success"
     r"|you\s+(?:have|are|should\s+have|bring)|what\s+you\s+bring|eligibility(?:\s+criteria)?|who\s+(?:can|should|may)\s+apply)\W*$",
     re.IGNORECASE,
 )
@@ -67,6 +68,12 @@ _ADDRESSED = re.compile(r"\b(?:you|your|interns?|internships?|candidates?|applic
                         r"|looking\s+for|join\s+(?:our|the)|must|require\w*|ideal)\b", re.IGNORECASE)
 _STARTS_WE = re.compile(r"^\W*(?:we|our)\b", re.IGNORECASE)
 HEADING_MAX = 60
+# a list marker at the start of a line ("- ", "• ", "* ", "– ", "· "): formatting, not words (report 55, finding 3)
+LIST_MARKER = re.compile(r"^(?:[-•–*·▪●◦‣]\s+)+")
+
+
+def strip_marker(text: str) -> str:
+    return LIST_MARKER.sub("", text.strip())
 
 
 @dataclass(frozen=True)
@@ -112,7 +119,7 @@ def iter_statements(description: str | None, employer: str | None = None) -> Ite
     """Clauses of the description in order, each with its section. Deterministic."""
     section: Section = "none"
     for raw in (description or "").splitlines():
-        line = raw.strip()
+        line = strip_marker(raw)
         if not line:
             continue
         opened = heading_section(line)

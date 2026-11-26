@@ -13,7 +13,7 @@ from __future__ import annotations
 import calendar
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal
 
@@ -25,13 +25,14 @@ from internpilot.eligibility.posting import (
     parse_window,
 )
 from internpilot.eligibility.roles import classify_role
-from internpilot.eligibility.skills import mention_level
+from internpilot.eligibility.skills import IMPERATIVE_START, mention_level
 from internpilot.screening.statements import (
     clip,
     has_mandatory_cue,
     is_negated,
     is_preferred,
     iter_statements,
+    strip_marker,
 )
 
 Outcome = Literal["pass", "fail", "unknown"]
@@ -178,10 +179,14 @@ class SkillNeed:
     recorded_not_held: bool
     excerpt: str
     note: str = ""
+    group: str = ""          # an OR group ("one or more of: A, B"): met when any member is on the verified record
 
     def as_dict(self) -> dict[str, object]:
-        return {"skill": self.skill, "strength": self.strength, "met": self.met,
-                "recorded_not_held": self.recorded_not_held, "excerpt": self.excerpt, "note": self.note}
+        out: dict[str, object] = {"skill": self.skill, "strength": self.strength, "met": self.met,
+                                  "recorded_not_held": self.recorded_not_held, "excerpt": self.excerpt, "note": self.note}
+        if self.group:
+            out["group"] = self.group
+        return out
 
 
 def _ym(d: date) -> YM:
@@ -307,18 +312,53 @@ _LEARN_ALTERNATIVE = re.compile(
 )
 
 
+# report 55, finding 3: using LLM tools is tool use; building, training, prototyping or deploying with models is
+# development. A bare "LLM(s)" mention is tool use only when a usage cue comes before it and no development cue does;
+# otherwise it stays development, as before.
+LLM_DEV_KEY, GENAI_KEY = "LLM development / prompt engineering", "Generative AI tools"
+_LLM_BARE = re.compile(r"\bllms?\b|\blarge\s+language\s+models?\b", re.IGNORECASE)
+_LLM_USE = re.compile(r"\b(?:use\s+of|using|uses?|hands[-\s]on\s+(?:use|experience)|familiar(?:ity)?\s+with"
+                      r"|experience\s+(?:with|using|in\s+using)|comfortable\s+(?:with|using)|leverag\w*|working\s+with)\b",
+                      re.IGNORECASE)
+_LLM_DEV = re.compile(r"\b(?:build\w*|develop\w*|train\w*|fine[-\s]?tun\w*|deploy\w*|prompt\s+engineer\w*|retrieval[-\s]augmented"
+                      r"|rag|architect\w*|implement\w*|prototyp\w*|engineer\w*|evaluat\w*\s+(?:llms?|models?))\b", re.IGNORECASE)
+# report 55, finding 4: alternatives after a requirement ("familiarity with one or more of: A, B, C") form one group
+_ALT_CUE = re.compile(r"\b(?:one\s+or\s+more\s+of|at\s+least\s+one\s+of|any\s+(?:one\s+)?of|either)\b", re.IGNORECASE)
+
+
+def _llm_use(text: str, start: int) -> bool:
+    """True when a usage cue and no development cue come before a bare LLM mention in its statement."""
+    before = text[:start]
+    return bool(_LLM_USE.search(before)) and not _LLM_DEV.search(before)
+
+
+def _mentions(text: str) -> list[tuple[str, re.Match[str]]]:
+    """(skill key, first match) for every technical skill the statement names, with LLM tool use re-keyed."""
+    out: list[tuple[str, re.Match[str]]] = []
+    for skill, aliases in TECHNICAL.items():
+        m = next((x for a in aliases if (x := re.search(a, text, re.IGNORECASE))), None)
+        if m is None:
+            continue
+        if skill == LLM_DEV_KEY and _LLM_BARE.fullmatch(m.group(0)) and _llm_use(text, m.start()):
+            skill = GENAI_KEY
+        out.append((skill, m))
+    return out
+
+
 def technical_needs(title: str, description: str | None, c: CandidateConstraints,
                     employer: str | None = None) -> tuple[SkillNeed, ...]:
-    """Every tool or technical skill the posting names, with how strongly it asks and whether the record meets it."""
+    """Every tool or technical skill the posting names, with how strongly it asks and whether the record meets it.
+
+    A responsibility (an imperative bullet or a duty in a responsibilities section) never makes a skill mandatory; a
+    statement under a requirements heading still does. Alternatives after a requirement form one group (finding 4)."""
     rank = {"mandatory": 0, "expected": 1, "example": 2, "preferred": 3}
     best: dict[str, SkillNeed] = {}
     for st in iter_statements(description, employer):
         if st.section == "about" or is_negated(st.text):
             continue
-        for skill, aliases in TECHNICAL.items():
-            m = next((x for a in aliases if (x := re.search(a, st.text, re.IGNORECASE))), None)
-            if m is None:
-                continue
+        duty = st.section == "responsibility" or (st.section != "required" and bool(IMPERATIVE_START.search(strip_marker(st.text))))
+        found: list[tuple[re.Match[str], SkillNeed]] = []
+        for skill, m in _mentions(st.text):
             level = mention_level(st.text, m.start())[0]
             strength: SkillStrength
             if is_preferred(st) or level == "preferred":
@@ -331,6 +371,8 @@ def technical_needs(title: str, description: str | None, c: CandidateConstraints
                 continue  # context ("our stack is ..."), not something asked of the candidate
             else:
                 strength = "expected"
+            if strength == "mandatory" and duty:
+                strength = "expected"   # a duty of the role, not a qualification asked of the candidate
             if strength in ("mandatory", "expected") and _LEARN_ALTERNATIVE.search(st.text):
                 strength = "preferred"  # "basic SQL or a clear willingness to learn": the posting accepts either
             met, note = skill in c.verified_skills, ""
@@ -338,26 +380,59 @@ def technical_needs(title: str, description: str | None, c: CandidateConstraints
                 have = c.skill_levels.get(skill)
                 if have is not None and _LEVEL_RANK.get(have, 0) < _LEVEL_RANK["advanced"]:
                     met, note = False, f"the posting asks for an advanced level; your record shows {have}"
-            need = SkillNeed(skill, strength, met, skill in c.not_held_skills, st.excerpt, note)
-            cur = best.get(skill)
-            if cur is None or rank[strength] < rank[cur.strength]:
-                best[skill] = need
+            found.append((m, SkillNeed(skill, strength, met, skill in c.not_held_skills, st.excerpt, note)))
+        for need in _grouped(st.text, found):
+            cur = best.get(need.skill)
+            if cur is None or rank[need.strength] < rank[cur.strength]:
+                best[need.skill] = need
     return tuple(best[k] for k in TECHNICAL if k in best)
 
 
+def _grouped(text: str, found: list[tuple[re.Match[str], SkillNeed]]) -> list[SkillNeed]:
+    """Apply an OR group: the skills named after an alternatives cue are one requirement. Met when any member is on the
+    verified record (the others become alternatives, as examples); otherwise every member stays required, in one group."""
+    alt = _ALT_CUE.search(text)
+    if alt is None:
+        return [n for _, n in found]
+    members = [n for m, n in found if m.start() >= alt.end() and n.strength in ("mandatory", "expected")]
+    names = list(dict.fromkeys(n.skill for n in members))
+    if len(names) < 2:
+        return [n for _, n in found]
+    label = "one of: " + ", ".join(names)
+    any_met = any(n.met for n in members)
+    out: list[SkillNeed] = []
+    for _, n in found:
+        if n not in members:
+            out.append(n)
+        elif any_met and not n.met:
+            out.append(replace(n, strength="example", group=label,
+                               note="an alternative in a group your verified record already meets"))
+        else:
+            out.append(replace(n, group=label))
+    return out
+
+
 def skill_check(needs: tuple[SkillNeed, ...]) -> Check:
+    """Mandatory skills against the verified record. An OR group counts once: met when any member is met."""
     name, cid = "Mandatory technical skills", "R-SKILL"
     mandatory = [n for n in needs if n.strength == "mandatory"]
-    gaps = [n for n in mandatory if not n.met]
     if not mandatory:
         return Check(cid, name, "pass", False, "the posting names no mandatory tool or technical skill")
-    if not gaps:
+    groups: dict[str, list[SkillNeed]] = {}
+    for n in mandatory:
+        if n.group:
+            groups.setdefault(n.group, []).append(n)
+    single = [n for n in mandatory if not n.group and not n.met]
+    open_groups = [(g, ns) for g, ns in groups.items() if not any(x.met for x in ns)]
+    if not single and not open_groups:
         return Check(cid, name, "pass", False,
-                     "mandatory in the posting and on your verified record: " + ", ".join(n.skill for n in mandatory))
+                     "mandatory in the posting and on your verified record: " + ", ".join(n.skill for n in mandatory if n.met))
     parts = [n.skill + (" (recorded as not held)" if n.recorded_not_held else f" ({n.note})" if n.note else " (not on your record)")
-             for n in gaps]
+             for n in single]
+    parts += [f"{g} (none on your record)" for g, _ in open_groups]
+    first = single[0] if single else open_groups[0][1][0]
     return Check(cid, name, "unknown", True, "mandatory in the posting and not met by your verified record: " + ", ".join(parts),
-                 gaps[0].excerpt, "Decide whether to apply; nothing is added to a CV unless you verify the skill")
+                 first.excerpt, "Decide whether to apply; nothing is added to a CV unless you verify the skill")
 
 
 def statement_checks(description: str | None, c: CandidateConstraints) -> tuple[Check, ...]:

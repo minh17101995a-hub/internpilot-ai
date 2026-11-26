@@ -63,14 +63,17 @@ VOCABULARY: dict[str, tuple[str, ...]] = {
     "Figma / design tools": (r"\bfigma\b", r"\bsketch\s+app\b"),
 }
 
-REQUIRED_CUES = re.compile(r"\b(require[sd]?|requirements?|must|need(s|ed)?|should\s+have|proficien\w*|experience\s+(?:\w+\s+){0,2}?(?:with|in|using)|"
+# "need" counts only as a verb ("you need", "needs to", "is needed"): the noun ("business needs") asks nothing of the
+# candidate (report 55, finding 3)
+REQUIRED_CUES = re.compile(r"\b(require[sd]?|requirements?|must|(?:you|candidates?|applicants?|interns?|we|will|would|must|should|do|does|did|also)\s+need(?:s|ed)?|"
+                           r"(?:you|we)(?:'ll|’ll)\s+need|need(?:s|ed)?\s+to|needed|should\s+have|proficien\w*|experience\s+(?:\w+\s+){0,2}?(?:with|in|using)|"
                            r"experience\s+(?:coding|programming|writing|building|working|developing)|familiar(ity)?\s+with|knowledge\s+of|qualifications?|you\s+have|"
                            r"strong\s+\w+\s+skills|skills?\s+in|degree\s+in|comfortable\s+(?:with|using)|ability\s+to\s+(?:code|program|write|use|query))\b", re.IGNORECASE)
 PREFERRED_CUES = re.compile(r"\b(nice\s+to\s+have|bonus|preferred|a\s+plus|plus\s+if|ideally|desirable|advantageous)\b", re.IGNORECASE)
 # a responsibility statement addresses the candidate's role, or is an imperative bullet ("Build dashboards …");
 # a sentence describing the company ("Millions of businesses use X to accept payments") is not one
 RESPONSIBILITY_CUES = re.compile(r"\b(you\s+will|you'll|you\s+would|in\s+this\s+role|the\s+role\s+(involves|includes)|responsibilit\w+|your\s+(day|work|role))\b", re.IGNORECASE)
-IMPERATIVE_START = re.compile(r"^(join|build|analy[sz]e|develop|design|own|run|support|work|use|create|manage|drive|deliver|conduct|partner|collaborate|help|lead|define|write|research|prepare|monitor|track|automate|implement|improve|identify|evaluate|assist)\b", re.IGNORECASE)
+IMPERATIVE_START = re.compile(r"^[\s\-•–*·]*(join|build|analy[sz]e|develop|design|own|run|support|work|use|create|manage|drive|deliver|conduct|partner|collaborate|help|lead|define|write|research|prepare|monitor|track|automate|implement|improve|identify|evaluate|assist)\b", re.IGNORECASE)
 BOILERPLATE = re.compile(r"\b(equal\s+opportunit\w*|benefits?|we\s+offer|perks|about\s+(us|the\s+company)|our\s+mission|founded\s+in|headquartered|privacy\s+(policy|notice)|accommodation|applicants?\s+will\s+be\s+considered|e-?verify|salary\s+range|compensation)\b", re.IGNORECASE)
 # D4: non-requirement context. A learning outcome ("gain experience in X"), the team's own stack ("we work mostly in X",
 # "technologies like X") or a description of the team ("The X team ensures …") never makes X a candidate requirement.
