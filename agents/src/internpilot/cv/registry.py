@@ -10,6 +10,12 @@ An `owner_confirmed` source is a dated owner statement, quoted, with no file (re
 skills blocks only, never a statement or a summary, so it can never authorise an achievement, a metric or a
 qualification. A skills block that cites it is approved only with an explicit owner approval of its exact lines (the
 owner, the date and the SHA-256 of the lines), and it may not mention VBA, macros or advanced Excel.
+
+Summaries and statements have their own exact-text path (report 55, section 29). A text drafted for the owner cites a
+`draft` source (no file) and starts `pending_review`. It needs traceable facts: `evidence_fact_ids`, or an
+`evidence_note` naming the record it rests on. It becomes approved only with an approval record naming the owner, the
+date and the SHA-256 of its exact text; any edit to the text breaks the match. The same record can approve a pending
+summary or statement that was seen only in prepared CVs. Nothing approves an entry automatically.
 """
 
 from __future__ import annotations
@@ -24,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 SCHEMA_VERSION = "1.0"
 Status = Literal["approved", "pending_review"]
-SourceKind = Literal["owner_submitted", "owner_approved", "prepared", "owner_confirmed"]
+SourceKind = Literal["owner_submitted", "owner_approved", "prepared", "owner_confirmed", "draft"]
 CV_SOURCES = ("owner_submitted", "owner_approved")          # CVs the owner submitted or approved: they approve entries
 # wording an owner-confirmed skills block may never contain: nothing beyond the owner's confirmed words is inferred
 NO_INFERENCE = re.compile(r"\bvba\b|\bmacros?\b|\badvanced\s+excel\b|\bexcel\s*\(\s*(?:advanced|expert)", re.IGNORECASE)
@@ -82,6 +88,22 @@ class _Entry(_Model):
     status: Status = "pending_review"
 
 
+_DATE = r"^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$"
+
+
+class TextApproval(_Model):
+    """The owner's explicit approval of a summary's or statement's exact text."""
+
+    owner: str = Field(min_length=1)
+    approved_on: str = Field(pattern=_DATE)
+    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def text_sha256(text: str) -> str:
+    """The fingerprint a text approval names: the exact text, UTF-8, with no normalisation."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 class Statement(_Entry):
     """One bullet. `atoms` are the underlying facts it states; variants of a bullet share atoms."""
 
@@ -89,13 +111,15 @@ class Statement(_Entry):
     text: str = Field(min_length=10)
     atoms: tuple[str, ...] = Field(min_length=1)
     evidence_fact_ids: tuple[str, ...] = ()
+    evidence_note: str | None = None
+    approval: TextApproval | None = None
 
 
 class SkillApproval(_Model):
     """The owner's explicit approval of a skills block's exact lines."""
 
     owner: str = Field(min_length=1)
-    approved_on: str = Field(pattern=r"^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+    approved_on: str = Field(pattern=_DATE)
     lines_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
@@ -114,12 +138,16 @@ def skill_lines_sha256(lines: tuple[tuple[str, str], ...] | list[list[str]]) -> 
 
 class Summary(_Entry):
     text: str = Field(min_length=40)
+    evidence_fact_ids: tuple[str, ...] = ()
+    evidence_note: str | None = None
+    approval: TextApproval | None = None
 
 
 class SourceCv(_Model):
     """A CV that entries were taken from. Only `owner_submitted` and `owner_approved` sources make an entry approved;
     a `prepared` CV has been delivered for review and proves nothing about approval or submission. An
-    `owner_confirmed` source is not a CV: it is the owner's dated statement, quoted in `statement`, with no file."""
+    `owner_confirmed` source is not a CV: it is the owner's dated statement, quoted in `statement`, with no file. A
+    `draft` source is not a CV either: it marks a summary or statement drafted for the owner's exact-text approval."""
 
     id: str
     label: str
@@ -173,6 +201,8 @@ class EvidenceRegistry(_Model):
                     errors.append(f"source {a.id}: an owner-confirmed source is a statement, not a file")
             elif a.statement is not None:
                 errors.append(f"source {a.id}: only an owner-confirmed source carries a statement")
+            if a.kind == "draft" and (a.pdf_sha256 or a.docx_sha256):
+                errors.append(f"source {a.id}: a draft source marks drafted text, not a file")
         by_id = {s.id: s for s in self.statements}
         for s in self.statements:
             if s.owner not in owners:
@@ -185,15 +215,26 @@ class EvidenceRegistry(_Model):
                 errors.append(f"{kind} {e.id}: unknown source {', '.join(missing)}")
                 continue
             confirmed = any(kinds[a] == "owner_confirmed" for a in e.sources)
+            drafted = any(kinds[a] == "draft" for a in e.sources)
             if confirmed and kind != "skill block":
                 errors.append(f"{kind} {e.id}: an owner-confirmed source can back a skills block only")
+                continue
+            if drafted and kind == "skill block":
+                errors.append(f"{kind} {e.id}: a draft source can back a summary or a statement only")
                 continue
             if confirmed and isinstance(e, SkillBlock):
                 errors += self._confirmed_block_errors(e)
                 continue
-            backed = any(kinds[a] in CV_SOURCES for a in e.sources)
+            approved_text = False
+            if isinstance(e, (Statement, Summary)):
+                text_errors = self._text_errors(kind, e, drafted)
+                errors += text_errors
+                approved_text = e.approval is not None and not text_errors
+            backed = any(kinds[a] in CV_SOURCES for a in e.sources) or approved_text
             if e.status == "approved" and not backed:
-                errors.append(f"{kind} {e.id}: marked approved but appears only in prepared CVs")
+                errors.append(f"{kind} {e.id}: " + ("a drafted entry is approved only with the owner's approval of its "
+                                                    "exact text" if drafted else
+                                                    "marked approved but appears only in prepared CVs"))
         for b in self.skill_blocks:
             if b.approval is not None and not any(kinds.get(a) == "owner_confirmed" for a in b.sources):
                 errors.append(f"skill block {b.id}: an approval record is used only with an owner-confirmed source")
@@ -244,6 +285,22 @@ class EvidenceRegistry(_Model):
         return self
 
     @staticmethod
+    def _text_errors(kind: str, e: Statement | Summary, drafted: bool) -> list[str]:
+        """An exact-text approval must name the entry's exact text and rest on traceable facts; so must a draft."""
+        out: list[str] = []
+        traceable = bool(e.evidence_fact_ids) or bool((e.evidence_note or "").strip())
+        if e.approval is not None:
+            if e.approval.text_sha256 != text_sha256(e.text):
+                out.append(f"{kind} {e.id}: the approval names another text than the entry's")
+            if not traceable:
+                out.append(f"{kind} {e.id}: an exact-text approval needs traceable facts "
+                           "(evidence_fact_ids or an evidence note naming the record)")
+        elif drafted and not traceable:
+            out.append(f"{kind} {e.id}: a drafted entry needs traceable facts "
+                       "(evidence_fact_ids or an evidence note naming the record)")
+        return out
+
+    @staticmethod
     def _confirmed_block_errors(b: SkillBlock) -> list[str]:
         out: list[str] = []
         if any(NO_INFERENCE.search(f"{label} {text}") for label, text in b.lines):
@@ -266,7 +323,8 @@ class EvidenceRegistry(_Model):
 
     def sha256(self) -> str:
         """Version fingerprint of the whole registry (canonical JSON). Optional fields that are unset (a source's
-        statement, a block's approval) are left out, so registries written before they existed keep their fingerprint."""
+        statement, a block's or text's approval, a text's evidence note, a summary's evidence ids) are left out, so
+        registries written before they existed keep their fingerprint."""
         data = self.model_dump(mode="json")
         for a in data["sources"]:
             if a.get("statement") is None:
@@ -274,6 +332,13 @@ class EvidenceRegistry(_Model):
         for b in data["skill_blocks"]:
             if b.get("approval") is None:
                 b.pop("approval", None)
+        for entry in (*data["statements"], *data["summaries"]):
+            for key in ("approval", "evidence_note"):
+                if entry.get(key) is None:
+                    entry.pop(key, None)
+        for m in data["summaries"]:
+            if not m.get("evidence_fact_ids"):
+                m.pop("evidence_fact_ids", None)
         body = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(body.encode()).hexdigest()
 
