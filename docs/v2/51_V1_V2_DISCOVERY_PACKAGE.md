@@ -548,6 +548,20 @@ Both were given in the P4.4 session and relayed to the builder.
   builder runs nothing and changes no block while V2 runs.
 - **The approval covers one run.** A second run, the EU check and any V3 board each need their own approval.
 
+**Correction (26 Nov 2026, appended; the text above is kept as written).** The times "about 13:05" and "about 13:08"
+were the relaying session's error: its own estimates, not the times of the owner's messages. The evidence:
+- `07d9c14` was committed at 12:49:53 (+08), and the owner was then told it was recorded;
+- the owner chose "stripe (recommended)", then approved with "Approve V2"; the P4.4 session relayed both;
+- the owner's run started at 12:55:24 (+08): its trace is `v2-discovery_20261126T045524Z`;
+- `70afc24`, which recorded the two decisions, was committed at 12:55:38 (+08).
+
+So both decisions fall between about 12:50 and 12:55 (+08):
+- the board choice at about 12:51 to 12:52;
+- the approval at about 12:53 to 12:54, before the run started.
+
+This note supersedes the two times in the table above, in this report's header and in plan 43, section 5. `70afc24`
+changed no block, so its commit 14 s after the run's start has no bearing on what ran.
+
 ## Appendix A: `v2_discovery_run.py` (SHA-256 `8c4833659048cb7fa0dc47e528a1c9c745521e04a0df2ad1b9f960a0b4c3c7df`)
 
 ```python
