@@ -18,7 +18,7 @@ from typing import Any
 
 import pdfplumber
 
-from internpilot.cv.qa import MIN_MARGIN_PT, QaReport, run_qa
+from internpilot.cv.qa import MIN_MARGIN_PT, QaReport, Selection, run_qa
 from internpilot.cv.registry import EvidenceRegistry
 from internpilot.cv.render import (
     TEMPLATE_ID,
@@ -28,10 +28,18 @@ from internpilot.cv.render import (
     file_sha256,
     template_sha256,
 )
-from internpilot.cv.tailor import CvPlan, JobTarget, PlanOverrides, build_content, plan_cv
+from internpilot.cv.tailor import (
+    CvPlan,
+    JobTarget,
+    PlanOverrides,
+    build_content,
+    core_atoms,
+    plan_cv,
+    positioning_of,
+)
 
-GENERATOR_VERSION = "cv-engine-1.0.0"
-SCHEMA_VERSION = "2.0"
+GENERATOR_VERSION = "cv-engine-1.1.0"      # 1.1: career positioning, core and optional achievements (report 55, s. 29)
+SCHEMA_VERSION = "2.1"
 
 
 @dataclass(frozen=True)
@@ -52,6 +60,7 @@ class CvPackage:
     qa: QaReport
     fit_attempts: int
     created_at: str
+    positioning: dict[str, Any] | None = None
 
     @property
     def notify_allowed(self) -> bool:
@@ -70,7 +79,12 @@ class CvPackage:
                      "project_order": list(self.plan.project_order), "layouts": {k: list(v) for k, v in self.plan.layouts.items()},
                      "skill_block_id": self.plan.skill_block_id, "summary_id": self.plan.summary_id,
                      "employer_details": dict(self.plan.employer_details), "pending_items": list(self.plan.pending_items),
-                     "compact_level": self.plan.compact_level, "trace": list(self.plan.trace)},
+                     "compact_level": self.plan.compact_level, "trace": list(self.plan.trace),
+                     "career": self.plan.career, "jd_top_tags": list(self.plan.jd_top_tags),
+                     "core": {k: list(v) for k, v in self.plan.core.items()},
+                     "omissions": [o.as_dict() for o in self.plan.omissions],
+                     "owner_relevance": dict(self.plan.owner_relevance), "words": self.plan.words},
+            "positioning": self.positioning,
             "bullets": list(self.bullets), "qa_status": self.qa.status, "qa_errors": list(self.qa.errors),
             "qa_report": self.qa.as_dict(), "qa_report_sha256": self.qa.sha256(), "fit_attempts": self.fit_attempts,
             "notify_allowed": self.notify_allowed, "created_at": self.created_at,
@@ -134,11 +148,15 @@ def tailor_cv(registry: EvidenceRegistry, target: JobTarget, out_dir: Path, file
         out_dir.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(docx, docx_final)
         shutil.copyfile(pdf, pdf_final)
-    qa = run_qa(registry, content, docx_final, pdf_final, target.employer, allow_pending=include_pending)
+    # A7 checks the document against the core set recomputed here, not against the plan's own view of it
+    selection = Selection(core_atoms(registry, target, include_pending), plan.omissions)
+    qa = run_qa(registry, content, docx_final, pdf_final, target.employer, allow_pending=include_pending,
+                selection=selection)
     bullets = tuple({"owner": owner, "statement_id": sid, "text": registry.statement(sid).text,
                      "status": registry.statement(sid).status, "sources": list(registry.statement(sid).sources),
                      "evidence_fact_ids": list(registry.statement(sid).evidence_fact_ids)}
                     for owner, ids in plan.layouts.items() for sid in ids)
     return CvPackage(target.job_key, version, docx_final, pdf_final, TEMPLATE_ID, template_sha256(),
                      registry.registry_version, registry.sha256(), target.jd_snapshot_sha256, file_sha256(pdf_final),
-                     file_sha256(docx_final), plan, bullets, qa, attempts, now.isoformat())
+                     file_sha256(docx_final), plan, bullets, qa, attempts, now.isoformat(),
+                     positioning_of(target).as_dict())

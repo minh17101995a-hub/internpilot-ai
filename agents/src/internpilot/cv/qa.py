@@ -22,10 +22,79 @@ from xml.etree import ElementTree
 import pdfplumber
 from pdfminer.pdftypes import resolve1
 
-from internpilot.cv.registry import EvidenceRegistry, numeric_tokens
-from internpilot.cv.tailor import paragraphs
+from internpilot.cv.registry import EvidenceRegistry, Statement, numeric_tokens
+from internpilot.cv.tailor import Omission, paragraphs
 
 QaStatus = Literal["passed", "failed"]
+A7_RULE = ("every role and project keeps at least one achievement; every core achievement and every included achievement "
+           "appears exactly once, in registry wording; every achievement left out is optional and recorded with its reason")
+A7_RULE_ALL = "each role states every recorded achievement exactly once (none dropped, none repeated)"
+
+
+@dataclass(frozen=True)
+class Selection:
+    """What the revised A7 checks a document against (report 55, section 29): the core achievements of each role and
+    project, recomputed from the registry and the posting (`internpilot.cv.tailor.core_atoms`), and the omissions the
+    plan recorded. Without a selection, A7 keeps the earlier rule: every recorded achievement, exactly once."""
+
+    core: Mapping[str, tuple[str, ...]]
+    omitted: tuple[Omission, ...] = ()
+
+
+def bullets_by_owner(registry: EvidenceRegistry, content: Mapping[str, Any]) -> list[tuple[str, list[str]]]:
+    """The bullets of each project and role in the content, keyed by registry owner (projects first, then roles)."""
+    out: list[tuple[str, list[str]]] = [(p.key, pc["bullets"]) for p in registry.projects
+                                        for pc in content["projects"] if pc["org"] + pc["detail"] == p.org + p.detail]
+    for e, ec in zip(registry.employers, content["experience"], strict=True):
+        out += [(r.key, rc["bullets"]) for r, rc in zip(e.roles, ec["roles"], strict=True)]
+    return out
+
+
+def achievements_check(registry: EvidenceRegistry, owners_bullets: list[tuple[str, list[str]]],
+                       selection: Selection | None) -> tuple[bool, str]:
+    """QA check A7 on the document's bullets. Pure: no file is read. Returns (passed, detail)."""
+    by_owner: dict[str, dict[str, Statement]] = collections.defaultdict(dict)
+    for s in registry.statements:
+        by_owner[s.owner][s.text] = s
+    problems: list[str] = []
+    if sorted(o for o, _ in owners_bullets) != sorted(registry.owner_keys()):
+        problems.append("a role or project is missing or repeated")
+    omitted: dict[str, set[str]] = collections.defaultdict(set)
+    for om in (selection.omitted if selection else ()):
+        st = next((s for s in registry.statements if s.id == om.statement_id), None)
+        if st is None or st.owner != om.owner or tuple(st.atoms) != tuple(om.atoms):
+            problems.append(f"{om.owner}: an omission names no statement of it")
+        if not om.reason.strip():
+            problems.append(f"{om.owner}: an omission without its reason")
+        omitted[om.owner] |= set(om.atoms)
+    n_core = n_in = n_out = 0
+    for o, bullets in owners_bullets:
+        atoms = [a for b in bullets if b in by_owner[o] for a in by_owner[o][b].atoms]
+        full = {a for i in registry.layouts[o][0] for a in registry.statement(i).atoms}
+        if not bullets:
+            problems.append(f"{o}: no achievement")
+        if len(atoms) != len(set(atoms)):
+            problems.append(f"{o}: an achievement is stated twice")
+        if selection is None:
+            if set(atoms) != full:
+                problems.append(f"{o}: an achievement is missing or not on record")
+            n_in += len(atoms)
+            continue
+        core, out = set(selection.core.get(o, ())), omitted[o]
+        if not core <= set(atoms):
+            problems.append(f"{o}: a core achievement is missing")
+        if out & core:
+            problems.append(f"{o}: a core achievement is recorded as left out")
+        if out & set(atoms):
+            problems.append(f"{o}: an achievement is both stated and recorded as left out")
+        if set(atoms) | out != full:
+            problems.append(f"{o}: an achievement is missing without a recorded reason, or is not on record")
+        n_core, n_in, n_out = n_core + len(core), n_in + len(atoms), n_out + len(out)
+    if problems:
+        return False, "; ".join(problems[:4])
+    if selection is None:
+        return True, f"{n_in} achievements, all stated"
+    return True, f"core {n_core} present; {n_in} stated; {n_out} optional left out, each recorded with its reason"
 A4 = (595.3, 841.9)
 MIN_MARGIN_PT = 35.0
 BODY_PT, HEADING_PT, NAME_PT = 10.0, 10.5, 15.0
@@ -112,7 +181,8 @@ def _well_formed(docx: Path) -> str:
 
 
 def run_qa(registry: EvidenceRegistry, content: Mapping[str, Any], docx: Path, pdf: Path,
-           target_employer: str | None = None, allow_pending: bool = False) -> QaReport:
+           target_employer: str | None = None, allow_pending: bool = False,
+           selection: Selection | None = None) -> QaReport:
     checks: list[Check] = []
 
     def add(cid: str, name: str, ok: bool, detail: str = "") -> None:
@@ -155,10 +225,7 @@ def run_qa(registry: EvidenceRegistry, content: Mapping[str, Any], docx: Path, p
     by_owner: dict[str, dict[str, Any]] = collections.defaultdict(dict)
     for s in registry.statements:
         by_owner[s.owner][s.text] = s
-    owners_bullets: list[tuple[str, list[str]]] = [(p.key, pc["bullets"]) for p in registry.projects
-                                                    for pc in content["projects"] if pc["org"] + pc["detail"] == p.org + p.detail]
-    for e, ec in zip(registry.employers, content["experience"], strict=True):
-        owners_bullets += [(r.key, rc["bullets"]) for r, rc in zip(e.roles, ec["roles"], strict=True)]
+    owners_bullets = bullets_by_owner(registry, content)
     unknown = [o for o, bl in owners_bullets for b in bl if b not in by_owner[o]]
     pending = sorted({by_owner[o][b].id for o, bl in owners_bullets for b in bl
                       if b in by_owner[o] and by_owner[o][b].status != "approved"})
@@ -167,13 +234,8 @@ def run_qa(registry: EvidenceRegistry, content: Mapping[str, Any], docx: Path, p
         not unknown and (allow_pending or not pending),
         f"{sum(len(b) for _, b in owners_bullets)} bullets" + (f"; pending review: {', '.join(pending)}" if pending else "")
         + (f"; not on record under: {', '.join(sorted(set(unknown)))}" if unknown else ""))
-    cover_ok = True
-    for o, bl in owners_bullets:
-        atoms = [a for b in bl if b in by_owner[o] for a in by_owner[o][b].atoms]
-        want = {a for i in registry.layouts[o][0] for a in registry.statement(i).atoms}
-        cover_ok = cover_ok and len(atoms) == len(set(atoms)) and set(atoms) == want
-    add("A7", "each role states every recorded achievement exactly once (none dropped, none repeated)",
-        cover_ok and len(owners_bullets) == len(registry.owner_keys()))
+    a7_ok, a7_detail = achievements_check(registry, owners_bullets, selection)
+    add("A7", A7_RULE if selection is not None else A7_RULE_ALL, a7_ok, a7_detail)
     extra = sorted(numeric_tokens(text) - registry.numeric_tokens(include_pending=allow_pending))
     add("A8", "no number that is not in the registry's approved content"
         + (" (or in entries explicitly allowed while pending review)" if allow_pending else ""), not extra, ", ".join(extra[:6]))
