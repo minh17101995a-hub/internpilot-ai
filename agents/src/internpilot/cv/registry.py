@@ -5,6 +5,11 @@ is a versioned library of building blocks. Each block names the CVs it appears i
 when one of them was approved or submitted by the owner; blocks seen only in prepared CVs stay `pending_review` and
 are not used unless the owner asks for them. Loading validates the whole file; a registry that does not validate
 is not used.
+
+An `owner_confirmed` source is a dated owner statement, quoted, with no file (report 55, finding 2). It can back
+skills blocks only, never a statement or a summary, so it can never authorise an achievement, a metric or a
+qualification. A skills block that cites it is approved only with an explicit owner approval of its exact lines (the
+owner, the date and the SHA-256 of the lines), and it may not mention VBA, macros or advanced Excel.
 """
 
 from __future__ import annotations
@@ -19,7 +24,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 SCHEMA_VERSION = "1.0"
 Status = Literal["approved", "pending_review"]
-SourceKind = Literal["owner_submitted", "owner_approved", "prepared"]
+SourceKind = Literal["owner_submitted", "owner_approved", "prepared", "owner_confirmed"]
+CV_SOURCES = ("owner_submitted", "owner_approved")          # CVs the owner submitted or approved: they approve entries
+# wording an owner-confirmed skills block may never contain: nothing beyond the owner's confirmed words is inferred
+NO_INFERENCE = re.compile(r"\bvba\b|\bmacros?\b|\badvanced\s+excel\b|\bexcel\s*\(\s*(?:advanced|expert)", re.IGNORECASE)
 
 
 class RegistryError(Exception):
@@ -83,10 +91,25 @@ class Statement(_Entry):
     evidence_fact_ids: tuple[str, ...] = ()
 
 
+class SkillApproval(_Model):
+    """The owner's explicit approval of a skills block's exact lines."""
+
+    owner: str = Field(min_length=1)
+    approved_on: str = Field(pattern=r"^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+    lines_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class SkillBlock(_Entry):
     """The skills section of one CV: lines that were written and reviewed together. The last line is Languages."""
 
     lines: tuple[tuple[str, str], ...] = Field(min_length=2)
+    approval: SkillApproval | None = None
+
+
+def skill_lines_sha256(lines: tuple[tuple[str, str], ...] | list[list[str]]) -> str:
+    """The fingerprint an owner approval names: the block's lines, in order, as canonical JSON."""
+    body = json.dumps([[str(a), str(b)] for a, b in lines], ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(body.encode()).hexdigest()
 
 
 class Summary(_Entry):
@@ -95,7 +118,8 @@ class Summary(_Entry):
 
 class SourceCv(_Model):
     """A CV that entries were taken from. Only `owner_submitted` and `owner_approved` sources make an entry approved;
-    a `prepared` CV has been delivered for review and proves nothing about approval or submission."""
+    a `prepared` CV has been delivered for review and proves nothing about approval or submission. An
+    `owner_confirmed` source is not a CV: it is the owner's dated statement, quoted in `statement`, with no file."""
 
     id: str
     label: str
@@ -103,6 +127,7 @@ class SourceCv(_Model):
     dated: str
     pdf_sha256: str | None = None
     docx_sha256: str | None = None
+    statement: str | None = None
 
 
 class Constraints(_Model):
@@ -140,6 +165,14 @@ class EvidenceRegistry(_Model):
             if dup:
                 errors.append(f"duplicate {name}: {', '.join(dup)}")
         kinds = {a.id: a.kind for a in self.sources}
+        for a in self.sources:
+            if a.kind == "owner_confirmed":
+                if not (a.statement and len(a.statement.strip()) >= 10):
+                    errors.append(f"source {a.id}: an owner-confirmed source quotes the owner's statement")
+                if a.pdf_sha256 or a.docx_sha256:
+                    errors.append(f"source {a.id}: an owner-confirmed source is a statement, not a file")
+            elif a.statement is not None:
+                errors.append(f"source {a.id}: only an owner-confirmed source carries a statement")
         by_id = {s.id: s for s in self.statements}
         for s in self.statements:
             if s.owner not in owners:
@@ -151,9 +184,19 @@ class EvidenceRegistry(_Model):
             if missing:
                 errors.append(f"{kind} {e.id}: unknown source {', '.join(missing)}")
                 continue
-            backed = any(kinds[a] in ("owner_submitted", "owner_approved") for a in e.sources)
+            confirmed = any(kinds[a] == "owner_confirmed" for a in e.sources)
+            if confirmed and kind != "skill block":
+                errors.append(f"{kind} {e.id}: an owner-confirmed source can back a skills block only")
+                continue
+            if confirmed and isinstance(e, SkillBlock):
+                errors += self._confirmed_block_errors(e)
+                continue
+            backed = any(kinds[a] in CV_SOURCES for a in e.sources)
             if e.status == "approved" and not backed:
                 errors.append(f"{kind} {e.id}: marked approved but appears only in prepared CVs")
+        for b in self.skill_blocks:
+            if b.approval is not None and not any(kinds.get(a) == "owner_confirmed" for a in b.sources):
+                errors.append(f"skill block {b.id}: an approval record is used only with an owner-confirmed source")
         for b in self.skill_blocks:
             if b.lines[-1][0] != self.constraints.languages_label:
                 errors.append(f"skill block {b.id}: the last line must be the {self.constraints.languages_label} line")
@@ -194,6 +237,17 @@ class EvidenceRegistry(_Model):
             raise ValueError("; ".join(errors))
         return self
 
+    @staticmethod
+    def _confirmed_block_errors(b: SkillBlock) -> list[str]:
+        out: list[str] = []
+        if any(NO_INFERENCE.search(f"{label} {text}") for label, text in b.lines):
+            out.append(f"skill block {b.id}: an owner-confirmed block may not mention VBA, macros or advanced Excel")
+        if b.approval is not None and b.approval.lines_sha256 != skill_lines_sha256(b.lines):
+            out.append(f"skill block {b.id}: the approval names other lines than the block's")
+        if b.status == "approved" and b.approval is None:
+            out.append(f"skill block {b.id}: an owner-confirmed block is approved only with the owner's approval of its lines")
+        return out
+
     # ---- lookups -------------------------------------------------------------------------------------------------
     def statement(self, sid: str) -> Statement:
         for s in self.statements:
@@ -205,8 +259,16 @@ class EvidenceRegistry(_Model):
         return tuple(r.key for e in self.employers for r in e.roles) + tuple(p.key for p in self.projects)
 
     def sha256(self) -> str:
-        """Version fingerprint of the whole registry (canonical JSON)."""
-        body = json.dumps(self.model_dump(mode="json"), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        """Version fingerprint of the whole registry (canonical JSON). Optional fields that are unset (a source's
+        statement, a block's approval) are left out, so registries written before they existed keep their fingerprint."""
+        data = self.model_dump(mode="json")
+        for a in data["sources"]:
+            if a.get("statement") is None:
+                a.pop("statement", None)
+        for b in data["skill_blocks"]:
+            if b.get("approval") is None:
+                b.pop("approval", None)
+        body = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(body.encode()).hexdigest()
 
     def numeric_tokens(self) -> frozenset[str]:

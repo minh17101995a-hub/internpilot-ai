@@ -201,6 +201,12 @@ def _sha(*parts: str) -> str:
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
+def _tool_terms(needs: tuple[Any, ...]) -> dict[str, float]:
+    """Tools the posting asks for (mandatory or expected) that are on the verified record, as tags for the CV planner.
+    They let it prefer an approved skills block that shows such a tool (report 55, finding 2); no content is created."""
+    return dict(sorted({f"tool:{n.skill}": 1.0 for n in needs if n.met and n.strength in ("mandatory", "expected")}.items()))
+
+
 def _write_package_record(pkg: Any, opp: Opportunity, now: datetime) -> str | None:
     """Private review record next to the CV: QA checks, the statements used with their evidence ids, and the template,
     registry and JD snapshot hashes. Never overwritten. Returns the file name, or None for a package without files."""
@@ -394,7 +400,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         opp.conditions = [*s.blocking, *s.conditions]
         opp.fit = s.relevance.fit_summary()
         opp.cv_family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
-        opp.cv_terms, opp.jd_sha256 = terms_for_cv(s.relevance), s.jd_snapshot_sha256
+        opp.cv_terms, opp.jd_sha256 = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}, s.jd_snapshot_sha256
 
     # ---- policy -----------------------------------------------------------------------------------------------
     cands: list[Candidate] = []
