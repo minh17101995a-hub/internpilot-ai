@@ -1099,8 +1099,10 @@ off.
 - **The functions' region, for speed only.** The runtime log's region field says `sin1` on every function line,
   `/api/health` included. `x-vercel-id` (`sin1::syd1`) and `inspect` (`[syd1]`) both say `syd1`. Worth settling
   later.
-- **A visit at 10:23.** Someone signed in to Vercel browsed the deployment's own address; the pages were cache hits.
-  Presumably the owner; the P4.4 session has asked.
+
+**Settled after the record:**
+- **The visit at 10:23 was the owner's.** Someone signed in to Vercel had browsed the deployment's own address; the
+  pages were cache hits. The owner confirmed it at about 10:48: "Yes, that was me".
 
 **The corrections made to this report,** so that section 6 now reads as it ran:
 - A2's address line;
