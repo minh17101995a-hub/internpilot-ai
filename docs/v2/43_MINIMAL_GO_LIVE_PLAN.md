@@ -306,6 +306,15 @@ section 3).
   - It checked the state before the run: the four input fingerprints, the pins, the export's digest recomputed, and no
     earlier run.
   - The owner runs C2; the P4.4 session reads the trace and relays the facts.
+- **C2 done, as expected, 26 Nov 2026** (report 54, section 25). Trace `c2-daily_20261126T091811Z`, from the owner's
+  run at 17:18: `COMPLETED` in 12.0 s inside the sandbox.
+  - Seen 8: new 6, unchanged 2.
+  - **The first 2 real CVs** (postings 3 and 6), both QA passed with 19 of 19 checks. 5 postings are held for
+    confirmation, and the negative control is `INELIGIBLE`.
+  - Probes denied, tripwire 0, denials logged 0 (gauge 2 of 2), no leftovers, safeguards all 0. 2 messages written,
+    none sent. The four inputs and V2's state are unchanged after the run.
+  - Every section 13 check holds, and the results match the offline preview.
+  - Next: the owner's private review of the CVs and the queue, then C3. Gaps (a) to (d) remain proposals.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -372,8 +381,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
    and 18); **the postings file ready** (C2-0, sections 19 and 20); **C2 approved** (about 16:30, section
    21), then **the inputs changed at the owner's request** (sections 22 and 23): two owner-confirmed facts, a new profile
-   version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); the
-   owner runs C2.
+   version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); **C2
+   done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. Next: the
+   owner's private review of the CVs, then C3.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.

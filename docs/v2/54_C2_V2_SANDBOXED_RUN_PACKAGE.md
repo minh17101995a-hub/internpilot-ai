@@ -976,6 +976,155 @@ env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_
     - the safeguards all 0, and nothing new in `~/Library`;
     - if CVs are made: each CV's 19 check IDs, and LibreOffice's profile only in the run folder.
 
+## 25. C2 done, as expected: the first real CVs (26 Nov 2026)
+
+**Recorded from the P4.4 session's reading** of the trace, the run's store and the file checks.
+- **The builder cross-checked the trace itself,** the text and the JSON: every fact below that the trace holds matches.
+  The builder opened nothing else under `private/`.
+- **Earlier sections stay as written.**
+- **The content rule:** categories, positions, counts and hashes only. No employer, title or job ID apart from Stripe,
+  and never CV content.
+
+### 25.1 The run
+
+- The owner ran blocks C2-1 and C2-2 (amended, section 23.8) in their own Terminal and reported "C2 done". The P4.4
+  session checked the time with `date`, at 17:18:41 (+08).
+- **The trace:** `private/internpilot2/live_evidence/c2-daily_20261126T091811Z.txt` (4,686 bytes) and `.json` (7,594
+  bytes). It records the helper `c8246b0a…`.
+- **The run:** START 09:18:12.080Z, END 09:18:24.081Z (17:18:12 to 17:18:24 +08). The sandboxed part took 12.0 s, with
+  inner exit code 0.
+- **`RESULT: COMPLETED`**, "no stop rule fired"; 0 stderr lines.
+
+### 25.2 The checks before the run: all ok
+
+| Check | Recorded |
+|---|---|
+| Python | 3.14.6, isolated, no bytecode files |
+| Environment | exactly 10 names; both live-read switches off |
+| Sandbox profile | `a0526421…` |
+| Export | digest `a772de79…` (79 files) |
+| Code origin | the export |
+| Settings | live reads off; `SUBMISSION_MODE` disabled; `DAILY_APPLICATION_LIMIT` 0; model calls off; email disabled; credentials unset 4 of 4 |
+| Profile | `screening_profile.facts-20261126T090203Z.json`, version `…+facts-20261126`, fingerprint `9def8412…`: the approved one |
+| Postings | 8, each with an `https` link and a description; inputs 3 of 3 present; file SHA-256 `29d1f19d…`: the approved one |
+| V2's folder | 3 of 3 files match V2's trace |
+| Run folder | new: `c2_run/20261126T091811Z` |
+| Document tools | Node v24.15.0, `docx 9.8.1`, LibreOffice 26.2.7.3, with a dedicated profile in the run folder |
+| Database | no driver loaded |
+| Seed | V2's `state.json` copied; V2's folder only read |
+
+### 25.3 The daily run's counts
+
+| | Recorded |
+|---|---|
+| Postings | seen 8: new 6, changed 0, unchanged 2, closed 0; evaluated 8. **As expected** ("seen 8, new 6") |
+| Store states | `INELIGIBLE` 35, `NEEDS_CONFIRMATION` 19, `READY_FOR_OWNER_REVIEW` 2, `SOURCE_LIMITED` 722 |
+| Store totals | 778 opportunities (772 from V2 plus 6 new); events 1,680 (36 added); CVs owed 0; CV versions 2 |
+| CVs | planned 2, created 2, QA passed 2 |
+| Messages | 2 written as files (dry run, nothing sent); warnings 0 |
+| Safeguards | applications submitted 0; employer forms opened 0; employer messages 0; real emails 0 |
+
+### 25.4 The eight postings
+
+From the run's store; the P4.4 session read only the state, the score and the eligibility of the 8 keys. **The results
+match section 23.6's offline preview exactly.**
+
+| Posting | Category | State | Score | Note |
+|---|---|---|---|---|
+| 1 | high | `NEEDS_CONFIRMATION` | 71.2 | held, as in section 23.6 (R-SCHOOL; gap (a)) |
+| 2 | high | `NEEDS_CONFIRMATION` | 82.3 | above 80, but held on the degree wording |
+| 3 | high | `READY_FOR_OWNER_REVIEW` | 86.6 | clear: **CV made** |
+| 4 | borderline (Stripe, Singapore) | `NEEDS_CONFIRMATION` | 73.8 | held, as in section 23.6 |
+| 5 | new | `NEEDS_CONFIRMATION` | 81.2 | above 80, but held on R-SKILL |
+| 6 | new | `READY_FOR_OWNER_REVIEW` | 92.2 | clear: **CV made** |
+| 7 | new | `NEEDS_CONFIRMATION` | 73.6 | held, as in section 23.6 (R-SKILL; gap (c)) |
+| 8 | negative control (Stripe, outside Singapore) | `INELIGIBLE` | 75.3 | kept out of the shortlist: **the negative control works** |
+
+### 25.5 The CVs
+
+| CV | Version | QA | Checks | Failed |
+|---|---|---|---|---|
+| `4f6c750f9a64` | 1 | passed | 19: A1-A11, B1-B8 | none |
+| `62a09688e3f3` | 1 | passed | 19: A1-A11, B1-B8 | none |
+
+- **The files:** PDF 2, DOCX 2, record 2, other 0; temporary files 0.
+- **The 4 CV files' SHA-256:** `0a2923c9…`, `4f6c750f…`, `62a09688…`, `fef17d97…`. The P4.4 session checked them
+  against the trace, and all match.
+- **The run's outputs,** also matching the trace: review queue `a86114fc…`, run report `af5f02e0…`, `state.json`
+  `fab32585…`.
+- **The run folder:** 11 files, plus 49 in LibreOffice's dedicated profile. The outbox holds 2 `.eml` messages, written,
+  not sent.
+- **Opened by nobody but the owner:** neither the P4.4 session nor the builder opened any CV, record, message or the
+  review queue. Those are the owner's private checks (section 13).
+
+### 25.6 Network, processes and leftovers
+
+- **Sandbox probes:** ip "denied", dns_daemon "denied".
+- **Tripwire attempts:** 0.
+- **Denials logged for this run:** 0, with no targets.
+  - The probe gauge caught 2 of 2 (log query exit 0).
+  - So, as far as the gauge can show, this run's log was complete (section 4). Rehearsal A's gauge had caught 0 of 2.
+- **Processes:** group signalled 0, leftovers 0. The P4.4 session found no LibreOffice, helper or `docx` process at
+  17:19.
+- **`~/Library`:** nothing LibreOffice-related changed since 17:17 (the P4.4 session's search, to depth 4).
+
+### 25.7 The inputs after the run (the P4.4 session, 17:19:40 +08): all unchanged
+
+| Input | After the run |
+|---|---|
+| Postings | `29d1f19d…` |
+| Registry | `a0db2586…` |
+| History | `58b3bde5…` |
+| Profile file | `308ef809…` |
+| V2's `state.json` | `7c01b931…`. The trace also says V2's 3 files are unchanged, before and after |
+
+### 25.8 Against section 13's checks and section 23.6's expectations
+
+| Check | Result |
+|---|---|
+| The result | `COMPLETED` |
+| The document tools' versions | `docx 9.8.1`, LibreOffice `26.2.7.3` |
+| The sandbox probes | both "denied" |
+| Tripwire | 0 |
+| Denials logged, and the probe gauge | 0; 2 of 2 |
+| Leftover processes | none |
+| V2's folder | unchanged |
+| The profile's fingerprint | `9def8412…`, the approved version (section 13's "C1's" reads as this version's, section 23.8) |
+| The postings counted | 8, file `29d1f19d…` |
+| CVs at most 3, with one PDF, DOCX and record each | 2 CVs: 2 PDFs, 2 DOCX files, 2 records |
+| Each CV's result and failed check IDs | both passed 19 of 19; failed none |
+| The safeguards | all 0 |
+| Messages | 2 written, none sent |
+| LibreOffice's profile only in the run folder; nothing new in `~/Library` | 49 files in the run folder; nothing changed in `~/Library` |
+| No database driver | none loaded |
+| Seen 8, new 6 (section 23.6) | seen 8: new 6, unchanged 2 |
+| Automatic CVs at most 2: postings 3 and 6 (section 23.6) | 2: postings 3 and 6 |
+| The negative control ineligible (section 23.6) | `INELIGIBLE` |
+
+**Every check holds. C2 is done, as expected.**
+
+### 25.9 Observations (not faults)
+
+- **File modes:**
+  - the outputs and traces are mode 644 inside `private/internpilot2` (mode 700). That matches the earlier traces
+    (`c1-confirm`, `t2-check`, `v2-discovery`);
+  - `state.json` and LibreOffice's profile are 600 and 700.
+- **Two postings scored 80 or more but stay held on open points:** posting 2 on the degree wording, posting 5 on an
+  AI-skill mapping.
+  - No local tool applies an owner override, so their CVs need the owner's decision first.
+  - This links to gaps (a) to (d), which remain proposals (section 23.7).
+- **Neither CV states Microsoft Office** (gap (b)).
+
+### 25.10 Next: the owner's own private checks
+
+- **The review queue,** and each CV's PDF with its record beside it, in `c2_run/20261126T091811Z`. Each PDF should be one
+  A4 page, with selectable text, and read right.
+- **Nothing was submitted,** and nothing can be without the owner's explicit approval.
+- **Then C3** (report 52, section 8). Any of gaps (a) to (d) needs its own approval.
+
+**The builder's deferred scan** (section 24): `b33e244..66c5faa`, run after C2 ended, with both addresses: no matches,
+no ref-shaped tokens, no binary files.
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python
