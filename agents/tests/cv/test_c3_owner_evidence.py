@@ -189,3 +189,14 @@ def test_the_cli_prints_candidates_and_writes_nothing(raw_registry, tmp_path, ca
     outside.write_text("{}", encoding="utf-8")
     assert compose_main(["--registry", str(outside), "--source-id", "OC1"], root=tmp_path) == 2
     assert capsys.readouterr().out.startswith("REFUSED")
+
+
+def test_the_composer_cli_takes_the_repository_from_root(raw_registry, tmp_path, capsys) -> None:
+    private = tmp_path / "private" / "internpilot2"
+    private.mkdir(parents=True)
+    reg = private / "evidence_registry.json"
+    reg.write_text(json.dumps(_with_source(raw_registry)), encoding="utf-8")
+    assert compose_main(["--registry", str(reg), "--source-id", "OC1"]) == 2        # not this checkout's private/
+    capsys.readouterr()
+    assert compose_main(["--registry", str(reg), "--source-id", "OC1", "--root", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out)["candidates"]

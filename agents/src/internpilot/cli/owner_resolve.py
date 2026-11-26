@@ -4,6 +4,8 @@
         --resolutions private/internpilot2/owner_resolutions.json --key <job key> --kind resolve \\
         --checks R-DEGREE --basis employer_confirmation --reason "<why, in your words>" --decided-on 2026-11-27 --write
 
+Run from a frozen export, add --root <repository folder> so that paths are checked against that repository's private/.
+
 It checks the decision against the latest evaluation in the state file, prints the entry, and appends it only with
 --write (an atomic replace that keeps the chain). It never changes the state file, the profile or the registry; the
 next daily run reads the decision and routes the posting.
@@ -68,6 +70,8 @@ def problems(opp: Opportunity, kind: str, checks: tuple[str, ...]) -> list[str]:
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     repo = root or REPO
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", help="the repository folder whose private/ holds the files (default: this checkout); "
+                                   "needed when the tool runs from a frozen export")
     ap.add_argument("--state", required=True, help="the latest run's state.json, inside private/")
     ap.add_argument("--resolutions", required=True, help="the owner-resolutions file, inside private/ (created if missing)")
     ap.add_argument("--key", required=True, help="the job key, as the review queue shows it")
@@ -79,6 +83,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     ap.add_argument("--decided-on", required=True, help="YYYY-MM-DD")
     ap.add_argument("--write", action="store_true", help="append the entry (otherwise it is only shown)")
     a = ap.parse_args(argv)
+    if a.root:
+        repo = Path(a.root).resolve()
     try:
         state_path = private_path(a.state, repo / "private", must_exist=True)
         res_path = private_path(a.resolutions, repo / "private")

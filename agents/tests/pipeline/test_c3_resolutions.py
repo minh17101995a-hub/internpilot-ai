@@ -319,3 +319,19 @@ def test_the_cli_refuses_decisions_the_latest_evaluation_does_not_support(tmp_pa
                         root=tmp_path) == 2
     assert "records no blocking check ids" in capsys.readouterr().out
     assert not (tmp_path / "private" / "internpilot2" / "owner_resolutions.json").exists()
+
+
+def test_the_cli_takes_the_repository_from_root_when_run_from_an_export(tmp_path, v2_profile, v2_registry, v2_cases, calls,
+                                                                          capsys, monkeypatch) -> None:
+    store = Store()
+    run(postings(v2_cases, HELD_DEGREE), tmp_path / "a", v2_profile, v2_registry, store)
+    state = _state(tmp_path, store)
+    held = opp_for(store, v2_cases, HELD_DEGREE)
+    elsewhere = tmp_path / "export_like"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    args = [*_cli(tmp_path, state, held.key, "--kind", "resolve", "--checks", "R-DEGREE", "--basis", "employer_confirmation"), "--write"]
+    assert resolve_main(args) == 2                                     # the default repository is not the one holding private/
+    assert "must be inside the repository's private/" in capsys.readouterr().out
+    assert resolve_main([*args, "--root", str(tmp_path)]) == 0
+    assert ResolutionSet.load(tmp_path / "private" / "internpilot2" / "owner_resolutions.json").entries[0].check_ids == ("R-DEGREE",)
