@@ -263,3 +263,477 @@ verbatim, with employers bracketed.
   - `docs/v2/43_MINIMAL_GO_LIVE_PLAN.md`;
   - `docs/v2/README.md`.
 - **Nothing outside git changed.** The builder ran only read-only `grep` and `sed` on the export's code.
+
+## 12. The owner's approval and the implementation (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.** Sections 1 to 11 stay as written.
+
+**The owner's words,** pasted in the P4.4 session and received before 17:35 (+08), when the P4.4 session checked the
+time with `date`. Quoted verbatim, with employers bracketed by posting number:
+- "I accept the C2 closure and root cause analysis. I approve the five proposed improvements, together with a revised CV
+  generation policy."
+- **Policy:**
+  - "Score >= 80: High Priority — Generate CV. Score >= 65 and < 80: Medium Priority — Generate CV. Score >= 50 and < 65:
+    Exploratory — Generate CV. Score < 50: Archive."
+  - "Increase the configurable daily CV generation cap from 3 to 10 for my active internship search period."
+  - "Keep all relevance scoring weights unchanged."
+  - "Prioritize higher-scoring eligible opportunities when the daily cap is reached."
+  - "Do not regenerate existing valid CVs unnecessarily. Use the existing deduplication and versioning mechanisms."
+- **Credit-bearing:** "Introduce the optional structured credit-bearing profile field." "Record my explicit confirmation
+  on 26 November 2026." "Separate credit-bearing requirements from endorsement letters and leave-of-absence
+  requirements." "Preserve backward compatibility and previous profile fingerprints." "Keep internship duration as a
+  separate consideration."
+- **Office:** "I explicitly confirm that I am proficient in Microsoft Office. My Excel proficiency remains
+  Intermediate." "Prefer a reusable, dated owner-confirmed evidence source rather than relying exclusively on previously
+  submitted CVs." The new source must "Support explicitly approved skills statements only. Never authorize employment
+  achievements, metrics or unsupported qualifications. Preserve evidence provenance. Require approval of any newly
+  composed skills block. Remain compatible with A9 and the existing CV quality checks." "Proposed approved wording:
+  'Microsoft Office; Microsoft Excel (Intermediate)'. Do not infer VBA, macros, advanced Excel or other specialized
+  capabilities."
+- **Parser, [posting 5]:** "Normalize leading bullet markers before requirement classification." "Distinguish
+  responsibility statements from mandatory qualifications." "Recognize 'Skills for Success' as a qualifications
+  heading." "Distinguish hands-on use of LLM tools from LLM development or training." "Use only verified candidate
+  skills and evidence." "Preserve genuine mandatory requirements." "Do not clear [posting 5] solely by ignoring its
+  actual qualifications section."
+- **Parser, [posting 7]:** "Implement alternative skill-group logic for: One or more of. At least one of. Any of.
+  Either ... or." "Require at least one verified match for an OR group." "Preserve existing AND requirements,
+  example-list handling and mandatory skill checks."
+- **Owner resolution:** "Explicit owner decision. Posting identity and fingerprint. Specific unresolved check IDs.
+  Written reason and supporting basis. Append-only audit history. Reassessment when the posting changes. Persistence
+  across subsequent runs." "Never allow an override of hard eligibility failures or genuine mandatory qualification
+  gaps." "Owner acceptance of a non-mandatory gap must not be represented as a candidate skill." "Resolved opportunities
+  can enter CV generation at the new threshold of 50, subject to all remaining checks."
+- **Testing:** "Preserve the original C2 run as the baseline. Implement the changes in small, reviewable commits." The
+  tests to cover; "Run the full regression suite and an offline preview using the same eight real C2 postings."
+- **Expected, "subject to genuine eligibility":** [6] CV-ready; [3] CV-ready with approved Office evidence; [5], [7] and
+  [1] potentially CV-ready; [2] keeps the unresolved degree condition; [4] keeps genuine qualification gaps; [8] remains
+  ineligible. "Do not manipulate eligibility or scoring to force these outcomes. Report actual results and explain any
+  differences."
+- "Approved: local implementation, the confirmed profile and evidence updates, automated tests, offline previews and
+  local commits. Not approved: another real C2 execution, production access, application submissions, email sending,
+  GitHub push or deployment. Stop after implementation, regression testing and independent review. My review of the
+  original [two] CVs' content remains separate and must not be marked complete without my explicit acceptance."
+
+**The split of work** (the P4.4 session's message):
+- **The builder:** code, synthetic tests, docs, the frozen copy, the helper and the command blocks; local commits only;
+  nothing under `private/` beyond names.
+- **The P4.4 session, afterwards:**
+  - the private updates with the new models;
+  - the offline preview on the eight real postings;
+  - an independent review.
+
+**The owner's review of the two CVs' content stays open** (section 3). Nothing here marks it complete.
+
+**The state before the work:**
+- the branch at `c4e063d`, its code identical to the reviewed export `bcab860` (`a772de79…`, 79 files);
+- the worker suite at 1,170 passed, 35 skipped, 0 failed.
+
+## 13. The commits
+
+| Commit | Scope |
+|---|---|
+| `cd0d072` | (1/5) the CV policy bands and a cap of ten (`pipeline/policy.py`, `pipeline/run.py`, `cli/daily_run.py`; tests) |
+| `40012bf` | (2/5) the optional credit-bearing status, and credit conditions split from endorsement and leave of absence (`screening/profile.py`, `screening/requirements.py`; tests) |
+| `059bb5e` | (3/5) owner-confirmed skills evidence, exact-lines approval, the composer, and tool-aware block choice (`cv/registry.py`, new `cv/compose.py`, new `cli/compose_skill_blocks.py`, `pipeline/run.py`; tests) |
+| `282244e` | (4/5) requirement parsing: list markers, duties, the noun "needs", "Skills for Success", LLM use, OR groups (`screening/statements.py`, `eligibility/skills.py`, `screening/requirements.py`; tests) |
+| `69508b9` | (5/5) owner resolutions (file, screening, run, CLI) and new CV versions only on changed content (new `pipeline/resolutions.py`, new `cli/owner_resolve.py`, `screening/decision.py`, `pipeline/run.py`, `cv/package.py`, `cli/daily_run.py`; tests) |
+| `88634d9` | fix: `--root` for the two owner CLIs, so they work from a frozen export (found by the helper v3 rehearsal, section 19); tests. **The final code commit** |
+
+- Every commit passed the whole suite, `ruff` and `mypy --strict`.
+- Every commit was scanned with both addresses (staged and range): no findings, no ref-shaped tokens, no binary files.
+- All fixtures are synthetic. Posting wording is paraphrased: no real posting text, name or CV content is in git.
+
+## 14. What changed, finding by finding
+
+**Policy (the owner's revised policy):**
+- `Policy(high_min=80, medium_min=65, exploratory_min=50, max_cv_packages_per_run=10)`, with `band(score)`.
+- **Clear postings:** at 50 or more → `SHORTLISTED` with a CV, the band named in the reason; below 50 → `ARCHIVED`.
+- **Held postings:** wait for the owner at 50 or more; archived below 50.
+- **Unchanged:** ineligible, duplicate, closed, owner-excluded and unverified postings.
+- **The cap order** is unchanged (score, then first seen, then key) and counts CVs already made that day.
+- **The report** records planned CVs by band (`cv_bands`). The daily-run CLI defaults to `--max-cv 10`.
+- **The weights** are untouched.
+
+**Finding 1, credit-bearing:**
+- **The field:** `credit_bearing` (`owner_confirmed`, `documented` or `unknown`; unknown by default) in the profile and
+  the constraints. It is left out of the fingerprint while unknown, as `experience_years` is.
+- **The anchor:** the synthetic profile keeps the export's fingerprint `fed8c277…`. By the same rule, `ff97e87b…` and
+  `9def8412…` cannot change; the P4.4 session can confirm that on the private files.
+- **The school check splits:**
+  - a credit-only condition blocks while the status is unknown;
+  - with a recorded status it becomes a non-blocking note that names the basis, and says the duration is checked
+    separately;
+  - an endorsement letter or a leave of absence always blocks.
+- **R-PERIOD is untouched;** there is no six-month rule.
+
+**Finding 2, Microsoft Office:**
+- **A source kind `owner_confirmed`:** a dated owner statement, quoted, with no file.
+- **What it can back:** skills blocks only. A statement or summary citing it fails validation.
+- **Approval:** a block citing it is approved only with an approval record (owner, date, SHA-256 of its exact lines).
+- **Wording:** such a block may not mention VBA, macros or advanced Excel.
+- **Fingerprints:** unset optional fields stay out of the registry fingerprint (the synthetic registry keeps
+  `e076b2e5…`).
+- **The composer** (section 16) proposes blocks; it writes nothing.
+- **The CV terms** gain `tool:<skill>` tags for verified tools the posting asks for. So the planner prefers an approved
+  block that shows such a tool, and a posting without the ask keeps its original block.
+- **QA checks A9 and A10** are unchanged.
+
+**Finding 3, parsing (posting 5):**
+- **List markers** (-, •, –, *, ·) are stripped before heading, cue and imperative detection.
+- **"need"** is a requirement cue only as a verb; the noun ("business needs") is not.
+- **A duty never makes a skill mandatory:** an imperative bullet, or a statement in a responsibilities section. A
+  statement under a requirements heading still does.
+- **"Skills for Success"** and close variants are a qualifications heading.
+- **A bare "LLM(s)" mention** is tool use, met by verified Generative AI tools, only when a usage cue comes before it
+  and no development cue does. Building, training, prototyping, fine-tuning, deploying, prompt engineering or RAG
+  stays development.
+- **Genuine mandatory items stay mandatory.** A posting-5-like fixture's qualifications section is read, and a genuine
+  gap in it still blocks.
+
+**Finding 4, OR groups (posting 7):**
+- **The cues:** after a requirement cue, "one or more of", "at least one of", "any (one) of" and "either … or" make the
+  listed skills one group.
+- **Met** when any member is verified: the others become alternatives, recorded as examples with a note.
+- **With none verified,** the group is one blocking item.
+- **Unchanged:** AND lists, "such as" examples, and a standalone requirement elsewhere in the posting.
+
+**Finding 5, owner resolution:**
+- **The file and its CLI** (section 17).
+- **Screening:**
+  - a matching `resolve` entry (same posting key, same JD snapshot) turns the named blocking unknowns into conditions
+    marked "resolved by you on <date> (<id>; <basis>)";
+  - nothing is written to the profile or the evidence.
+- **The run:**
+  - a posting's own entries join its evaluation inputs, so a new decision is acted on, and a changed posting is
+    assessed again;
+  - `reject` is an owner state change to `REJECTED_BY_OWNER`, applied once;
+  - `redraft_cv` is described in section 18.
+- **Persistence:** the file persists across run folders.
+
+## 15. Tests and commands
+
+**The worker suite**, under a clean environment:
+- Command: `env -i HOME LC_ALL=en_US.UTF-8 PATH=/usr/bin:/bin PYTHONPATH=<worktree>/agents/src PYTHONDONTWRITEBYTECODE=1
+  <venv python> -B -m pytest agents/tests`.
+- **Before:** 1,170 passed, 35 skipped, 0 failed.
+- **After `88634d9`, the final code commit:** 1,259 passed, 35 skipped, 0 failed (1,257 after `69508b9`).
+- **The skips:**
+  - the private real-posting test, which reads the worktree's own empty `private/`;
+  - the local-PostgreSQL and hosted tests;
+  - the rendering tests that need Node with `docx` beside the worktree's builder.
+
+**The new tests, against the owner's list:**
+
+| The owner's item | Where |
+|---|---|
+| Score boundaries 49.9, 50, 64.9, 65, 79.9, 80 | `test_c3_policy.py::test_score_boundaries`; `test_policy_and_identity.py` |
+| Daily cap enforcement and score-based priority | `test_c3_policy.py` (cap of ten across bands, ties, CVs already made today); `test_daily_run.py` (eleven postings: ten CVs, the eleventh the next day) |
+| Duplicate CV prevention | `test_c3_resolutions.py` (no second CV across run folders; none made again without a request; a redraft refused when unchanged) |
+| Credit-bearing confirmed and unconfirmed | `test_c3_credit_bearing.py` |
+| Endorsement and leave of absence | `test_c3_credit_bearing.py` (block even when confirmed) |
+| Owner-confirmed skills evidence restrictions | `test_c3_owner_evidence.py` |
+| Responsibility versus qualification | `test_c3_parser.py` |
+| OR versus AND skill groups | `test_c3_parser.py` |
+| Owner-resolution persistence and invalidation | `test_c3_resolutions.py`; `test_v2_cli.py` (the daily-run CLI reads the file, and refuses a tampered one) |
+| High-scoring ineligible postings | `test_c3_policy.py`; `test_c3_resolutions.py` |
+| Previously submitted applications | `test_c3_resolutions.py` (a possible repeat stays held whatever is resolved; duplicates are skipped) |
+| Backward compatibility | the profile and registry fingerprint anchors; old state files load (new fields default) |
+
+**Tests changed because they encoded the 18 Nov policy or the old statement text:**
+- `test_policy_and_identity.py`: thresholds, cap, validation;
+- `test_daily_run.py`: the planned count is 3 (not 2); the default cap is 10;
+- `regression/cases.json`: the synthetic sales case is now in the medium band with a CV;
+- `test_real_wording_patterns.py`: statement text without its list marker.
+
+No other existing test changed.
+
+**The earlier rehearsals, re-run unchanged against their pinned exports:**
+
+| Rehearsal | Result |
+|---|---|
+| Report 53 (T1, T2) | 30 of 30 scenarios, 131 of 131 checks |
+| Report 54 (C2 v2) | 16 of 16 scenarios, 160 of 160 checks |
+| Report 52 (C1, C2 v1) | 33 of 35 scenarios, 330 of 334 checks |
+
+- **The two report 52 failures are environmental,** not code:
+  - scenario C2-A ("the tools missing") and C2-H ("LibreOffice missing") assume the document tools are absent;
+  - since T1 and T2 installed them, C2-A rendered 3 synthetic CVs, and C2-H found LibreOffice;
+  - that export and helper are unchanged.
+- **A deviation, caused by that re-run:**
+  - report 52's helper (C2 v1) runs LibreOffice without the sandbox and with its default profile. So the re-run created
+    `~/Library/Application Support/LibreOffice/4` (49 files) at 18:56:20 today;
+  - the data was synthetic, and no LibreOffice process was left;
+  - whether LibreOffice tried the network during those conversions is unknown (no sandbox, no log);
+  - the builder did not remove the folder. Moving it to the Trash restores the earlier state, and that is the owner's
+    call: `mv "${HOME}/Library/Application Support/LibreOffice" "${HOME}/.Trash/"`;
+  - **the lesson:** report 52's rehearsal must not be re-run on this Mac now that the tools are installed.
+
+## 16. The composer's interface (for the P4.4 session's private update)
+
+**The functions** (`internpilot.cv.compose`):
+- `compose_office_blocks(registry, source_id, wording=DEFAULT_WORDING)` returns `(candidates, skipped)`. It raises
+  `ValueError` when `source_id` is not an `owner_confirmed` source, or the wording does not name Microsoft Office, or it
+  mentions VBA, macros or advanced Excel.
+- `composition_report(registry, source_id, wording)` returns the same as a JSON-ready dictionary.
+- `DEFAULT_WORDING` is the owner's approved wording: "Microsoft Office; Microsoft Excel (Intermediate)".
+
+**The rule:**
+- for each approved block, in registry order, the first Excel mention in a non-Languages line (with any level in
+  brackets) is replaced by the wording;
+- the candidate's id is `<base id>+office`; its tags are the base's plus `tool:Microsoft Office`; its sources are the
+  base's plus the owner-confirmed source; its status is `pending_review`;
+- a base is skipped, with the reason, when it already states Microsoft Office, mentions VBA, macros or advanced Excel,
+  has no Excel mention, or its composed id is taken.
+
+**The CLI** (prints JSON on stdout; writes nothing; refuses a registry outside `private/`):
+
+```
+python -m internpilot.cli.compose_skill_blocks --registry private/internpilot2/evidence_registry.json --source-id <id> [--wording "..."] [--root <repository>]
+```
+
+The output holds `registry_version`, `registry_sha256`, `source_id`, `wording`, and `candidates`: each candidate has
+`base_id`, `block` (ready to add as `pending_review`), `lines_sha256` and an `approval_template`. It also lists
+`skipped`, each with its reason.
+
+**The steps for the private update:**
+1. Keep the current registry version byte-identical.
+2. In the new version, add the source: `{"id": "<id>", "label": "...", "kind": "owner_confirmed", "dated": "2026-11-26",
+   "statement": "<the owner's words, quoted>"}`.
+3. Run the composer.
+4. Show the owner each candidate's exact lines.
+5. Add only the blocks the owner approves, with `"status": "approved"` and `"approval": {"owner": "...", "approved_on":
+   "YYYY-MM-DD", "lines_sha256": "<as printed>"}`. Any other block stays `pending_review` or is left out.
+6. Validate with the loader.
+
+**A check for the private update:** if the registry's `forbidden_patterns` name Microsoft Office, QA check A10 fails any
+CV that uses the composed block. Those patterns are the owner's content, to adjust only on the owner's word.
+
+## 17. The owner-resolutions file and its CLI
+
+**The file:** `private/internpilot2/owner_resolutions.json`, holding `{"schema_version": "1.0", "file_version": <number of
+entries>, "entries": [...]}`. Each entry:
+
+| Field | Meaning |
+|---|---|
+| `id` | `res-0001`, `res-0002`, … in order |
+| `kind` | `resolve`, `reject` or `redraft_cv` |
+| `posting_key` | the job key |
+| `snapshot_sha256` | the JD snapshot the decision was made on. A changed posting no longer matches |
+| `check_ids` | `resolve` only: the blocking checks settled |
+| `basis` | `resolve` only: `employer_confirmation`, `owner_fact` or `owner_accepts_gap` |
+| `reason` | in the owner's words (10 or more characters) |
+| `owner`, `decided_on` | who decided, and the date (YYYY-MM-DD) |
+| `prev_sha256`, `entry_sha256` | the chain: an edited, removed or reordered entry makes the file fail to load |
+
+**Resolvable checks and their bases:**
+
+| Check | Bases |
+|---|---|
+| R-PERIOD, R-COHORT | `employer_confirmation`, `owner_fact`, `owner_accepts_gap` |
+| R-DEGREE, R-SCHOOL, R-ACADEMIC, R-CLEARANCE, R-AUTH, R-ROLE | `employer_confirmation`, `owner_fact` |
+| R-LOCATION | `employer_confirmation` |
+
+**Never resolvable here:** R-SKILL, R-EXPERIENCE, any failed check, the language gate, an exclusion-list match, a stale
+posting, and a possible repeat of a submitted application.
+
+**The CLI** (`python -m internpilot.cli.owner_resolve`):
+
+```
+python -m internpilot.cli.owner_resolve --state private/internpilot2/c2_run/<stamp>/state.json \
+    --resolutions private/internpilot2/owner_resolutions.json --key <job key> --kind resolve \
+    --checks R-DEGREE --basis employer_confirmation --reason "<why>" --decided-on YYYY-MM-DD [--write] [--root <repository>]
+```
+
+- **What it checks,** against the latest state:
+  - the key exists;
+  - the posting is unchanged since its last evaluation;
+  - `resolve`: the role is held, every blocking check is named, and each check is resolvable with the basis given.
+    It refuses a hard failure, or a hold that includes R-SKILL;
+  - `reject`: the state allows it;
+  - `redraft_cv`: a CV is waiting for review.
+- **What it does:** it prints the entry, and appends it only with `--write` (an atomic replace, mode 600). It never
+  changes the state, the profile or the registry.
+- **From a frozen export:** both CLIs need `--root <repository folder>`, so paths are checked against that repository's
+  `private/`.
+- **Where the file is read:** the daily run takes `--resolutions <path>`, and helper v3 takes `--resolutions <file name>`.
+- **One order matters:** a `resolve` decision needs an evaluation by this version, because older states do not record
+  their blocking check ids. So resolutions for the eight postings can be recorded only after the first run on this code.
+
+## 18. CV versions: what happens to postings 3 and 6
+
+- **The rule.**
+  - A CV waiting for the owner's review is never made again automatically: the state machine allows the move back to
+    `CV_DRAFTED` only as an owner override.
+  - A new version is made only when the owner records `redraft_cv`, and the CV's content fingerprint differs from the
+    latest version's.
+  - The fingerprint, `cv_content_sha256`, covers the template and the designed content of the base plan: its
+    statements, skills block, summary and headings, with their exact text.
+  - An unchanged CV is refused, and the reason is recorded.
+  - A version made before fingerprints existed, such as C2's, has none. An explicit request then makes the new version:
+    the owner decides.
+- **Posting 6:** without a request, it is never made again, whatever the profile or registry change. That is the
+  expected outcome.
+- **Posting 3:**
+  - its v1 lacks Microsoft Office. Once the owner approves a composed Office block (section 16), the owner records
+    `redraft_cv` for posting 3;
+  - the next run then makes v2: posting 3 asks for Microsoft Office, so the planner picks the approved composed block
+    through its tool tag, and QA runs as usual;
+  - "[3] CV-ready with approved Office evidence" therefore needs that one owner decision.
+
+## 19. Helper v3, its rehearsal and the fresh export
+
+**The fresh frozen export:**
+- `build/p52-item4/88634d9`: `agents/src` and `packages/cv-builder` of the final code commit, made by `git archive`.
+- 83 files (the 79 before, plus the 4 new modules); no bytecode caches.
+- Digest `2079e295e8aab2c25fce44ba975600085f78d57ab3450a502e0f91490d910d22`, computed as the helpers do. The same code
+  gives `a772de79…` for `bcab860`.
+- It lives inside `build/p52-item4`, so `docx` resolves from T1's folder.
+- An intermediate export, `build/p52-item4/69508b9` (`e049d1bd…`), is superseded and not to be used: the pinned digest
+  refuses it.
+
+**Helper v3:**
+- `build/p52-item4/helper/c2_daily_run_v3.py`, 659 lines, SHA-256
+  `1c5a4c3f22947469b0d491b826edf494619b743f87db812b95566602b5b26120`. The same file is in the notes folder `p55-c3/`.
+- It is C2 v2 (report 54, appendix A) with these changes:
+  - the CV cap may be up to 10;
+  - `--expect-profile-sha` is required;
+  - an optional `--resolutions <file name>`, whose chain the helper checks before the run; the trace records its hash
+    and its entry count by kind;
+  - `--seed-trace` replaces V2's folder as the seed:
+    - the last completed run's `state.json` and `cv/` folder are checked against that run's trace (`state.json`
+      hash, CV file hashes, the CV records' check IDs), then copied into the new run folder;
+    - so CVs already made are known and not made again, and each run folder holds the whole current state;
+    - the seed folder is checked again after the run;
+  - the trace is named `c3-daily_<stamp>` and records the run folder, so the next run can seed from it;
+  - the run report's bands, applied resolutions and decision outcomes go into the trace as counts and fixed outcome
+    strings.
+- **Unchanged:** the sandbox, the environment check, the tripwire, the probes, the process-group end and the sweep.
+
+**The rehearsal** (`p55-c3/rehearse_c2v3.py`, `f34f9313…`):
+- Synthetic data, the new export, the pinned sandbox profile, and the installed LibreOffice.
+- **14 of 14 scenarios, 144 of 144 checks:**
+
+| Scenario | Result |
+|---|---|
+| A: cap 10, real CVs | completed: 5 CVs (the five clear postings), each passing 19 of 19 checks; the held posting waits; bands recorded; LibreOffice's profile only in the run folder |
+| B: a chained run seeded from A's trace | completed: no CV made again; A's folder unchanged; A's CVs carried into the new folder |
+| C: a resolution recorded with the owner CLI, then a run | completed: the resolved posting's CV made; the resolution applied; the trace records the file by hash and count only |
+| D: a redraft request for an unchanged CV | completed: no CV; outcome "not applied: the CV content would not change" |
+| E: time limit 4 s | stopped: the group ended, nothing left running, the sandbox proof kept |
+| F, G: a permissive or unpinned sandbox profile | refused |
+| R01 to R07: a switch on; a wrong export digest; a seed folder that differs from its trace; a seed run not completed; the cap raised to 11; a tampered resolutions file; a profile whose fingerprint differs | refused |
+
+- **Every scenario also checked:** the trace holds no fact, posting text, employer, title, candidate name, CV file name or
+  home path; the seed folder is unchanged; the helper writes only its run folder and its trace; nothing new in
+  `~/Library`.
+
+**Found and fixed by the rehearsal:**
+- **A privacy defect in the first helper v3 draft:** the trace recorded the seed's files keyed by path, and CV file paths
+  name the candidate, the employer and the role. The trace now keeps a file count and tree digests only.
+- **A code defect,** fixed in `88634d9`: the two owner CLIs took the repository from their own location, so they
+  refused from a frozen export. Both now take `--root`.
+- **A fixture:** "bachelor's students only" is a hard conflict for a master's student, not a hold. The held fixture now
+  says "Currently pursuing a bachelor's degree".
+
+## 20. Draft command blocks for the next controlled run: NOT APPROVED
+
+**Draft only:**
+- for the P4.4 session's review;
+- nothing here is approved to run;
+- `PROFILE_FILE_TBD` and `PROFILE_SHA_TBD` stand for the new profile version's file name and fingerprint, which the P4.4
+  session gives after its private updates.
+
+As written, the helper refuses the blocks (the profile file is missing).
+
+**Block C3-1 (checks; names only):**
+
+```zsh
+R=${HOME}/code/internpilot-ai
+H=${R}/build/p44-gate-d-tooling/build/p52-item4
+PY=${R}/agents/.venv/bin/python
+print -r -- "1c5a4c3f22947469b0d491b826edf494619b743f87db812b95566602b5b26120  ${H}/helper/c2_daily_run_v3.py" | shasum -a 256 -c
+print -r -- "a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085  ${H}/t2/c2-offline.sb" | shasum -a 256 -c
+ls -d ${R}/private/internpilot2/c2_postings.json ${R}/private/internpilot2/PROFILE_FILE_TBD ${R}/private/internpilot2/c2_run/20261126T091811Z ${R}/private/internpilot2/live_evidence/c2-daily_20261126T091811Z.json /Applications/LibreOffice.app ${H}/node_modules/docx ${H}/88634d9
+```
+
+**Block C3-2a (the run, without owner resolutions):**
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v3.py --root ${R} --export ${H}/88634d9 --expect-digest 2079e295e8aab2c25fce44ba975600085f78d57ab3450a502e0f91490d910d22 --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile PROFILE_FILE_TBD --expect-profile-sha PROFILE_SHA_TBD --postings c2_postings.json --seed-trace c2-daily_20261126T091811Z.json
+```
+
+**Block C3-2b (the same, with the owner's resolutions file):** C3-2a with ` --resolutions owner_resolutions.json`
+added at the end. A `redraft_cv` entry for posting 3 can be recorded against C2's state, because a redraft needs no
+blocking check ids. `resolve` entries need this version's first run (section 17).
+
+**Checked offline:**
+
+| Check | Result |
+|---|---|
+| `zsh -n` | all three blocks parse |
+| The owner-block rules | no `!` or `#`; every variable braced; no user name, no secret |
+| C3-2a and C3-2b, word by word | they differ only by `--resolutions owner_resolutions.json` |
+| A stand-in interpreter | exactly 10 environment names; 21 and 23 arguments, with the new export, its digest, the seed trace, and the placeholders |
+
+**What the seed check will verify** against C2's trace:
+- `state.json` `fab32585…`;
+- the 4 CV file hashes;
+- the 2 records' check IDs.
+
+The C2 folder holds exactly those files in `cv/` (2 PDF, 2 DOCX, 2 records), and it is only read.
+
+## 21. Expected results, fingerprints, remaining holds and next steps
+
+**Expected in the next run,** subject to genuine eligibility. These are the builder's reading of the code; the P4.4
+session's preview on the real postings decides:
+
+| Posting | Expected | Why |
+|---|---|---|
+| 6 | keeps its v1; no new CV | no redraft request |
+| 3 | keeps v1; v2 only on the owner's `redraft_cv` | v2 then shows the approved Office block (section 18) |
+| 1 | possibly clear, CV (score 71.2, medium band) | with the profile's credit-bearing status recorded, a credit-only condition no longer blocks; other open points are unknown |
+| 5 | possibly clear, CV (81.2, high band) | the duty bullet no longer makes a skill mandatory; its qualifications section is now read, and a genuine gap there would still hold it |
+| 7 | possibly clear, CV (73.6, medium band) | the OR group is met by a verified tool |
+| 2 | held (R-DEGREE) | resolvable only by an owner decision with a basis |
+| 4 | held (R-DEGREE; R-SKILL for tools recorded as not held) | R-SKILL is never resolvable |
+| 8 | `INELIGIBLE` (R-LOCATION) | the negative control |
+
+- **New CVs:** from 0 to 3, plus posting 3's v2 if requested, within the cap of 10.
+- **Scores:** may differ slightly from C2's where parsing changed a skill's strength (postings 5 and 7). The weights are
+  unchanged.
+
+**Fingerprints:**
+- **The code's:** the export `2079e295…` (83 files) and helper v3 `1c5a4c3f…`; the sandbox profile `a0526421…` is
+  unchanged.
+- **The private ones,** from the P4.4 session's updates:
+  - the new profile version and its fingerprint;
+  - the new registry version and its canonical hash.
+- By this code, the fingerprints of the earlier profile versions (`ff97e87b…`, `9def8412…`) stay as they are.
+
+**Remaining holds by design:**
+- posting 2's degree wording, until an owner decision;
+- posting 4's genuine gaps;
+- posting 8's location.
+
+**Next:**
+1. The P4.4 session's independent review of `cd0d072..88634d9`, the export, helper v3, the rehearsal and these blocks.
+2. Its private updates: the profile with `credit_bearing`; the registry with the owner-confirmed source and the composed
+   blocks, kept pending until the owner approves their exact lines.
+3. Its offline preview on the eight real postings, baseline against new.
+4. The owner's decision on the LibreOffice folder in `~/Library` (section 15).
+5. A separate approval of any run.
+
+The owner's review of the two C2 CVs stays open.
+
+## 22. Files
+
+- **In git:**
+  - the code and tests of the six commits;
+  - this report (sections 12 to 22);
+  - `docs/v2/43_MINIMAL_GO_LIVE_PLAN.md`;
+  - `docs/v2/README.md`.
+- **Outside git:**
+  - `build/p52-item4/88634d9` (the export) and `build/p52-item4/helper/c2_daily_run_v3.py`;
+  - the superseded `build/p52-item4/69508b9`;
+  - the notes folder `p55-c3/`: the helper, the rehearsal, `SHA256SUMS`, the rehearsal record and four example traces.
+- **Nothing under `private/` was read beyond names, and nothing was written there.**
