@@ -277,14 +277,20 @@ class EvidenceRegistry(_Model):
         body = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(body.encode()).hexdigest()
 
-    def numeric_tokens(self) -> frozenset[str]:
-        """Every token containing a digit in approved content. A generated CV may not contain any other number."""
+    def numeric_tokens(self, include_pending: bool = False) -> frozenset[str]:
+        """Every token containing a digit in approved content. A generated CV may not contain any other number.
+
+        Statements, summaries and skills blocks count only when approved, so a pending draft's figures can never pass
+        QA check A8. `include_pending` is for a build the owner explicitly allowed to use pending entries."""
+        def ok(status: str) -> bool:
+            return include_pending or status == "approved"
+
         texts = [self.header.contact, self.header.availability]
         texts += [f"{e.line} {e.dates}" for e in self.education]
         texts += [f"{e.org}{e.detail} {e.dates} " + " ".join(f"{r.title} {r.dates}" for r in e.roles) for e in self.employers]
         texts += [f"{p.org}{p.detail} {p.dates}" for p in self.projects]
-        texts += [s.text for s in self.statements] + [s.text for s in self.summaries]
-        texts += [f"{label} {text}" for b in self.skill_blocks for label, text in b.lines]
+        texts += [s.text for s in self.statements if ok(s.status)] + [s.text for s in self.summaries if ok(s.status)]
+        texts += [f"{label} {text}" for b in self.skill_blocks if ok(b.status) for label, text in b.lines]
         return frozenset(numeric_tokens(" ".join(texts)))
 
 

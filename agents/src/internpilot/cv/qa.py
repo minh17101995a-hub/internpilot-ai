@@ -174,8 +174,9 @@ def run_qa(registry: EvidenceRegistry, content: Mapping[str, Any], docx: Path, p
         cover_ok = cover_ok and len(atoms) == len(set(atoms)) and set(atoms) == want
     add("A7", "each role states every recorded achievement exactly once (none dropped, none repeated)",
         cover_ok and len(owners_bullets) == len(registry.owner_keys()))
-    extra = sorted(numeric_tokens(text) - registry.numeric_tokens())
-    add("A8", "no number that is not in the registry", not extra, ", ".join(extra[:6]))
+    extra = sorted(numeric_tokens(text) - registry.numeric_tokens(include_pending=allow_pending))
+    add("A8", "no number that is not in the registry's approved content"
+        + (" (or in entries explicitly allowed while pending review)" if allow_pending else ""), not extra, ", ".join(extra[:6]))
     got = tuple(tuple(x) for x in content["skills"])
     block = next((b for b in registry.skill_blocks if tuple(b.lines) == got), None)
     add("A9", "the skills section is one reviewed block, ending with the languages line",
