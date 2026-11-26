@@ -10,6 +10,7 @@ the P4.4 session at about 13:31 (checked with `date`) · **preparation only: not
 - **Reviewed by the P4.4 session** the same day: correct. T1 is ready for the owner's approval. Block T2-2 is now
   fail-closed, with a checksum re-check just before mounting (section 15). The checkers and the pinned files are
   unchanged. The review approves nothing.
+- **T1 approved by the owner,** 26 Nov 2026, about 14:12: "Approve T1" (section 16). T2 waits for its own approval.
 
 ## 1. Outcome
 
@@ -609,6 +610,24 @@ addresses or home paths.
 - the rehearsal result.
 
 **Next:** the owner's approval of T1; T2's approval after this fix.
+
+## 16. The owner's T1 approval (26 Nov 2026)
+
+Given in the P4.4 session and relayed to the builder.
+
+| | |
+|---|---|
+| The question | "Approve T1: install the docx library (22 pinned packages from npm)?" |
+| The owner's words | "Approve T1" |
+| When | about 14:12 (+08), checked with `date` |
+
+- **The commands:** the P4.4 session gives the owner blocks T1-1, T1-2 and T1-3 exactly as in this report at `486d053`. The
+  owner runs them in their own Terminal.
+- **Before the run:** `build/p52-item4/node_modules` does not exist, and `t1/` holds only the two empty npm settings files.
+- **The trace:** the P4.4 session reads the `t1-check_<stamp>` trace itself and relays the facts. A record of the run
+  follows in its own section, from those facts only.
+- **While T1 runs,** the builder runs nothing and changes no block or pinned file.
+- **The approval covers T1 only.** T2 needs its own approval.
 
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 

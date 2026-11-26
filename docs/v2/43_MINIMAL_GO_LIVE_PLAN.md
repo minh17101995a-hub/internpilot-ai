@@ -232,6 +232,8 @@ section 3).
   - C2 then needs a sandboxed run block and, recommended, a helper revision (v2) with its own review.
 - **T1 and T2 reviewed, 26 Nov 2026** (report 53, section 15): correct. T1 ready for the owner's approval; block T2-2 made
   fail-closed (a checksum re-check before mounting, each step only after the one before), the checkers unchanged.
+- **T1 approved, 26 Nov 2026** (report 53, section 16): "Approve T1", about 14:12; the owner runs blocks T1-1 to T1-3 as
+  at `486d053`. T2 waits for its own approval.
 
 ## 7. Item 5: owner review and email notifications
 
