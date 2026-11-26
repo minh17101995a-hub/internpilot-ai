@@ -295,3 +295,16 @@ read both trace files, and so did I.
 **Still open:**
 - **D2's step 2,** the Site URL and redirect URLs, waits for D3's address.
 - **Next:** the owner's choice of approach B or A (report 47, section 3), before D3's package.
+
+## 11. Step 2 executed on 26 Nov 2026, with D3
+
+**D2 is done.** The owner set the two URLs as D3's last step (report 49, sections 7 and 15), once D3 had read back the
+production address `internpilot-web.vercel.app`.
+
+- **In Supabase,** the live project, under Authentication, URL Configuration. The owner's paste:
+  - "the Site URL as it now reads: https://internpilot-web.vercel.app";
+  - "the full list of Redirect URLs. https://internpilot-web.vercel.app".
+- **One exact URL,** no wildcard and no other entry. The Site URL no longer points to `http://localhost:3000`.
+- **The trace:** the owner's words only. Auth's public settings do not include these values, and no screenshot has
+  been reported. This is the one step of D2 and D3 without a read-back.
+- **Nothing else changed:** new sign-ups stay off (section 10), and anonymous sign-ins too.

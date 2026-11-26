@@ -108,6 +108,15 @@ exists (report 07).
   "deploys only by the owner's command", in place of "automatic production deploys only from the reviewed branch".
 - **D3, 26 Nov 2026:** prepared as report 49, for the P4.4 session's review: the CLI, the project without Git, the web
   settings, the project settings, the upload for D4, and D2's step 2. Nothing is deployed in D3.
+- **D3 done, and D2 done, 26 Nov 2026** (report 49 section 15; report 48 section 11). The owner ran D3 from 07:28 to
+  about 08:15:
+  - the project `internpilot-web` exists with no Git connection and no deployment, on Node 24.x with Root Directory
+    `apps/web`; its production address is `internpilot-web.vercel.app`;
+  - its nine settings are read back, with no forbidden name;
+  - the Supabase Site URL and the one redirect URL are that address.
+
+  Two deviations, both handled: `link`'s token file, deleted; and the CLI's Git-branch question, met with
+  `--yes --force`.
 
 ## 5. Item 3: controlled live internship discovery
 
@@ -207,11 +216,11 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 1. S2: the identity on the unpushed commits: **decided, keep** ("Keep it", 25 Nov 2026).
 2. S3 and S4: **done** (25 Nov 2026): the branch pushed, draft pull request #1, merged as merge commit `8cf8985`,
    every SHA kept. The record commits after `44fc212`: their own scanned push and pull request, a separate decision.
-3. D1 and D2's step 1: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off
-   on the live project (report 48, section 10). D2's step 2, the redirect URLs, comes with D3, before any public
-   address.
+3. D1 and D2: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off on the
+   live project (report 48, section 10); the Site URL and the one redirect URL (report 48, section 11).
 4. D3 and D4: the hosting project, then the preview and production. Approach B **decided** (26 Nov 2026,
-   report 47 section 3): no Git connection; deploys only by the owner's command.
+   report 47 section 3): no Git connection; deploys only by the owner's command. D3 **done** (26 Nov 2026, report
+   49 section 15). Next: D4's package, the protected preview first, then production.
 5. V1 and V2: the first board, then one supervised read-only run.
 6. C1 and C2: the screening profile, then one supervised daily run.
 7. R1: the browser check of the review pages.

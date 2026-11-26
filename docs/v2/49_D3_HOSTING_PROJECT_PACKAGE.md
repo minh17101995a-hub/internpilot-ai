@@ -94,7 +94,9 @@ nothing run.
 
 **How the values travel:**
 - **Typed once, at hidden prompts** (`getpass`). The helper then adds each name to its environments through
-  `vercel env add <name> <environment>`, with the value on the CLI's standard input.
+  `vercel env add <name> <environment> --yes --force`, with the value on the CLI's standard input. The two options
+  were added during the run (section 15): `--yes` answers the CLI's Git-branch question for Preview with its
+  default, all Preview branches; `--force` lets a re-run overwrite a name already added, with the same checked value.
 - **Never on a command line, in a shell variable, in the history or in a log.** The helper masks the values in
   anything the CLI prints.
 - **It refuses on the first check that fails,** before anything is sent. It stops at the first refusal by the CLI.
@@ -333,7 +335,7 @@ added = 0
 for name, hint, ok, envs in SETTINGS:
     for target in envs:
         try:
-            r = subprocess.run([cli, "--global-config", gconf, "env", "add", name, target], input=values[name], text=True, capture_output=True, cwd=up, env=env, timeout=120)
+            r = subprocess.run([cli, "--global-config", gconf, "env", "add", name, target, "--yes", "--force"], input=values[name], text=True, capture_output=True, cwd=up, env=env, timeout=120)
         except subprocess.TimeoutExpired:
             sys.exit("STOPPED: the CLI did not finish adding " + name + " for " + target + " within 120 seconds (it may have asked a question); nothing more was added")
         out = r.stdout + r.stderr
@@ -558,6 +560,76 @@ name and IDs are left out here.
 - **The upload folder** holds `.gitignore`, `.vercel`, `apps`, `package-lock.json`, `package.json` and `packages`.
   There is no `.env.local`.
 
-**Still to run:** step 5 (the five settings, with `6ef4a3e`'s helper and `APP_BASE_URL` set to
-`https://internpilot-web.vercel.app`), step 6 (the read-back), and step 7 (D2's step 2). This section is completed
-when D3 is over.
+**Stage 5: the five settings, in four runs, and a second deviation.**
+
+| Run | What happened | Sent to Vercel |
+|---|---|---|
+| 1 | `REFUSED` at the URL. A 46-character value, most likely the publishable key typed at the URL prompt | nothing |
+| 2 | `REFUSED` at the URL: it ended with a `/`. Without it, the value has the right shape and matches the live identity, as the P4.4 session checked offline from lengths and yes/no answers, printing nothing of the value | nothing |
+| 3 | all five values passed. The URL for Production: exit 0. The URL for Preview: **exit 1**, on the CLI's question "Leave empty to apply to all Preview branches. ? Git …", then "Error: An unexpected error occurred in env: Error: Cannot stop a span which is already stopped". The helper printed its `STOPPED` line | 1 of 9: the URL for Production |
+| 4 | the corrected helper (`--yes --force`): "all five values pass their checks; APP_BASE_URL is https://internpilot-web.vercel.app", nine lines with exit 0, `added 9 of 9` (`d3-6-env-add.log`, 08:12:31) | all 9 |
+
+- **The deviation:**
+  - for a single Preview target, 65.14.0's `env add` asks which Git branch, unless given `--yes` or `--git-branch`,
+    or run without a terminal in a way it recognises;
+  - the helper gives it no terminal, so the question failed, and the CLI exited 1 rather than waiting (section 14's
+    timeout catch did not come into it);
+  - the cause comes from the CLI's own embedded text, which the P4.4 session read without running it.
+
+  Its options:
+  - `--yes` accepts the default choices, here all Preview branches;
+  - `--force` overwrites a name already in the same environment;
+  - `--value` would put the value on the command line, so it is not used.
+- **The fix,** the P4.4 session's: the call gains `"--yes", "--force"`. `--force` makes the re-run safe: it
+  overwrote run 3's production URL with the same checked value. Both sessions checked the fix offline against a
+  stand-in CLI that asks the branch question and refuses an existing name:
+  - mine, 8 of 8: the reviewed helper reproduces the failure, and re-run unchanged it stops at once;
+  - the fixed one makes nine calls, all exit 0, each ending with `--yes --force`, values only on standard input and
+    masked;
+  - the URL check refuses a trailing slash and a 46-character key-shaped value.
+- **What the CLI printed,** run 4:
+  - "Overrode" for each name: its wording with `--force`;
+  - the two `NEXT_PUBLIC_*` names as type Config, with its warning that such a value is exposed to anyone visiting the
+    site, as section 1 says;
+  - `OWNER_USER_ID`, `APP_BASE_URL` and `SUBMISSION_MODE` as type Secret: "Stored as Secret by default. This value is
+    hidden in the dashboard and unavailable to pulls".
+- **No value in the log:** the URL, the key and the owner id appear only as `<value>`. The P4.4 session's pattern
+  check and mine both count 0 unmasked values.
+- **This report's helper block now holds the version that ran.** It changes one line from `6ef4a3e`. The rehearsal,
+  updated to expect the new arguments, passes 22 of 22 on it, and all 14 blocks parse.
+
+**Stage 6: the read-back.**
+- **`vercel env ls`,** `d3-7-env-ls.log` (08:13:22): nine rows:
+  - `SUBMISSION_MODE`: Preview and Production, Secret;
+  - `APP_BASE_URL`: Production, Secret;
+  - `OWNER_USER_ID`: Preview and Production, Secret;
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SUPABASE_URL`: Preview and Production, Config.
+
+  Every value shows as "Hidden" or as an encrypted blob; none is readable.
+- **The check,** `d3-7-env-check.log` (08:13:26): 2, 2, 2, 1 and 2 for the five names, and "never-on-the-web names
+  present: none".
+
+**Stage 7: D2's step 2,** in Supabase, under Authentication, URL Configuration. The owner's paste:
+- "the Site URL as it now reads: https://internpilot-web.vercel.app";
+- "the full list of Redirect URLs. https://internpilot-web.vercel.app".
+
+One exact URL, no wildcard, and no other entry. No screenshot has been reported, so this step's only trace is the
+owner's words, as section 7 foresaw. It is recorded in report 48 too.
+
+**D3 is done** (26 Nov 2026, 07:28 to about 08:15):
+- the CLI 65.14.0 in its own folder, with its token kept private in `~/code/internpilot-d3/global`;
+- the project `internpilot-web`, with no Git connection, no deployment, Node 24.x and Root Directory `apps/web`;
+- the production address `internpilot-web.vercel.app`;
+- the nine settings, read back with no forbidden name;
+- the Supabase URLs set.
+
+**Two deviations, both handled:** `link`'s `.env.local`, deleted; and stage 5's Git-branch question, fixed with
+`--yes --force`.
+
+**For D4, carried over:**
+- the upload must be exactly the 104 files, with no `.env.local`, `.gitignore` or `.vercel`;
+- check for `.env.local` before deploying;
+- the build log must show Node 24, the install from the root's lockfile, `next build` and Next.js 16.4.6;
+- the region from `x-vercel-id`;
+- an anonymous request to the preview must be refused;
+- a scan of the served output: the live ref only inside the Supabase URL.
