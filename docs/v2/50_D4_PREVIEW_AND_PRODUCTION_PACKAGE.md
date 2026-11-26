@@ -318,8 +318,10 @@ cd "${UP}" && { "${VC[@]}" deploy --prod --skip-domain; echo "deploy exit $?"; }
 ### Step A2: its address and ID, its build log, and the check (contacts Vercel)
 
 ```bash
-DEP="$(grep -oE 'https://internpilot-web-[a-z0-9-]+\.vercel\.app' "${LOGS}/d4a-1-deploy.log" | tail -1)" && echo "deployment address: ${DEP}" && ls -A "${UP}" && cd "${UP}" && "${VC[@]}" inspect "${DEP}" 2>&1 | tee "${LOGS}/d4a-2-inspect.log"
+DEP="$(grep -oE 'https://internpilot-[a-z0-9]+-[a-z0-9-]+\.vercel\.app' "${LOGS}/d4a-1-deploy.log" | tail -1)" && test -n "${DEP}" && echo "deployment address: ${DEP}" && ls -A "${UP}" && cd "${UP}" && "${VC[@]}" inspect "${DEP}" 2>&1 | tee "${LOGS}/d4a-2-inspect.log"
 ```
+
+This is the corrected line that ran (deviation 1 in section 15). It also stops if no address is found.
 
 ```bash
 cd "${UP}" && "${VC[@]}" inspect "${DEP}" --logs > "${LOGS}/d4a-2-build.log" 2>&1; "${PYV}" -I -B - "${LOGS}/d4a-2-build.log" <<'PY' | tee "${LOGS}/d4a-2-build-check.log"
@@ -403,9 +405,48 @@ PY
 in section 3, one after the other. **Touch nothing that writes.** Then:
 
 ```bash
-cd "${UP}" && "${VC[@]}" logs requests --environment production --since 1h --limit 1000 --json > "${D4}/requests-a.jsonl" 2> "${LOGS}/d4a-4-requests-errors.log"; "${PYV}" -I -B - "${D4}/requests-a.jsonl" <<'PY' | tee "${LOGS}/d4a-4-pages.log"; rm -f "${D4}/requests-a.jsonl"
+D3=~/code/internpilot-d3
+D4=~/code/internpilot-d4
+SRC=~/code/internpilot-ai/build/p44-gate-d-tooling
+TREE=42dfd45adb5b96c36cfa3b61e4f1d0cb676f230f
+CLI=${D3}/cli
+GLOBAL=${D3}/global
+UP=${D3}/upload
+LOGS=${D4}/evidence
+PROD=https://internpilot-web.vercel.app
+PYV=~/code/internpilot-ai/agents/.venv/bin/python
+VC=(env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=${HOME} TERM=${TERM} VERCEL_TELEMETRY_DISABLED=1 ${CLI}/node_modules/.bin/vercel --global-config ${GLOBAL})
+DEP="$(grep -oE 'https://internpilot-[a-z0-9]+-[a-z0-9-]+\.vercel\.app' "${LOGS}/d4a-1-deploy.log" | tail -1)" && test -n "${DEP}" && echo "deployment address found"
+cd "${UP}" && "${VC[@]}" logs requests --environment production --since 1h --limit 1000 --json > "${D4}/requests-a3.jsonl" 2> "${LOGS}/d4a-4-requests-errors-3.log"; "${PYV}" -I -B - "${D4}/requests-a3.jsonl" "${DEP}" <<'PY' | tee "${LOGS}/d4a-4-pages-3.log"; rm -f "${D4}/requests-a3.jsonl"
 import collections, json, sys
-rows, more, keys = [], False, set()
+from urllib.parse import urlsplit
+dep_host = urlsplit(sys.argv[2]).hostname if len(sys.argv) > 2 and sys.argv[2] else ""
+rows, outer, inner, returned, notes = [], set(), set(), [], []
+skipped = collections.Counter()
+def where(host):
+    if not host:
+        return "no-host"
+    if dep_host and host == dep_host:
+        return "this-deployment"
+    if host == "internpilot-web.vercel.app":
+        return "production-domain"
+    return "other-host"
+def take(rec):
+    if not isinstance(rec, dict):
+        return
+    inner.update(rec)
+    raw = str(rec.get("requestPath") or rec.get("path") or rec.get("request_path") or rec.get("url") or "")
+    path = (urlsplit(raw).path if raw.startswith("http") else raw).split("?", 1)[0]
+    if not path:
+        skipped["no path"] += 1
+        return
+    if path.startswith("/_next/") or path == "/favicon.ico":
+        skipped["assets"] += 1
+        return
+    when = str(rec.get("timestamp") or rec.get("time") or rec.get("date") or "")[:19]
+    method = str(rec.get("requestMethod") or rec.get("method") or "")
+    status = str(rec.get("httpStatus") or rec.get("statusCode") or rec.get("status") or rec.get("responseStatusCode") or "")
+    rows.append((when, method, path, status, where(str(rec.get("requestHostname") or ""))))
 for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     line = line.strip()
     if not line:
@@ -413,26 +454,52 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     try:
         record = json.loads(line)
     except ValueError:
+        notes.append("unreadable line skipped")
         continue
     if not isinstance(record, dict):
         continue
-    keys.update(record)
-    if record.get("type") == "summary":
-        more = bool(record.get("pagination"))
+    outer.update(record)
+    kind = record.get("type")
+    if kind == "summary" or "recordsReturned" in record:
+        returned.append(record.get("recordsReturned"))
+        page = record.get("pagination") if isinstance(record.get("pagination"), dict) else {}
+        notes.append("summary: hasMore " + json.dumps(page.get("hasMore")) + "; next page offered: " + ("yes" if page.get("next") else "no") + "; outputIncomplete " + json.dumps(record.get("outputIncomplete", False)))
+        notes.append("window searched: " + json.dumps(record.get("timeRange"))[:300])
+        notes.append("excluded intervals: " + json.dumps(record.get("excludedIntervals"))[:600])
         continue
-    path = str(record.get("requestPath") or record.get("path") or "").split("?", 1)[0]
-    if not path or path.startswith("/_next/") or path == "/favicon.ico":
+    if kind == "warning":
+        notes.append("warning: " + str(record.get("reason")) + " " + json.dumps(record.get("data"))[:300])
         continue
-    rows.append((str(record.get("timestamp") or record.get("time") or "")[:19], str(record.get("requestMethod") or record.get("method") or ""), path, str(record.get("httpStatus") or record.get("statusCode") or record.get("status") or "")))
+    if record.get("status") == "error":
+        notes.append("error: " + str(record.get("reason")) + ": " + str(record.get("message"))[:300])
+        continue
+    data = record.get("data")
+    if isinstance(data, list):
+        for item in data:
+            take(item)
+    elif isinstance(data, dict):
+        found = next((data[k] for k in ("requests", "records", "items", "rows") if isinstance(data.get(k), list)), None)
+        if found is not None:
+            for item in found:
+                take(item)
+        else:
+            take(data)
+    else:
+        take(record)
+print("deployment host known: " + ("yes" if dep_host else "no"))
 for row in sorted(rows):
     print(" ".join(row))
-counts = collections.Counter((path, status) for _, _, path, status in rows)
-print("pages and statuses: " + (", ".join(p + " " + s + " x" + str(n) for (p, s), n in sorted(counts.items())) or "none"))
-print("records shown: " + str(len(rows)) + ("; more matched beyond the limit" if more else ""))
+counts = collections.Counter((host, path, status) for _, _, path, status, host in rows)
+print("pages and statuses: " + (", ".join(h + " " + p + " " + s + " x" + str(n) for (h, p, s), n in sorted(counts.items())) or "none"))
+print("page records shown: " + str(len(rows)) + "; skipped: " + (", ".join(k + " " + str(v) for k, v in sorted(skipped.items())) or "none") + "; recordsReturned reported: " + (", ".join(str(x) for x in returned) or "none"))
+for note in notes:
+    print(note)
 if not rows:
-    print("no page record recognised; field names seen (names only): " + ", ".join(sorted(keys)))
+    print("no page record recognised; outer field names: " + ", ".join(sorted(outer)) + "; inner field names: " + (", ".join(sorted(inner)) or "none"))
 PY
 ```
+
+This is run 4's block, which traced the look (section 15). Run 5 called the same parser from a file, for the Review page.
 
 **Expected:** a line for each page opened, each with status 200 (`/` with 307), and nothing else. If the command
 refuses, use the fallback in section 3.
@@ -516,9 +583,48 @@ The settings page must show:
 Touch nothing that writes. Then:
 
 ```bash
-cd "${UP}" && "${VC[@]}" logs requests --environment production --since 1h --limit 1000 --json > "${D4}/requests-b.jsonl" 2> "${LOGS}/d4b-3-requests-errors.log"; "${PYV}" -I -B - "${D4}/requests-b.jsonl" <<'PY' | tee "${LOGS}/d4b-3-pages.log"; rm -f "${D4}/requests-b.jsonl"
+D3=~/code/internpilot-d3
+D4=~/code/internpilot-d4
+SRC=~/code/internpilot-ai/build/p44-gate-d-tooling
+TREE=42dfd45adb5b96c36cfa3b61e4f1d0cb676f230f
+CLI=${D3}/cli
+GLOBAL=${D3}/global
+UP=${D3}/upload
+LOGS=${D4}/evidence
+PROD=https://internpilot-web.vercel.app
+PYV=~/code/internpilot-ai/agents/.venv/bin/python
+VC=(env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=${HOME} TERM=${TERM} VERCEL_TELEMETRY_DISABLED=1 ${CLI}/node_modules/.bin/vercel --global-config ${GLOBAL})
+DEP="$(grep -oE 'https://internpilot-[a-z0-9]+-[a-z0-9-]+\.vercel\.app' "${LOGS}/d4a-1-deploy.log" | tail -1)" && test -n "${DEP}" && echo "deployment address found"
+cd "${UP}" && "${VC[@]}" logs requests --environment production --since 1h --limit 1000 --json > "${D4}/requests-b2.jsonl" 2> "${LOGS}/d4b-3-requests-errors-2.log"; "${PYV}" -I -B - "${D4}/requests-b2.jsonl" "${DEP}" <<'PY' | tee "${LOGS}/d4b-3-pages-2.log"; rm -f "${D4}/requests-b2.jsonl"
 import collections, json, sys
-rows, more, keys = [], False, set()
+from urllib.parse import urlsplit
+dep_host = urlsplit(sys.argv[2]).hostname if len(sys.argv) > 2 and sys.argv[2] else ""
+rows, outer, inner, returned, notes = [], set(), set(), [], []
+skipped = collections.Counter()
+def where(host):
+    if not host:
+        return "no-host"
+    if dep_host and host == dep_host:
+        return "this-deployment"
+    if host == "internpilot-web.vercel.app":
+        return "production-domain"
+    return "other-host"
+def take(rec):
+    if not isinstance(rec, dict):
+        return
+    inner.update(rec)
+    raw = str(rec.get("requestPath") or rec.get("path") or rec.get("request_path") or rec.get("url") or "")
+    path = (urlsplit(raw).path if raw.startswith("http") else raw).split("?", 1)[0]
+    if not path:
+        skipped["no path"] += 1
+        return
+    if path.startswith("/_next/") or path == "/favicon.ico":
+        skipped["assets"] += 1
+        return
+    when = str(rec.get("timestamp") or rec.get("time") or rec.get("date") or "")[:19]
+    method = str(rec.get("requestMethod") or rec.get("method") or "")
+    status = str(rec.get("httpStatus") or rec.get("statusCode") or rec.get("status") or rec.get("responseStatusCode") or "")
+    rows.append((when, method, path, status, where(str(rec.get("requestHostname") or ""))))
 for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     line = line.strip()
     if not line:
@@ -526,26 +632,52 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     try:
         record = json.loads(line)
     except ValueError:
+        notes.append("unreadable line skipped")
         continue
     if not isinstance(record, dict):
         continue
-    keys.update(record)
-    if record.get("type") == "summary":
-        more = bool(record.get("pagination"))
+    outer.update(record)
+    kind = record.get("type")
+    if kind == "summary" or "recordsReturned" in record:
+        returned.append(record.get("recordsReturned"))
+        page = record.get("pagination") if isinstance(record.get("pagination"), dict) else {}
+        notes.append("summary: hasMore " + json.dumps(page.get("hasMore")) + "; next page offered: " + ("yes" if page.get("next") else "no") + "; outputIncomplete " + json.dumps(record.get("outputIncomplete", False)))
+        notes.append("window searched: " + json.dumps(record.get("timeRange"))[:300])
+        notes.append("excluded intervals: " + json.dumps(record.get("excludedIntervals"))[:600])
         continue
-    path = str(record.get("requestPath") or record.get("path") or "").split("?", 1)[0]
-    if not path or path.startswith("/_next/") or path == "/favicon.ico":
+    if kind == "warning":
+        notes.append("warning: " + str(record.get("reason")) + " " + json.dumps(record.get("data"))[:300])
         continue
-    rows.append((str(record.get("timestamp") or record.get("time") or "")[:19], str(record.get("requestMethod") or record.get("method") or ""), path, str(record.get("httpStatus") or record.get("statusCode") or record.get("status") or "")))
+    if record.get("status") == "error":
+        notes.append("error: " + str(record.get("reason")) + ": " + str(record.get("message"))[:300])
+        continue
+    data = record.get("data")
+    if isinstance(data, list):
+        for item in data:
+            take(item)
+    elif isinstance(data, dict):
+        found = next((data[k] for k in ("requests", "records", "items", "rows") if isinstance(data.get(k), list)), None)
+        if found is not None:
+            for item in found:
+                take(item)
+        else:
+            take(data)
+    else:
+        take(record)
+print("deployment host known: " + ("yes" if dep_host else "no"))
 for row in sorted(rows):
     print(" ".join(row))
-counts = collections.Counter((path, status) for _, _, path, status in rows)
-print("pages and statuses: " + (", ".join(p + " " + s + " x" + str(n) for (p, s), n in sorted(counts.items())) or "none"))
-print("records shown: " + str(len(rows)) + ("; more matched beyond the limit" if more else ""))
+counts = collections.Counter((host, path, status) for _, _, path, status, host in rows)
+print("pages and statuses: " + (", ".join(h + " " + p + " " + s + " x" + str(n) for (h, p, s), n in sorted(counts.items())) or "none"))
+print("page records shown: " + str(len(rows)) + "; skipped: " + (", ".join(k + " " + str(v) for k, v in sorted(skipped.items())) or "none") + "; recordsReturned reported: " + (", ".join(str(x) for x in returned) or "none"))
+for note in notes:
+    print(note)
 if not rows:
-    print("no page record recognised; field names seen (names only): " + ", ".join(sorted(keys)))
+    print("no page record recognised; outer field names: " + ", ".join(sorted(outer)) + "; inner field names: " + (", ".join(sorted(inner)) or "none"))
 PY
 ```
+
+The run called the same parser from a file in the P4.4 session's scratchpad. It is shown inline here, byte for byte (section 16).
 
 ### Step B4: the fetch of production's public assets (contacts production, as any visitor)
 
