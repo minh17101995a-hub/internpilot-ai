@@ -344,6 +344,9 @@ section 3).
   - The preview: postings 1, 5 and 7 new; 6 reused; 3 reused, then revised after the block's approval; 2 and 4 held;
     8 ineligible.
   - The final blocks are in report 55, section 24, NOT APPROVED.
+  - A revision of a CV under review is made only on the owner's `redraft_cv` decision (an owner override in the state
+    machine, which the web app and migration 007 mirror). Posting 6 is reused; posting 3 is revised after the owner
+    approves the composed block (report 55, section 23).
 - **C3 accepted; final inputs approved, 26 Nov 2026** (report 55, section 25). Before 19:45, the owner accepted the
   package and the fix `1ddfc18`, with its 1,269 passed and 0 failed.
   - The owner approved the exact Office wording, the 9 composed blocks (each verified to differ from its original by
@@ -366,13 +369,15 @@ section 3).
     helper ignore Finder metadata (a code change).
   - A requirement either way: the seed check should tolerate operating-system metadata files while refusing anything
     else.
-  - A revision of a CV under review is made only on the owner's `redraft_cv` decision (an owner override in the state
-    machine, which the web app and migration 007 mirror). Posting 6 is reused; posting 3 is revised after the owner
-    approves the composed block (report 55, section 23).
-  - Draft command blocks are marked NOT APPROVED.
-  - Next: the P4.4 session's independent review, its private updates (profile with the credit-bearing field; registry
-    with the owner-confirmed source and the blocks the owner approves) and its preview on the eight real postings.
-    Then a separate approval of any run.
+- **Option (a) chosen; the blocks handed over again, 26 Nov 2026** (report 55, section 26.5). The owner said "Move it
+  and re-run"; it was acted on at 19:52.
+  - At 19:52:13 the P4.4 session moved the Finder file to the owner's Trash, where it can be recovered. Nothing else in
+    the C2 run folder was touched.
+  - Its read-only recheck: the seed rules now pass; the inputs, the helper and the sandbox are unchanged; the only C3
+    trace is the refused one.
+  - Blocks C3-1b and C3-2b were handed to the owner again. C2's `cv/` folder stays closed in Finder until the run ends.
+  - A requirement before the next cycle (option (b)): the helper should ignore Finder metadata in the seed folder while
+    still refusing anything else. It is a code change, so it needs a new helper SHA-256, a review and new blocks.
   - The owner's review of the two C2 CVs stays open.
 
 ## 7. Item 5: owner review and email notifications
@@ -443,9 +448,10 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); **C2
    done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. **C2 closed**
    (section 26). **C3:** the owner's private review of the two CVs (open), and five improvement proposals (report 55),
-   **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section 25); **the C3 run approved, its first attempt refused by
-   the seed check over a Finder file; the owner chooses how to proceed** (section 26); the independent review, the private updates and a preview
-   come next, then a separate approval of any run.
+   **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section
+   25); **the C3 run approved, its first attempt refused by the seed check over a Finder file** (section 26); **option
+   (a) chosen: the file moved to the Trash, blocks C3-1b and C3-2b handed over again** (section 26.5). Next: the
+   re-run's result. Before the next cycle: the helper ignores Finder metadata in the seed folder (option (b)).
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live

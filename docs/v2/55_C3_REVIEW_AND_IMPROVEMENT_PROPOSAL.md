@@ -1257,3 +1257,28 @@ The owner's review of the CV content stays open, and the run is not approved.
     AppleDouble `._*` files): don't copy them, and don't compare them;
   - any other unexpected file still refuses;
   - add a test for each case, rehearse again, and give the helper a new SHA-256 and new blocks.
+
+### 26.5 The owner chose (a); the Finder file moved; the blocks handed over again (19:52 +08)
+
+**Recorded from the P4.4 session's message.** The owner may be running the blocks, so the builder did not touch
+`private/` for this record. No code changed, and the builder ran nothing.
+
+- **The owner's words:** "Move it and re-run", in the P4.4 session. It was acted on at 19:52 (+08), when the P4.4
+  session checked the time with `date`.
+- **The move:** at 19:52:13, the P4.4 session moved `c2_run/20261126T091811Z/cv/.DS_Store` to the owner's Trash, as
+  `c2_run_cv_finder.DS_Store`. The file was Finder's format, 8,196 bytes, modified at 19:05:28, and it can be
+  recovered.
+  - Nothing else in the C2 run folder was touched.
+  - Its top-level `.DS_Store` stays; the seed check does not read it.
+- **The recheck (read only, the P4.4 session):**
+  - helper v3's seed rules, replayed, now pass: `state.json`, the 4 CV files and the 2 records match C2's trace, and
+    there are no other files;
+  - the inputs are unchanged: postings `29d1f19d…`, profile file `05476105…` (fingerprint `9ccdabd5…`), registry
+    `8f05a0fe…`, history `58b3bde5…`, resolutions `8f2d8fda…`; helper `d67040b4…`; sandbox `a0526421…`;
+  - the only C3 trace is the refused `c3-daily_20261126T114850Z`; there is no new run folder, and no process running.
+- **Handed to the owner:** blocks C3-1b and C3-2b, as in section 24.5 (reprinted in section 25.7). The owner was asked
+  to keep C2's `cv/` folder closed in Finder until the run ends.
+- **A requirement before the next cycle** (option (b), section 26.4):
+  - the helper should ignore Finder metadata in the seed folder, while still refusing anything else;
+  - the builder's sketch for its review is in section 26.4 (it names `.DS_Store` and AppleDouble `._*` files);
+  - it is a code change, so it needs a new helper SHA-256, a review and new blocks.
