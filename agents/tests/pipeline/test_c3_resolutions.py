@@ -205,7 +205,9 @@ def test_a_redraft_is_made_only_when_the_cv_content_would_change(tmp_path, v2_pr
                                    decided_on="2026-11-27")[0]
     rep = run(postings(v2_cases, CLEAR), tmp_path / "b", v2_profile, v2_registry, store, day=1, resolutions=ask)
     assert len(o.resume_versions) == 1 and len(calls) == 1                  # same registry: the content would not change
-    assert rep.owner_decisions == [{"id": "res-0001", "kind": "redraft_cv", "outcome": "not applied: the CV content would not change"}]
+    assert rep.owner_decisions == [{"id": "res-0001", "kind": "redraft_cv",
+                                    "outcome": "not applied: the CV is reused (its content would not change)"}]
+    assert rep.cv_actions == {"reused": 1} and rep.cv_action_details[0]["action"] == "reuse"
     raw = json.loads((Path(__file__).resolve().parents[1] / "cv" / "fixtures" / "registry_synthetic.json").read_text(encoding="utf-8"))
     changed = _changed_registry(raw, tmp_path)
     ask2 = ask.appended(kind="redraft_cv", posting_key=o.key, snapshot_sha256=o.jd_sha256,
@@ -213,7 +215,10 @@ def test_a_redraft_is_made_only_when_the_cv_content_would_change(tmp_path, v2_pr
     rep = run(postings(v2_cases, CLEAR), tmp_path / "c", v2_profile, changed, store, day=2, resolutions=ask2)
     assert [v["version"] for v in o.resume_versions] == [1, 2] and o.state == "READY_FOR_OWNER_REVIEW"
     assert o.resume_versions[0]["content_sha256"] != o.resume_versions[1]["content_sha256"]
-    assert {"id": "res-0002", "kind": "redraft_cv", "outcome": "version 2 made"} in rep.owner_decisions
+    # the fake tailor writes no record, so the reason is the generic one (records give specific reasons: test_c3_cv_versions)
+    assert {"id": "res-0002", "kind": "redraft_cv", "outcome": "version 2 made (content changed)"} in rep.owner_decisions
+    assert o.resume_versions[1]["revision_reasons"] == ["content changed"] and rep.cv_actions == {"revised": 1}
+    assert o.resume_versions[0]["version"] == 1 and o.resume_versions[0]["pdf"] != o.resume_versions[1]["pdf"]   # v1 kept
     drafted = [e for e in store.events if e["to_state"] == "CV_DRAFTED"]
     assert drafted[-1]["actor"] == "owner" and drafted[-1]["payload"]["owner_decision"] == "res-0002"
     assert drafted[0]["actor"] == "system"

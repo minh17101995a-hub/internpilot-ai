@@ -197,6 +197,12 @@ class EvidenceRegistry(_Model):
         for b in self.skill_blocks:
             if b.approval is not None and not any(kinds.get(a) == "owner_confirmed" for a in b.sources):
                 errors.append(f"skill block {b.id}: an approval record is used only with an owner-confirmed source")
+        # owner-confirmed blocks come after every other block: on a tie the planner keeps the earlier, original block,
+        # so a posting that does not ask for the confirmed tool keeps the CV it has (report 55)
+        confirmed_at = [i for i, b in enumerate(self.skill_blocks) if any(kinds.get(a) == "owner_confirmed" for a in b.sources)]
+        plain_at = [i for i, b in enumerate(self.skill_blocks) if i not in confirmed_at]
+        if confirmed_at and plain_at and min(confirmed_at) < max(plain_at):
+            errors.append("skills blocks citing an owner-confirmed source must come after all other skills blocks")
         for b in self.skill_blocks:
             if b.lines[-1][0] != self.constraints.languages_label:
                 errors.append(f"skill block {b.id}: the last line must be the {self.constraints.languages_label} line")

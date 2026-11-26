@@ -25,6 +25,7 @@ from internpilot.cv.package import cv_content_sha256, tailor_cv
 from internpilot.cv.registry import EvidenceRegistry
 from internpilot.cv.render import RenderError, tools_ready
 from internpilot.cv.tailor import JobTarget
+from internpilot.cv.versions import PreviousCv, cv_action
 from internpilot.history.manifest import HistoryIndex, HistoryMatch
 from internpilot.notify.messages import (
     CvReadyInput,
@@ -170,6 +171,9 @@ class RunReport:
     warnings: list[str] = field(default_factory=list)
     resolutions_applied: list[str] = field(default_factory=list)      # owner resolutions that settled checks this run
     owner_decisions: list[dict[str, Any]] = field(default_factory=list)   # reject / redraft decisions and their outcome
+    # reuse / revise / new (report 55): counts, and per posting the action and its reasons (private: it names job keys)
+    cv_actions: dict[str, int] = field(default_factory=dict)
+    cv_action_details: list[dict[str, Any]] = field(default_factory=list)
     events_added: int = 0
     safeguards: dict[str, Any] = field(default_factory=lambda: {
         "applications_submitted": 0, "employer_forms_opened": 0, "employer_messages_sent": 0, "real_emails_sent": 0})
@@ -210,6 +214,23 @@ def _tool_terms(needs: tuple[Any, ...]) -> dict[str, float]:
     """Tools the posting asks for (mandatory or expected) that are on the verified record, as tags for the CV planner.
     They let it prefer an approved skills block that shows such a tool (report 55, finding 2); no content is created."""
     return dict(sorted({f"tool:{n.skill}": 1.0 for n in needs if n.met and n.strength in ("mandatory", "expected")}.items()))
+
+
+def _count(report: RunReport, action: str) -> None:
+    report.cv_actions[action] = report.cv_actions.get(action, 0) + 1
+
+
+def _previous(opp: Opportunity, cv_dir: Path) -> tuple[PreviousCv, ...]:
+    """The posting's earlier versions, with each version's private record when it is in this run's folder (read only)."""
+    folder = cv_dir / _stub(opp.employer, _title_part(opp.employer, opp.title))
+    out = []
+    for v in opp.resume_versions:
+        record = None
+        path = folder / str(v.get("record") or "")
+        if v.get("record") and path.is_file():
+            record = json.loads(path.read_text(encoding="utf-8"))
+        out.append(PreviousCv(int(v["version"]), str(v.get("qa_status")), v.get("content_sha256"), record))
+    return tuple(out)
 
 
 def _target(opp: Opportunity) -> JobTarget:
@@ -343,7 +364,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
     fresh: set[str] = set()
 
     in_this_run: set[str] = set()
-    redraft_asks: dict[str, tuple[Resolution, Posting]] = {}
+    with_cv: dict[str, tuple[Resolution | None, Posting]] = {}     # CVs waiting for review, in this run's input
     for p in postings:
         report.seen += 1
         try:
@@ -406,11 +427,10 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
             if change.kind == "changed" and "description" in change.fields:
                 opp.jd_changed_since_cv = True
                 run.note(opp, "jd_rechecked", {"changed_fields": list(change.fields), "snapshot_sha256": desc_sha})
-            elif resolutions is not None and desc_sha is not None and desc_sha == opp.jd_sha256 \
+            elif desc_sha is not None and desc_sha == opp.jd_sha256 \
                     and state in (State.READY_FOR_OWNER_REVIEW, State.OWNER_REVIEWED) and opp.resume_versions:
-                ask = next((e for e in resolutions.matching(key, desc_sha, "redraft_cv") if e.id not in opp.owner_decisions), None)
-                if ask is not None:
-                    redraft_asks[key] = (ask, posting)
+                asks = resolutions.matching(key, desc_sha, "redraft_cv") if resolutions is not None else ()
+                with_cv[key] = (next((e for e in asks if e.id not in opp.owner_decisions), None), posting)
             continue
         unrouted = (State.DISCOVERED, State.SOURCE_LIMITED, State.JD_VERIFIED, State.EVALUATED)
         if opp.inputs_sha256 == inputs and state not in unrouted:
@@ -477,25 +497,34 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
             continue
         carry.append(k)
         cands.append(Candidate(key=k, score=o.score, eligibility="eligible", jd_verified=True, first_seen=o.first_seen))
-    # CVs waiting for review whose owner asked for a new version: made only when the content would change
-    redraft: dict[str, tuple[Resolution, str]] = {}
-    for k, (ask, posting) in sorted(redraft_asks.items()):
-        o, why, content = store.opportunities[k], "", ""
+    # CVs waiting for review: reuse or revise (cv_action). Re-drafting a CV under review is an owner override, so a
+    # revision is made only on the owner's redraft_cv decision; an unchanged CV is reused and never made again
+    redraft: dict[str, tuple[Resolution, tuple[str, ...]]] = {}
+    for k, (ask, posting) in sorted(with_cv.items()):
+        o, why = store.opportunities[k], ""
         s = screen(posting, profile, evidence, now, resolutions.matching(k, posting.jd_snapshot_sha256, "resolve") if resolutions else ())
+        family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
+        terms = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}
+        act = cv_action(registry, replace(_target(o), family=family, terms=terms), _previous(o, cv_dir))
+        report.cv_action_details.append({"key": k, **act.as_dict()})
         cand = s.to_candidate()
-        if cand.eligibility != "eligible" or decide(cand, policy).band in (None, "archive"):
-            why = "not applied: the posting now has open points or scores below the CV floor"
-        else:
-            o.cv_family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
-            o.cv_terms = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}
-            content = cv_content_sha256(registry, _target(o))
-            if o.resume_versions[-1].get("content_sha256") == content:
-                why = "not applied: the CV content would not change"
-        if why:
-            o.owner_decisions.append(ask.id)
-            report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv", "outcome": why})
+        if act.action == "reuse":
+            _count(report, "reused")
+            why = "not applied: the CV is reused (its content would not change)"
+        elif ask is None:
+            _count(report, "revision_available")
             continue
-        redraft[k] = (ask, content)
+        elif cand.eligibility != "eligible" or decide(cand, policy).band in (None, "archive"):
+            _count(report, "revision_available")
+            why = "not applied: the posting now has open points or scores below the CV floor"
+        if why:
+            if ask is not None:
+                o.owner_decisions.append(ask.id)
+                report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv", "outcome": why})
+            continue
+        assert ask is not None
+        o.cv_family, o.cv_terms = family, terms
+        redraft[k] = (ask, act.reasons)
         cands.append(replace(cand, first_seen=o.first_seen))
     wanted = {c.key for c in cands if decide(c, policy).auto_tailor}
     decisions = {d.key: d for d in plan_run(cands, policy, already_tailored_this_run=store.cv_made_on.get(local_date, 0))}
@@ -526,6 +555,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         if decisions[key].auto_tailor:
             to_tailor.append(key)
         else:   # capped: the owner's request stays open for a later run
+            _count(report, "revision_available")
             report.owner_decisions.append({"id": redraft[key][0].id, "kind": "redraft_cv", "outcome": "waiting: the CV cap was reached"})
     report.auto_tailor_planned = len(to_tailor)
     for key in to_tailor:
@@ -569,12 +599,16 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
                      "jd_snapshot_sha256": pkg.jd_snapshot_sha256, "created_at": pkg.created_at, "content_sha256": content}
             opp.resume_versions.append(entry)
             if key in redraft:      # the owner asked for this version: the owner override of a CV waiting for review
-                ask = redraft[key][0]
+                ask, why_new = redraft[key]
+                entry["revision_reasons"] = list(why_new)
                 run.owner_move(opp, State.CV_DRAFTED, {"resume_version": version, "reason": ask.reason, "owner_decision": ask.id})
                 opp.owner_decisions.append(ask.id)
-                report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv", "outcome": f"version {version} made"})
+                report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv",
+                                               "outcome": f"version {version} made ({', '.join(why_new)})"})
+                _count(report, "revised")
             else:
                 run.move(opp, State.CV_DRAFTED, {"resume_version": version})
+                _count(report, "new")
             if pkg.notify_allowed:
                 run.move(opp, State.QA_PASSED, {"resume_version": version, "cv_sha256": pkg.cv_sha256,
                                                 "qa_report_sha256": pkg.qa.sha256()})
