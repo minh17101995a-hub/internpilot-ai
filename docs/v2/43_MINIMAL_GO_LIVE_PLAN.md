@@ -118,9 +118,11 @@ exists (report 07).
   Two deviations, both handled: `link`'s token file, deleted; and the CLI's Git-branch question, met with
   `--yes --force`.
 - **D4, 26 Nov 2026:** prepared as report 50 at the owner's "Yes, prepare D4", for the P4.4 session's review.
-  - D4a: a protected preview, with its build log, an anonymous refusal, and the owner's look traced.
-  - D4b: production by `deploy --prod`, with anonymous checks, the region, the settings page, and a scan of its public
-    assets right after, removed at once on any finding.
+  Revision 2, the same day: the pinned CLI refuses a first Preview deployment.
+  - D4a: a production build held back from the domain (`deploy --prod --skip-domain`), protected at its own address,
+    after a dry run listing every file; its build log, anonymous checks, and the owner's look traced.
+  - D4b: the promotion of that same deployment to `internpilot-web.vercel.app`, then anonymous checks, the region,
+    the settings page, and a scan of its public assets, removed at once on any finding.
 
   Each needs its own approval.
 
