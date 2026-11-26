@@ -724,7 +724,7 @@ DPL="$(grep -oE 'dpl_[A-Za-z0-9]+' "${LOGS}/d4a-2-inspect.log" | head -1)" && ec
 
 ## 12. Next
 
-1. The P4.4 session's review of revision 2 (section 13).
+1. The P4.4 session's review of revision 2: done, correct (section 14).
 2. The owner's approval of D4a (steps 0 and A0 to A4), then the record of its results.
 3. The owner's approval of D4b (steps B1 to B4), my scan of the fetched files, and the record. With that, plan 43's
    item 2, the web app's deployment, is done.
@@ -763,3 +763,33 @@ gone, since the promotion uploads nothing.
 - one new helper, the dry-run check.
 
 The five earlier helpers are unchanged.
+
+## 14. The P4.4 session's review of revision 2 (26 Nov 2026)
+
+**The verdict** on `63dcebe`, relayed: correct; the redesign is sound, and better than revision 1. Nothing else to
+change.
+
+**What the reviewer checked,** offline:
+- **The claims, against 65.14.0's embedded code** (strings of the installed native binary, read without running it):
+  - `refuseFirstDeployment` builds exactly the refusal quoted at the top of this report, so revision 1's A1 would
+    indeed have failed;
+  - the descriptions of `--skip-domain`, of `promote` (with its deployment, timeout and yes) and of `deploy --dry`
+    ("Non-TTY output includes every file as JSON").
+- **The blocks:** all 15 parse with `zsh -n`. None has `!`, `#` or an unbraced variable before a colon, and the 8
+  embedded Python programs compile. The CLI calls are:
+  - `deploy --dry --prod`, to a file (A0);
+  - `deploy --prod --skip-domain` (A1);
+  - `inspect` (A2 and B1);
+  - `logs requests` (A4 and B3);
+  - `promote` (B1);
+  - `remove`, by `dpl_` ID (section 8).
+- **A0's check:** it parses the JSON and computes the expected list from the tree's four paths minus the default
+  ignore list, with `.yarn/cache` handled. It requires an exact match of the list, an equal `fileCount` and the
+  framework slug `nextjs`, and stops otherwise.
+- **The stop rules:**
+  - A3's address answering 200 with the app's text means its removal;
+  - the domain answering anything but 404 means going on only as D4b, with its checks at once. The reviewer judges
+    that acceptable, since the app is behind sign-in and sign-ups are off;
+  - the fallback for `logs requests`.
+
+**Nothing changed** in the steps. Next, the owner decides on D4a (steps 0 and A0 to A4).
