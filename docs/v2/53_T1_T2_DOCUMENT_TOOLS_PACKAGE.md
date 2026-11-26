@@ -11,6 +11,7 @@ the P4.4 session at about 13:31 (checked with `date`) · **preparation only: not
   fail-closed, with a checksum re-check just before mounting (section 15). The checkers and the pinned files are
   unchanged. The review approves nothing.
 - **T1 approved by the owner,** 26 Nov 2026, about 14:12: "Approve T1" (section 16). T2 waits for its own approval.
+- **T1 done, as expected,** 26 Nov 2026: `docx` 9.8.1 and its 22 packages installed, with every check passed (section 17).
 
 ## 1. Outcome
 
@@ -628,6 +629,49 @@ Given in the P4.4 session and relayed to the builder.
   follows in its own section, from those facts only.
 - **While T1 runs,** the builder runs nothing and changes no block or pinned file.
 - **The approval covers T1 only.** T2 needs its own approval.
+
+## 17. T1 done, as expected (26 Nov 2026)
+
+**Recorded from the P4.4 session's reading** of the trace and of npm's log, and cross-checked by the builder against the
+same files. The owner's words: "T1 done".
+
+**Result:** `PASSED`, with all eight checks ok.
+- **Trace:** `private/internpilot2/live_evidence/t1-check_20261126T061300Z.txt` and `.json`.
+- **The helper:** `ee2e8072…`, the reviewed one.
+
+| Check | Recorded |
+|---|---|
+| Pinned files | `package.json` and `package-lock.json` as in section 3.2 |
+| Packages | 22 installed, 22 in the lock; 0 wrong, missing or extra |
+| Install scripts | none declared; no native builds |
+| No program links | `node_modules/.bin` absent |
+| Requests | 22 GET, only `registry.npmjs.org`, all HTTP 200, exactly the lock's 22 tarballs |
+| The builder resolves `docx` | 9.8.1, from `build/p52-item4/node_modules` |
+| Export unchanged | digest `a772de79…`; no `node_modules` inside the export |
+| Home npm folder untouched | 0 files under `~/.npm` newer than the marker |
+
+**npm's log** (`t1/npm-ci.log`, 46 lines):
+- 22 `http cache … (cache hit)` lines, 0 to 1 ms each. These are npm's own lookups in its new, dedicated cache during the
+  run, not network requests.
+- 22 `http fetch GET 200 … (cache miss)` lines, one per tarball.
+- `added 22 packages in 771ms`.
+- No warning and no error.
+
+**Times and sizes:**
+- The marker at 14:12:55 (+08); the log, the cache and `node_modules` at 14:12:56.
+- `node_modules` 14 MB (19 top-level entries); `t1/npm-cache` 3.1 MB.
+- `t1/npm-logs` holds one debug log.
+
+**Against section 3.3's expectations, every item matched:**
+- 22 GET to the one host, all 200;
+- "added 22 packages";
+- nothing written outside the build folder.
+
+**What it changes:**
+- C2's tool line will now show `docx 9.8.1`.
+- CVs still need LibreOffice (T2), so until then a C2 run would still hold CVs back.
+
+**Next:** T2's own approval.
 
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 

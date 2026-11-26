@@ -234,6 +234,9 @@ section 3).
   fail-closed (a checksum re-check before mounting, each step only after the one before), the checkers unchanged.
 - **T1 approved, 26 Nov 2026** (report 53, section 16): "Approve T1", about 14:12; the owner runs blocks T1-1 to T1-3 as
   at `486d053`. T2 waits for its own approval.
+- **T1 done, 26 Nov 2026** (report 53, section 17): PASSED, as expected. `docx` 9.8.1 and 22 packages installed in
+  `build/p52-item4/node_modules`; 22 GET requests to `registry.npmjs.org` only, all 200; the builder resolves `docx` 9.8.1;
+  the export unchanged; `~/.npm` untouched. Next: T2's own approval.
 
 ## 7. Item 5: owner review and email notifications
 
