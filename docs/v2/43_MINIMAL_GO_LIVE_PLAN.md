@@ -287,6 +287,19 @@ section 3).
   - This corrects the G4 expectation in the "review accepted" and "C2-0 done" lines above: the daily run checks dates
     with R-PERIOD, not G4, so January-to-June windows pass with C1's whole-month availability.
   - Next: the owner's decision on posting 4, then a fresh approval of C2 on the final inputs.
+- **Two owner-confirmed facts and eight postings, 26 Nov 2026** (report 54, section 23). C2 has not run.
+  - Recorded as owner-confirmed: a credit-bearing internship, and Microsoft Office proficiency.
+  - A new profile version, `…+facts-20261126`, fingerprint `9def8412…`. It adds Office as a verified skill at the owner's
+    word "proficient"; C1's version is kept.
+  - A new registry version, `2026-11-26.1`, with one note only. No block is approved, since no submitted CV states
+    Office.
+  - The postings are now 8 (`29d1f19d…`): posting 4 removed (excluded employer), three new ones added, the negative
+    control kept.
+  - The offline preview: postings 3 and 6 clear, so C2 may make its first CVs; 5 held for confirmation; the negative
+    control ineligible.
+  - Four gaps proposed for separate approval; no code changed.
+  - Block C2-2 amended in two values (the profile name and fingerprint), for the P4.4 session's review, then the
+    owner's final approval of C2.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -352,8 +365,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
    and 18); **the postings file ready** (C2-0, sections 19 and 20); **C2 approved** (about 16:30, section
-   21), then **the inputs changed at the owner's request** (section 22): the owner decides on posting 4, then gives a
-   fresh approval of C2.
+   21), then **the inputs changed at the owner's request** (sections 22 and 23): two owner-confirmed facts, a new profile
+   version and 8 postings; block C2-2 amended for review; then the owner's final approval of C2.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.

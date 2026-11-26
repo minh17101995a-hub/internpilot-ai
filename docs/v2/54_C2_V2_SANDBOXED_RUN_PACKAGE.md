@@ -719,6 +719,208 @@ No profile change is proposed, so the fingerprint stays C1's.
   - the helper reads `history_manifest.json`, so confirm just before the run that this is the new version
     (`58b3bde5…`).
 
+## 23. Two owner-confirmed facts, a new profile version and eight postings; block C2-2 amended for review (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.**
+- Earlier sections stay as written.
+- Categories, counts and hashes only: no employer, title or job ID apart from Stripe.
+- C2 has not run. The builder ran nothing apart from the offline block checks in section 23.8.
+
+### 23.1 The owner's request
+
+Pasted in the P4.4 session; received before 17:02 (+08). It is quoted verbatim, except where it names an employer, a
+school or a programme; those words are bracketed.
+- **The credit-bearing internship:** "Credit-bearing internship — Confirmed. My internship under [the owner's programme]
+  is a credit-bearing internship. Please record this as an owner-confirmed fact and use it to resolve the
+  school-condition blocker for [posting 1]. Keep the internship duration requirement separate. Do not assume every
+  internship between 16 and 24 weeks automatically satisfies [the school's] requirements."
+- **Microsoft Office:** "Microsoft Office — Confirmed. I confirm that I am proficient in Microsoft Office. Please update
+  my candidate profile and evidence registry accordingly, with owner-confirmed provenance."
+  - "Microsoft Office: Proficient."
+  - "Excel: Retain the existing Intermediate proficiency."
+  - "Do not infer advanced Excel, VBA, macros or other specialized capabilities."
+  - "Do not add unconfirmed technical skills."
+  - Re-evaluate [posting 3].
+- **The sample:**
+  - remove [posting 4] "because [its employer] is excluded for this round";
+  - "Keep the other five postings";
+  - "Find three additional suitable internships, prioritizing genuine eligibility and career alignment";
+  - check a named priority role first;
+  - "Target eight postings in total";
+  - "Retain [the Stripe posting outside Singapore] as the negative control";
+  - "rerun the existing offline eligibility preview for every posting."
+- **Integrity:**
+  - "Preserve the previous profile version."
+  - "Record the two new facts as explicitly confirmed by the owner."
+  - "Update the profile version and fingerprint using the existing approved workflow."
+  - "Reconcile the new profile with the confirmed C1 evidence."
+  - "Preserve application history and employer exclusions."
+  - "Do not change availability dates, eligibility logic or scoring weights."
+  - "Do not invent supporting documents or proficiency levels."
+- "Avoid additional development unless a genuine defect prevents the confirmed facts from being represented correctly."
+- "Approved: these two candidate facts, local profile updates, public job research, postings-file preparation and
+  offline eligibility checks."
+- "Do not execute C2, access production, send emails, submit applications, push GitHub or deploy."
+- "Stop when the updated inputs are ready and request my final C2 execution approval."
+
+### 23.2 The profile's new version (17:02 +08)
+
+It was made with C1's confirm pattern: a new file created exclusively (`O_EXCL`), mode 600, validated with the code's
+model and read back. C1's file is unchanged. C1's helper can change only weights, so it was not used.
+- **The new file:** `private/internpilot2/screening_profile.facts-20261126T090203Z.json`, version
+  `2026-11-18.1+c1-20261126+facts-20261126`.
+  - Fingerprint `9def841205eeb16f29e7c42e00a863d94841dd73639b2563a9c43d7df331c54f`.
+  - File SHA-256 `308ef809…`, 3,369 bytes.
+- **The changes against C1's version** (fingerprint `ff97e87b…`), and nothing else:
+  - `verified_skills` gains "Microsoft Office";
+  - `skill_levels` gains "Microsoft Office": "proficient", the owner's own word. Excel stays "intermediate";
+  - two new provenance entries quote the owner: the Microsoft Office confirmation, and the credit-bearing fact, marked
+    "recorded only". No earlier provenance text changed.
+- **Unchanged:** the availability dates, exclusions, aliases, weights, industries, skills recorded as not held, school
+  approval, degree, languages and remote setting.
+- **How the code reads "proficient":**
+  - its level scale is basic, intermediate, advanced and expert, and it ranks a level outside the scale as basic;
+  - levels are compared only when a posting asks for an advanced level, so an advanced requirement stays unmet
+    (`screening/requirements.py`; the builder's reading agrees);
+  - nothing above the owner's word is inferred.
+
+### 23.3 The evidence registry's new version (17:02 +08)
+
+- **Kept:** the 18 Nov version, byte-identical, as `evidence_registry.v2026-11-18.1.json` (mode 600, `879cb62f…`).
+- **Now:** `evidence_registry.json` is version `2026-11-26.1`: mode 600, 63,632 bytes, file SHA-256 `a0db2586…`. Its
+  canonical hash is `000f7983…`; it was `a4ea645f…`.
+- **The only change:** one note quoting the owner's Microsoft Office confirmation.
+- **No block was added or marked approved:**
+  - the schema approves an entry only through a source CV of kind `owner_submitted` or `owner_approved`;
+  - no submitted CV states Office (0 of 44 statements; 0 approved skill blocks);
+  - making up a source CV would invent a document.
+- **Approved statements 33 and approved skill blocks 9:** both unchanged.
+
+### 23.4 The eight postings
+
+`private/internpilot2/c2_postings.json`, written at 17:08 (+08) by an atomic replace: mode 600, 50,464 bytes, SHA-256
+`29d1f19d9ba4e54c4dcf91f37a266c586c0eed10c5340c9ec37b4ce634fc3c2f`.
+
+| | Category | Dates stated | Note |
+|---|---|---|---|
+| 1 | high | January to June 2027 | the replacement of 16:50 (section 22) |
+| 2 | high | January to June 2027 | kept |
+| 3 | high | January to June 2027 | kept |
+| 4 | borderline (Stripe, Singapore) | none | kept; continues a V2 record |
+| 5 | new | none | |
+| 6 | new | January to June 2027 | requisition ID set |
+| 7 | new | January to June 2027 | requisition ID set |
+| 8 | negative control (Stripe, outside Singapore) | not recorded | kept; continues a V2 record |
+
+- **Kept and removed:** the five kept postings are identical to the 16:50 file. The moderate posting, whose employer is
+  excluded, is removed.
+- **The three new postings** were checked on the employers' official pages or ATS job feeds:
+  - all open, in Singapore, product or AI roles, and open to master's students;
+  - no history match, and no employer on the exclusion list.
+- **Descriptions** are the official text, with headings on their own lines. For postings 6 and 7, the text is the feed
+  text plus the page's footer, and its words equal the page's structured data exactly.
+- **The research** used generic web searches with no candidate information; nothing about the candidate was sent.
+  - Skipped as not genuinely eligible: one role open only to bachelor's students; one closed role; a third role at an
+    employer where the owner has already applied twice.
+  - One employer's site refused automated access, and it was not retried.
+- **The 16:50 file** is kept in the P4.4 session's scratch folder.
+
+### 23.5 Revalidation (the export's code, offline, read only)
+
+- **Postings:** 8 read; `https` 8 of 8; descriptions 8 of 8; identity keys unique.
+- **History** `2026-11-26.1` (`58b3bde5…`, unchanged): no match for any of the 8.
+- **Modes:** 600 on every input and every kept version.
+- **V2's state:** unchanged (`7c01b931…`).
+- **No run yet:** no `c2_run` folder and 0 `c2-daily` traces. The main checkout's status is unchanged.
+
+### 23.6 The offline preview
+
+The run's own check functions, without a score; nothing was written. Results with the new profile:
+
+| Posting | Result | Why |
+|---|---|---|
+| 1 | needs confirmation | R-SCHOOL, blocking: the posting states a credit-bearing internship (gap (a)) |
+| 2 | needs confirmation | R-DEGREE: the wording names bachelor's students only |
+| 3 | **clear** | R-SKILL (Microsoft Office) is resolved by the new fact |
+| 4 | needs confirmation | R-DEGREE; R-SKILL: two skills recorded as not held |
+| 5 | needs confirmation | R-SKILL: an AI skill that the posting names is not on the record |
+| 6 | **clear** | |
+| 7 | needs confirmation | R-SKILL, blocking: the posting lists tools as "one or more of", and the check reads each one as mandatory (gap (c)) |
+| 8 | ineligible | R-LOCATION fails; R-SKILL and R-COHORT open. The negative control works |
+
+- **Against C1's profile,** only posting 3 changes: needs confirmation, then clear. Postings 1 and 6 were checked with
+  both profiles and are unchanged.
+- **Automatic-CV candidates:** postings 3 and 6, subject to the score (80 or more; at most 3). So C2 may now make its
+  first CVs.
+- **Expected counts:** seen 8, new 6. Postings 4 and 8 continue V2's records.
+- **The builder's notes:**
+  - a CV for posting 3 would not state Microsoft Office. CVs use approved registry entries only, and none states it
+    (section 23.3; gap (b));
+  - if CVs are made, Node and LibreOffice start inside the sandbox, so section 13's checks apply in full: each CV's 19
+    check IDs, LibreOffice's profile in the run folder, and nothing new in `~/Library`.
+
+### 23.7 Gaps found
+
+These are proposals only, each for the owner's separate approval. No code was changed.
+- **(a) The credit-bearing fact can't be used.**
+  - **Why:** the screening profile has no field for it (`extra="forbid"`). `requirements._SCHOOL` matches
+    "credit-bearing" together with endorsement letters and leave of absence, and always returns a blocking unknown.
+  - **Proposal:**
+    - an optional profile field for the owner's credit-bearing status (`owner_confirmed`, `documented` or `unknown`).
+      It is left out of `sha256()` when unknown, so older fingerprints don't change;
+    - split the pattern, so that a posting whose only school condition is credit-bearing status becomes a non-blocking
+      condition when the owner has confirmed it. Endorsement letters and leave of absence stay blocking;
+    - duration stays separate: R-PERIOD is untouched, and there is no six-month rule;
+    - tests.
+  - **Effect:** posting 1 becomes clear. It needs a new export, new pins and a new review before any run.
+- **(b) No source kind for an owner-confirmed fact.** The registry has none, so a confirmed skill cannot reach a CV until
+  the owner approves a CV that states it.
+- **(c) "One or more of" lists.** R-SKILL treats each item of a list such as "one or more of the following: A, B, C" as
+  mandatory (posting 7).
+- **(d) From section 22.8:** the start-only branch and partly available start months, and whether "no dates" should hold
+  a posting.
+
+### 23.8 Block C2-2, amended (for the P4.4 session's review)
+
+The new profile is a new file, so only two values change in section 10's block C2-2:
+- `--profile screening_profile.facts-20261126T090203Z.json` (it was `screening_profile.c1-20261126T053005Z.json`);
+- `--expect-profile-sha 9def8412…` (it was `ff97e87b…`).
+
+Everything else is unchanged: the environment, the export digest, the helper and sandbox pins, the postings name, and
+block C2-1. Section 13's check "the profile's fingerprint is C1's" now reads as this version's fingerprint.
+
+**Block C2-2 (amended):**
+
+```zsh
+env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_MODE=dry_run ENABLE_REAL_JOB_FETCH=false SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled SOFFICE_BIN=/Applications/LibreOffice.app/Contents/MacOS/soffice ${PY} -I -B ${H}/helper/c2_daily_run_v2.py --root ${R} --export ${H}/bcab860 --expect-digest a772de79a954f2acb9acbeec487baebda8a9856acc243647c368ac9fa96efbd8 --sandbox-profile ${H}/t2/c2-offline.sb --expect-sandbox-sha a0526421d53ce38996768b8d5dec4f9e494633adf9ce19dc32132080679e4085 --profile screening_profile.facts-20261126T090203Z.json --expect-profile-sha 9def841205eeb16f29e7c42e00a863d94841dd73639b2563a9c43d7df331c54f --postings c2_postings.json
+```
+
+**Checked offline:**
+
+| Check | Result |
+|---|---|
+| Against section 10's block C2-2, word by word | differs in exactly the two values above |
+| `zsh -n` | parses |
+| The owner-block rules | no `!` or `#`; every variable braced; no user name, no secret |
+| With a stand-in interpreter (prints what it receives) | exactly the ten names, with the values as before; the 19 arguments, with the new profile name and fingerprint |
+| The helper accepts the new name | it takes any file directly in `private/internpilot2/`, loads it with the export's model, and refuses unless `profile.sha256()` equals `--expect-profile-sha` (appendix A) |
+| The builder's names-only listing | the new profile, C1's profile and both registry versions exist; there is no `c2_run` folder |
+
+**What ties the run to the approved inputs** (as in section 22.9):
+- the trace records the profile's file, version and fingerprint, and the postings file's SHA-256. So the record after the
+  run can confirm `9def8412…` and `29d1f19d…`;
+- the helper reads `evidence_registry.json` and `history_manifest.json` by name. So confirm just before the run that
+  they are `a0db2586…` and `58b3bde5…`.
+
+### 23.9 The approval status
+
+- **Section 21's approval** covered a superseded file.
+- **The P4.4 session is asking the owner for the final C2 approval:**
+  - one supervised local run on these 8 postings;
+  - blocks C2-1 and C2-2, with C2-2 amended as in section 23.8 after the P4.4 session's review;
+  - the inputs: postings `29d1f19d…`, profile `9def8412…`, registry `2026-11-26.1`, history `2026-11-26.1`.
+- **The P4.4 session will relay the owner's answer verbatim.**
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python
