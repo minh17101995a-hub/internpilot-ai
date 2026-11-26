@@ -1,5 +1,5 @@
-"""The daily run: discovered postings in, reviewed-by-rule decisions, at most three QA-checked CV packages and owner
-notifications out. Nothing here applies to a job, opens an employer form or sends a real email.
+"""The daily run: discovered postings in, reviewed-by-rule decisions, QA-checked CV packages (at most the policy's
+per-run cap, ten by default) and owner notifications out. Nothing here applies to a job, opens an employer form or sends a real email.
 
     discover -> identity and snapshot -> duplicate check -> JD verification -> screening -> policy -> CV and QA
     -> notifications -> run report
@@ -161,6 +161,7 @@ class RunReport:
     evaluated: int = 0
     by_state: dict[str, int] = field(default_factory=dict)
     auto_tailor_planned: int = 0
+    cv_bands: dict[str, int] = field(default_factory=dict)       # planned CVs by priority band (high, medium, exploratory)
     packages: list[dict[str, Any]] = field(default_factory=list)
     notifications: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -448,6 +449,10 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         if d.auto_tailor:
             to_tailor.append(key)
     report.auto_tailor_planned = len(to_tailor)
+    for key in to_tailor:
+        band = decisions[key].band or "unbanded"
+        report.cv_bands[band] = report.cv_bands.get(band, 0) + 1
+    report.cv_bands = dict(sorted(report.cv_bands.items()))
 
     # ---- CV packages (QA decides whether the owner is told) -----------------------------------------------
     ready: list[tuple[Opportunity, dict[str, Any]]] = []
@@ -514,7 +519,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
     items = []
     for key in sorted(fresh - suspected):
         opp = store.opportunities[key]
-        if State(opp.state) in relevant and (opp.score or 0.0) >= policy.review_min:
+        if State(opp.state) in relevant and (opp.score or 0.0) >= policy.exploratory_min:
             try:
                 items.append(OpportunityItem(key, opp.employer, opp.title, opp.score or 0.0, opp.fit, tuple(opp.conditions),
                                              opp.url, f"/jobs/{_sha(key)[:16]}", _earlier(matches.get(key))))

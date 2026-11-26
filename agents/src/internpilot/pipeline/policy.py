@@ -1,8 +1,15 @@
 """Automation policy for the daily run: what happens to an evaluated opportunity, and how much the run may do.
 
-Initial owner settings (brief of 18 Nov 2026): 80-100 auto-tailor only when eligibility and the JD are clear; 65-79
-review queue without a CV; below 65 archive. A mandatory eligibility conflict always overrides the score. At most
-three CV packages per run. Failed JD reads and failed document builds are retried a bounded number of times.
+Owner policy of 26 Nov 2026 (report 55), replacing the brief of 18 Nov 2026 (80+ CV, 65-79 review without a CV, below
+65 archive, at most three CVs). Every band below is for postings whose eligibility and JD are clear:
+- 80 and above: high priority, CV;
+- 65 to below 80: medium priority, CV;
+- 50 to below 65: exploratory, CV;
+- below 50: archive.
+A mandatory eligibility conflict always overrides the score, and a posting with open blocking points waits for the owner
+whatever its score (held below 50: archived). At most ten CV packages per run by default (configurable); when the cap is
+reached, higher scores go first. Relevance weights are not part of the policy and are unchanged. Failed JD reads and
+failed document builds are retried a bounded number of times.
 """
 
 from __future__ import annotations
@@ -13,26 +20,40 @@ from typing import Literal
 from internpilot.pipeline.state import State
 
 Eligibility = Literal["eligible", "ineligible", "needs_review"]
+Band = Literal["high", "medium", "exploratory", "archive"]
 
 
 @dataclass(frozen=True)
 class Policy:
-    auto_tailor_min: float = 80.0
-    review_min: float = 65.0
-    max_cv_packages_per_run: int = 3
+    high_min: float = 80.0
+    medium_min: float = 65.0
+    exploratory_min: float = 50.0          # the lowest score that gets a CV; below it, archive
+    max_cv_packages_per_run: int = 10
     max_jd_read_attempts: int = 3
     max_document_attempts: int = 2
     schedule_local_time: str = "09:00"
     schedule_timezone: str = "Asia/Singapore"
 
     def __post_init__(self) -> None:
-        if not (0 <= self.review_min <= self.auto_tailor_min <= 100):
-            raise ValueError("thresholds must satisfy 0 <= review_min <= auto_tailor_min <= 100")
+        if not (0 <= self.exploratory_min <= self.medium_min <= self.high_min <= 100):
+            raise ValueError("thresholds must satisfy 0 <= exploratory_min <= medium_min <= high_min <= 100")
         if self.max_cv_packages_per_run < 0 or self.max_jd_read_attempts < 1 or self.max_document_attempts < 1:
             raise ValueError("limits must be positive (the CV cap may be 0)")
 
 
+    def band(self, score: float) -> Band:
+        """The priority band of a score. Bands rank work; they are not a chance of an offer."""
+        if score >= self.high_min:
+            return "high"
+        if score >= self.medium_min:
+            return "medium"
+        if score >= self.exploratory_min:
+            return "exploratory"
+        return "archive"
+
+
 DEFAULT_POLICY = Policy()
+_BAND_WORDS = {"high": "high priority", "medium": "medium priority", "exploratory": "exploratory"}
 
 
 @dataclass(frozen=True)
@@ -57,6 +78,7 @@ class Decision:
     state: State
     auto_tailor: bool
     reasons: tuple[str, ...] = field(default_factory=tuple)
+    band: Band | None = None
 
 
 def decide(c: Candidate, policy: Policy = DEFAULT_POLICY) -> Decision:
@@ -75,17 +97,18 @@ def decide(c: Candidate, policy: Policy = DEFAULT_POLICY) -> Decision:
         return Decision(c.key, State.INELIGIBLE, False, tuple(why) + ("a mandatory conflict overrides the score",))
     if c.score is None:
         return Decision(c.key, State.NEEDS_CONFIRMATION, False, ("relevance could not be scored",))
+    band = policy.band(c.score)
+    if band == "archive":
+        return Decision(c.key, State.ARCHIVED, False, (f"score {c.score:g} below {policy.exploratory_min:g}",), band)
     if c.eligibility == "needs_review":
-        if c.score < policy.review_min:
-            return Decision(c.key, State.ARCHIVED, False, (f"score {c.score:g} below {policy.review_min:g}",))
         return Decision(c.key, State.NEEDS_CONFIRMATION, False,
-                        c.open_conditions or ("eligibility has open conditions; no CV is created automatically",))
-    if c.score >= policy.auto_tailor_min:
-        msg = f"score {c.score:g} at or above {policy.auto_tailor_min:g}; eligibility and JD clear"
-        return Decision(c.key, State.SHORTLISTED, True, (msg,))
-    if c.score >= policy.review_min:
-        return Decision(c.key, State.SHORTLISTED, False, (f"score {c.score:g} in the review band; no automatic CV",))
-    return Decision(c.key, State.ARCHIVED, False, (f"score {c.score:g} below {policy.review_min:g}",))
+                        c.open_conditions or ("eligibility has open conditions; no CV is created automatically",), band)
+    msg = f"score {c.score:g}: {_BAND_WORDS[band]} (band from {_band_floor(band, policy):g}); eligibility and JD clear"
+    return Decision(c.key, State.SHORTLISTED, True, (msg,), band)
+
+
+def _band_floor(band: Band, policy: Policy) -> float:
+    return {"high": policy.high_min, "medium": policy.medium_min, "exploratory": policy.exploratory_min}.get(band, 0.0)
 
 
 def plan_run(candidates: list[Candidate], policy: Policy = DEFAULT_POLICY,
@@ -99,7 +122,7 @@ def plan_run(candidates: list[Candidate], policy: Policy = DEFAULT_POLICY,
         d = decisions[c.key]
         capped = (f"CV cap of {policy.max_cv_packages_per_run} per run reached; the CV is prepared in a later daily "
                   "run while the posting is still listed")
-        decisions[c.key] = Decision(d.key, d.state, False, (*d.reasons, capped))
+        decisions[c.key] = Decision(d.key, d.state, False, (*d.reasons, capped), d.band)
     return [decisions[c.key] for c in candidates]
 
 

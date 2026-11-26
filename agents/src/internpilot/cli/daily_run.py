@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
                          "viewer domain (repeatable); needs WORKER_MODE=live_readonly and ENABLE_REAL_JOB_FETCH=true")
     ap.add_argument("--timezone", default="Asia/Singapore")
     ap.add_argument("--app-base-url", default="http://localhost:3000")
-    ap.add_argument("--max-cv", type=int, default=3)
+    ap.add_argument("--max-cv", type=int, default=10)
     a = ap.parse_args(argv)
     now = datetime.fromisoformat(a.now) if a.now else datetime.now(UTC)
     if now.tzinfo is None:

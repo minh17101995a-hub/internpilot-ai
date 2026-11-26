@@ -84,7 +84,7 @@
     "state": "SHORTLISTED",
     "min_score": 65,
     "max_score": 79.9,
-    "auto_tailor": false
+    "auto_tailor": true
    }
   },
   {

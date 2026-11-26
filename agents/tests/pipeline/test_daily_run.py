@@ -58,7 +58,9 @@ def test_run_routes_every_posting_and_never_touches_the_network(tmp_path, v2_pro
                       "Business Management Intern": "NEEDS_CONFIRMATION", "Sales Intern": "SHORTLISTED",
                       "Digital Marketing Intern": "NEEDS_CONFIRMATION", "Fintech and Ventures Intern": "NEEDS_CONFIRMATION",
                       "Product Data Analyst Intern": "INELIGIBLE", "Product Operations Intern": "SOURCE_LIMITED"}
-    assert rep.seen == 8 and rep.new == 8 and rep.evaluated == 7 and rep.auto_tailor_planned == 2 and rep.packages == []
+    # owner policy of 26 Nov 2026: every clear posting at 50 or more is planned for a CV (Sales Intern is in the medium band)
+    assert rep.seen == 8 and rep.new == 8 and rep.evaluated == 7 and rep.auto_tailor_planned == 3 and rep.packages == []
+    assert sum(rep.cv_bands.values()) == 3
     assert rep.safeguards == {"applications_submitted": 0, "employer_forms_opened": 0, "employer_messages_sent": 0, "real_emails_sent": 0}
     digest = next(n for n in rep.notifications if n["kind"] == "daily_digest")
     assert digest == {"kind": "daily_digest", "status": "sent", "sent_now": True, "items": 6}      # not the ineligible or unread role
@@ -320,7 +322,7 @@ def test_review_queue_lists_what_waits_for_the_owner_and_nothing_else(tmp_path, 
     assert "not a chance of an offer" in q and "SUBMITTED" not in q and "@" not in q      # no contact line, no submission claim
 
 
-def test_default_cap_is_three_cvs_a_day_and_a_fourth_waits_for_the_next_day(tmp_path, v2_profile, v2_registry, v2_cases, monkeypatch) -> None:
+def test_default_cap_is_ten_cvs_a_day_and_an_eleventh_waits_for_the_next_day(tmp_path, v2_profile, v2_registry, v2_cases, monkeypatch) -> None:
     from dataclasses import replace
 
     import internpilot.pipeline.run as run_module
@@ -330,16 +332,17 @@ def test_default_cap_is_three_cvs_a_day_and_a_fourth_waits_for_the_next_day(tmp_
     monkeypatch.setattr(run_module, "tailor_cv", fake_tailor(calls))
     base = postings(v2_cases, "product_intern_intake_unknown")[0]
     assert base.url.endswith("/5001001")                                              # distinct job ids, not duplicates
-    posts = [replace(base, employer=f"{base.employer} {n}", url=base.url.replace("5001001", f"500100{i}"))
-             for i, n in enumerate(("North", "South", "East", "West"), start=2)]
+    posts = [replace(base, employer=f"{base.employer} Branch{i}", url=base.url.replace("5001001", f"5001{i:03d}"))
+             for i in range(2, 13)]                                                  # 11 distinct postings
     store = Store()
     rep = run(posts, tmp_path, v2_profile, v2_registry, store)                      # the default policy
-    assert Policy().max_cv_packages_per_run == 3 and len(calls) == 3 and len(rep.packages) == 3
+    assert Policy().max_cv_packages_per_run == 10 and len(calls) == 10 and len(rep.packages) == 10
+    assert sum(rep.cv_bands.values()) == 10
     waiting = [o for o in store.opportunities.values() if not o.resume_versions]
     assert len(waiting) == 1 and waiting[0].auto_tailor_pending and waiting[0].state == "SHORTLISTED"
-    assert any("CV cap of 3 per run" in r for r in waiting[0].reasons)
+    assert any("CV cap of 10 per run" in r for r in waiting[0].reasons)
     run(posts, tmp_path, v2_profile, v2_registry, store, now=NOW + timedelta(hours=3))      # same day: still waiting
-    assert len(calls) == 3
+    assert len(calls) == 10
     rep3 = run(posts, tmp_path, v2_profile, v2_registry, store, now=NOW + timedelta(days=1), day="2026-11-20")
-    assert len(calls) == 4 and [p["key"] for p in rep3.packages] == [waiting[0].key]
-    assert store.cv_made_on == {"2026-11-19": 3, "2026-11-20": 1} and all(o.resume_versions for o in store.opportunities.values())
+    assert len(calls) == 11 and [p["key"] for p in rep3.packages] == [waiting[0].key]
+    assert store.cv_made_on == {"2026-11-19": 10, "2026-11-20": 1} and all(o.resume_versions for o in store.opportunities.values())
