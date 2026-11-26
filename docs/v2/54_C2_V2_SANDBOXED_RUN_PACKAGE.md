@@ -535,6 +535,190 @@ categories, counts and hashes only (sections 8 and 13). The details are in the p
   - the builder records C2 from those facts, against section 13's checks and section 19's expectations. It runs nothing
     meanwhile.
 
+## 22. The C2 inputs changed at the owner's request; C2 has not run, and section 21's approval no longer covers them (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.**
+- Sections 19 to 21 stay as written.
+- The owner's request names employers, so it is paraphrased here by category. This report still names no employer, title
+  or job ID apart from Stripe.
+- Nothing was run on the builder's side.
+
+### 22.1 The owner's request
+
+Received in the P4.4 session before 16:43 (+08), when the P4.4 session first checked the time for this step.
+- **Posting 1 (high):** the owner has already applied to that role.
+  - Record it in the local application history "using the existing workflow". "The application date is unknown; do not
+    invent it."
+  - Remove it from the postings file and replace it with "the first suitable, open and previously unapplied role" from
+    the owner's priority list of three. "Verify official posting status, eligibility requirements and application
+    history before selecting the replacement."
+  - "Keep the other five postings unchanged."
+- **Availability, verbatim:**
+  - "My academic term ends in early December 2026."
+  - "January–June 2027 is my preferred internship period."
+  - "December 2026–May 2027 is also acceptable if the internship starts after my academic term ends."
+  - "I am open to starting in December 2026."
+  - "Do not assume December 1 is my exact available start date."
+  - "Keep the six-month academic internship requirement separate from the availability gate."
+  - "Unknown or ambiguous dates should require confirmation rather than automatic rejection."
+  - "Propose the minimum necessary profile update. If code changes are required, present the exact issue and proposed
+    correction for separate approval."
+- "Do not execute C2 yet. No production access, application submissions, email sending, GitHub push or deployment."
+
+### 22.2 The application history (16:46 +08)
+
+The existing workflow is the private manifest plus the check in `docs/v2/06`, section 5.
+- **Kept:** the 18 Nov version, byte-identical, as `private/internpilot2/history_manifest.v2026-11-18.1.json` (mode 600,
+  90,759 bytes, SHA-256 `0c480cfc…`). It is versioned rather than edited in place, as CLAUDE.md rule 10 asks.
+- **The new version, `2026-11-26.1`** (generated on 2026-11-26), with one record appended:
+  - the status `SUBMITTED_USER_CONFIRMED`;
+  - the owner's confirmation: reported on 2026-11-26, by the owner's statement in chat. `submitted_on` is null, because
+    the date is unknown and none was recorded. The record is marked not independently verified;
+  - no files; the official posting link.
+- **Totals:** confirmed submissions went from 16 to 17. Nothing else changed, and the JSON layout is the same.
+- **The file:** 91,942 bytes, mode 600, SHA-256 `58b3bde5…`; the tool's manifest hash `74cc4e53…`.
+- **The documented check** (`v2_history_import.py --manifest`, through the export's code, offline):
+
+  | | Records | Submitted | Baseline | Files | Exit |
+  |---|---|---|---|---|---|
+  | Before | 50 | 16 | matches | 103 of 103 | 0 |
+  | After | 51 | 17 | matches | 103 of 103 | 0 |
+
+  The three known missing-file notes are unchanged.
+- **The builder's names-only listing:** `history_manifest.json`, which the helper reads, and the kept
+  `history_manifest.v2026-11-18.1.json` both exist.
+
+### 22.3 The replacement
+
+Public pages only; nothing about the candidate was sent.
+- **Priority 1 was skipped.**
+  - The history index matches it as "probable" (same employer and title) to a record reported as submitted on 16 Nov,
+    one of the 16. So it is not "previously unapplied".
+  - The run would hold it too, by `pipeline/run.py`'s suspected-repeat rule.
+  - That record has no link and no requisition number. The owner can say if it was a different requisition.
+- **Priority 2 was chosen,** checked on the employer's official pages:
+  - live: the page's structured data says it was posted on 25 Sep 2026, and the ATS job feed shows it open for
+    applications;
+  - in Singapore;
+  - its title states January to June 2027, and the text describes a credit-bearing internship of 16 to 24 weeks starting
+    January 2027;
+  - for bachelor's or master's students, at least 40 hours a week;
+  - no language or citizenship requirement;
+  - no history match.
+- **Priority 3** was not checked (not needed).
+
+### 22.4 The postings file (`private/internpilot2/c2_postings.json`)
+
+- **What changed:** entry 1 was replaced. Entries 2 to 6 are identical to the 16:22 version (compared as data). The JSON
+  layout is the same, and the fields are still report 52's seven.
+- **Entry 1:**
+  - its `requisition_id` is set to the ATS ID, so its identity basis is "requisition";
+  - its description is the employer's official text with its structure, from the ATS job feed, plus the page's footer.
+    Its words equal the page's structured-data text exactly.
+- **The final file:** written at 16:50 (+08) by an atomic replace. 34,962 bytes, mode 600, SHA-256
+  `1c0fcb19a596ba3603aa98f1625d3cbe8998dbf8982a763fba132eb5c25c813d`.
+- **A deviation:**
+  - the first replacement, at 16:47 (SHA-256 `c2c10b4a…`), had the description flattened to one line;
+  - the skill check finds sections by line, so it read the posting's preferred tools as mandatory;
+  - it was replaced at 16:50 with the structured text, with the same words.
+  - **The lesson:** keep a description's headings on their own lines.
+- **The 16:22 version** is kept in the P4.4 session's scratch folder, not in the repository.
+
+### 22.5 Revalidation (the export's code, offline, read only)
+
+- **The loader:** 6 postings read; `https` 6 of 6; descriptions 6 of 6. The identity keys are unique.
+- **History matches:** none for all 6. The removed posting now matches the new record exactly, which blocks a
+  recommendation.
+- **V2's state is unchanged:** `7c01b931…`, 772 keys, both Stripe keys present, and no key for the new posting's employer.
+- **Modes:** 600 on the postings file, both history versions, C1's profile and the registry.
+- **C1's profile fingerprint is unchanged:** `ff97e87b3793cf714c6ccb11a4def4dd812790b0702e30f367fde1fad0235300`.
+
+### 22.6 What the run's checks give
+
+These are the same check functions the run uses, without a relevance score. Nothing was written, and this was not the
+C2 run.
+
+| Posting | Category | Result | Why |
+|---|---|---|---|
+| 1 | high, new | needs confirmation | the school condition (credit-bearing); the dates pass |
+| 2 | high | needs confirmation | the degree wording names bachelor's students only; the dates pass |
+| 3 | high | needs confirmation | a required tool is not on the record; the dates pass |
+| 4 | moderate | `ARCHIVED` | its employer is on the owner's own exclusion list, excluded "for this round" (the profile's provenance); the dates pass |
+| 5 | borderline, Stripe | needs confirmation | degree and skills. It states no dates, which is an open condition only |
+| 6 | negative control, Stripe | `INELIGIBLE` | the location fails |
+
+- **So C2 would still make no CV,** as section 19 said, but for these reasons.
+- **With the score,** a posting held for confirmation but scoring below 65 would be `ARCHIVED` instead (section 18).
+
+### 22.7 Corrections to sections 18 and 19 (appended; both stay as written)
+
+- **The date check.**
+  - **What was wrong:** section 18's builder's reading and section 19's "What to expect" named G4's strict month rule
+    in `eligibility/gates.py`. The daily run does not use that G4: `screening/decision.py` imports only `g8` (the
+    exclusion list) from it.
+  - **What the run uses:** dates go through `screening/requirements.py`'s `period_check` (R-PERIOD).
+    - It counts a boundary month as inside when the availability covers that month whole: the first month when the
+      availability starts on the 1st, the last month when it ends on that month's last day.
+    - A window that starts before or ends after the availability, or that uses a month the availability only partly
+      covers, is held for confirmation.
+    - No dates at all is a non-blocking condition.
+  - **So:** with C1's availability in whole months, January to June 2027, the January-to-June windows of postings 1 to 4
+    pass. Posting 5's missing dates are a non-blocking condition.
+  - **The builder checked this in the code** (read only).
+- **The failed checks.**
+  - **What was wrong:** section 18 said a failed eligibility gate, "G5 or G6 included", gives `INELIGIBLE`.
+  - **What the run uses:** its own checks in `screening/requirements.py`: R-PERIOD, R-LOCATION, R-ROLE, R-DEGREE,
+    R-SKILL and others. `screening/decision.py` maps them as follows:
+    - any failed check gives `INELIGIBLE`, whatever the score;
+    - a blocking unknown gives `NEEDS_CONFIRMATION`, or `ARCHIVED` below 65;
+    - a non-blocking unknown is listed as a condition and leaves the posting eligible;
+    - a match on the owner's exclusion list gives `ARCHIVED`.
+  - **What still holds:**
+    - the negative control fails R-LOCATION (not G6) and stays out of the shortlist;
+    - section 19's note on posting 3's "full time" holds under R-ROLE, which uses the same classifier
+      (`eligibility/roles.py`).
+- **The exclusion list.**
+  - Section 19 missed that posting 4's employer is on the owner's exclusion list.
+  - The P4.4 session chose that posting at C2-0 without running the checks first. It records that as its oversight.
+
+### 22.8 The availability review
+
+No profile change is proposed, so the fingerprint stays C1's.
+- **January to June 2027** already passes, as whole months.
+- **A posting that starts in December 2026** (for example, December 2026 to May 2027) is held for confirmation ("starts
+  before your availability"), never rejected.
+- **Setting 2026-12-01** would pass "December 2026 to May 2027" automatically, and the owner said not to assume that
+  date.
+- **Any other December day** would be invented, and it would also need a code fix.
+  - With a mid-month start (tested with a test value only), "starting December 2026" with no end date becomes a
+    non-blocking condition.
+  - The reason: `period_check`'s start-only branch does not check a partly available start month. The builder's reading
+    of the code agrees.
+- **The six-month academic requirement** is not in the profile or in any V2 check.
+  - R-PERIOD's length check compares only a posting's stated minimum with the length of the availability.
+  - So nothing derives availability from the requirement, and nothing rejects on it.
+  - But the run won't flag a posting shorter than six months either: posting 1 states 16 to 24 weeks.
+- **Unknown dates are never a rejection.** Vague, conflicting and partly overlapping dates are held. No dates at all is
+  an open condition.
+- **Code changes:** none required. Two optional ones go to the owner, each only for separate approval:
+  - (a) if a December date is set later, hold "starting December 2026" when the start month is only partly available;
+  - (b) make "no dates" hold a posting for confirmation.
+- **The builder's note on (b):** today, a posting with no dates that is otherwise clear stays eligible, so it can be
+  shortlisted and get an automatic CV at a score of 80 or more (`screening/decision.py`). That is the case (b) would
+  change.
+
+### 22.9 The approval status
+
+- **Section 21's approval no longer applies.** It covered the 16:22 file (`407590f5…`). The postings file and the history
+  have changed since, so C2 needs the owner's fresh approval on the final inputs. The owner said not to run C2 yet.
+- **Pending first:** the owner's decision on posting 4, to keep it or replace it.
+- **Blocks C2-1 and C2-2 are unchanged,** and still name `c2_postings.json`. Block C2-2 passes the file by name, not by
+  hash. Two checks would tie the run to the approved inputs:
+  - the trace's JSON records the file's SHA-256 (`postings.file_sha256`), so the record after the run can confirm it
+    equals the approved file's;
+  - the helper reads `history_manifest.json`, so confirm just before the run that this is the new version
+    (`58b3bde5…`).
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python

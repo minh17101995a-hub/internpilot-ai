@@ -274,6 +274,19 @@ section 3).
 - **C2 approved, 26 Nov 2026** (report 54, section 21): "Approve C2", about 16:30. It covers one supervised local run on
   the 6 postings, with blocks C2-1 and C2-2 as reviewed (unchanged since `138dfdb`). The owner runs the blocks; the P4.4
   session reads the trace and relays counts, states and CV check IDs.
+- **C2 inputs changed, 26 Nov 2026** (report 54, section 22). C2 has not run, and the approval no longer covers the
+  inputs.
+  - At the owner's request:
+    - posting 1 was recorded in the application history (version 2026-11-26.1, 17 confirmed submissions, no date
+      invented; the 18 Nov version kept);
+    - posting 1 was replaced by the owner's second priority, the first having been probably applied to already. The
+      postings file is now `1c0fcb19…`;
+    - availability was reviewed: no profile change, no code change required, two optional changes for separate approval.
+  - The run's checks give: no CV (four postings held for confirmation, posting 4 archived by the owner's exclusion list,
+    the negative control ineligible).
+  - This corrects the G4 expectation in the "review accepted" and "C2-0 done" lines above: the daily run checks dates
+    with R-PERIOD, not G4, so January-to-June windows pass with C1's whole-month availability.
+  - Next: the owner's decision on posting 4, then a fresh approval of C2 on the final inputs.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -339,7 +352,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
    and 18); **the postings file ready** (C2-0, sections 19 and 20); **C2 approved** (about 16:30, section
-   21); the owner runs C2.
+   21), then **the inputs changed at the owner's request** (section 22): the owner decides on posting 4, then gives a
+   fresh approval of C2.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
