@@ -7,6 +7,8 @@ number of layout steps the registry offers; there is no open-ended retry.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -73,6 +75,17 @@ class CvPackage:
             "qa_report": self.qa.as_dict(), "qa_report_sha256": self.qa.sha256(), "fit_attempts": self.fit_attempts,
             "notify_allowed": self.notify_allowed, "created_at": self.created_at,
         }
+
+
+def cv_content_sha256(registry: EvidenceRegistry, target: JobTarget, overrides: PlanOverrides | None = None,
+                      include_pending: bool = False) -> str:
+    """Fingerprint of what a CV for `target` would say, without rendering: the template and the designed content of the
+    base plan (the statements, skills block, summary and headings it selects, with their exact text). Two CVs with the
+    same fingerprint state the same evidence, so a new version is made only when this changes (report 55)."""
+    plan = plan_cv(registry, target, 0, overrides, include_pending)
+    body = {"template_id": TEMPLATE_ID, "template_sha256": template_sha256(), "content": build_content(registry, plan)}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str,
+                                     separators=(",", ":")).encode()).hexdigest()
 
 
 def _fits_one_page(pdf: Path) -> bool:

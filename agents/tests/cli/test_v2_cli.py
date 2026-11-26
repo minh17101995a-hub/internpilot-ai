@@ -102,3 +102,32 @@ def test_history_import_cli_reports_problems_without_private_detail(repo: Path, 
     assert "REFUSED: --apply-local needs a local database" in capsys.readouterr().out
     assert history_import.is_local_dsn("host=127.0.0.1 port=5433 dbname=t") and not history_import.is_local_dsn("postgresql://u@db.example.com/x")
     assert history_import.main(["--manifest", "/tmp/elsewhere.json"], root=repo) == 2
+
+
+def test_daily_run_cli_reads_owner_resolutions_and_refuses_a_broken_file(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from internpilot.pipeline.resolutions import ResolutionSet
+    from internpilot.pipeline.run import Store
+
+    priv = repo / "private" / "internpilot2"
+    state = priv / "run"
+    base = ["--postings", str(priv / "postings.json"), "--profile", str(priv / "screening_profile.json"),
+            "--registry", str(priv / "evidence_registry.json"), "--state-dir", str(state), "--no-cv"]
+    assert daily_run.main([*base, "--now", "2026-11-26T09:00:00+08:00"], root=repo) == 0
+    held = next(o for o in Store.load(state / "state.json").opportunities.values() if o.blocking_checks == ["R-DEGREE"])
+    rs = ResolutionSet().appended(kind="resolve", posting_key=held.key, snapshot_sha256=held.jd_sha256, check_ids=("R-DEGREE",),
+                                  basis="employer_confirmation", reason="The employer confirmed master's students can apply.",
+                                  owner="owner", decided_on="2026-11-26")[0]
+    rs.save(priv / "owner_resolutions.json")
+    capsys.readouterr()
+    assert daily_run.main([*base, "--now", "2026-11-27T09:00:00+08:00", "--resolutions", str(priv / "owner_resolutions.json")],
+                          root=repo) == 0
+    report = json.loads((state / "run_report_2026-11-27.json").read_text())
+    assert report["resolutions_applied"] == ["res-0001"]
+    assert Store.load(state / "state.json").opportunities[held.key].state == "SHORTLISTED"     # --no-cv: planned, not made
+    broken = json.loads((priv / "owner_resolutions.json").read_text())
+    broken["entries"][0]["reason"] = "edited after the fact, which breaks the chain"
+    (priv / "owner_resolutions.json").write_text(json.dumps(broken))
+    capsys.readouterr()
+    assert daily_run.main([*base, "--now", "2026-11-28T09:00:00+08:00", "--resolutions", str(priv / "owner_resolutions.json")],
+                          root=repo) == 2
+    assert "failed validation" in capsys.readouterr().out

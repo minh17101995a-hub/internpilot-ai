@@ -30,6 +30,7 @@ from internpilot.net import SafeHttpClient
 from internpilot.notify.outbox import DryRunSender
 from internpilot.pipeline.discovery import postings_from_run
 from internpilot.pipeline.policy import Policy
+from internpilot.pipeline.resolutions import ResolutionError, ResolutionSet
 from internpilot.pipeline.run import DiscoveredPosting, Store, render_review_queue, run_daily
 from internpilot.privacy import PrivatePathError, private_path
 from internpilot.screening.profile import ProfileError, load_profile
@@ -61,6 +62,7 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
     ap.add_argument("--demo", action="store_true", help="fictional candidate and synthetic postings; writes to a temporary folder")
     for name in ("postings", "profile", "registry", "history", "state-dir", "now"):
         ap.add_argument(f"--{name}")
+    ap.add_argument("--resolutions", help="the owner's resolutions file, inside private/ (optional; report 55)")
     ap.add_argument("--no-cv", action="store_true", help="plan CV packages but do not create documents")
     ap.add_argument("--greenhouse", action="append", default=[], metavar="BOARD[=Company]",
                     help="read-only discovery from a Greenhouse board: a token or an official board URL on the US or EU "
@@ -80,6 +82,7 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
             profile = load_profile(tests / "fixtures_v2" / "profile_synthetic.json")
             registry = load_registry(tests / "cv" / "fixtures" / "registry_synthetic.json")
             history = None
+            resolutions = None
         else:
             missing = [n for n in ("profile", "registry", "state_dir") if not getattr(a, n)]
             missing += [] if (a.postings or a.greenhouse) else ["postings"]
@@ -91,7 +94,8 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
             profile = load_profile(private_path(a.profile, private_dir, must_exist=True))
             registry = load_registry(private_path(a.registry, private_dir, must_exist=True))
             history = HistoryIndex.from_manifest(load_manifest(private_path(a.history, private_dir, must_exist=True))) if a.history else None
-    except (PrivatePathError, ProfileError, RegistryError, HistoryError) as e:
+        resolutions = ResolutionSet.load(private_path(a.resolutions, private_dir, must_exist=True)) if a.resolutions else None
+    except (PrivatePathError, ProfileError, RegistryError, HistoryError, ResolutionError) as e:
         print(str(e))
         return 2
     local_date = now.astimezone(ZoneInfo(a.timezone)).strftime("%Y-%m-%d")
@@ -122,7 +126,8 @@ def main(argv: list[str] | None = None, root: Path | None = None, client: SafeHt
             notes += outcome.notes
     report = run_daily(postings, profile=profile, registry=registry, store=store, now=now, local_date=local_date,
                        cv_dir=state_dir / "cv", sender=DryRunSender(state_dir / "outbox"), owner_ref="owner",
-                       app_base_url=a.app_base_url, history=history, policy=Policy(max_cv_packages_per_run=a.max_cv), tailor=not a.no_cv)
+                       app_base_url=a.app_base_url, history=history, policy=Policy(max_cv_packages_per_run=a.max_cv), tailor=not a.no_cv,
+                       resolutions=resolutions)
     report.warnings.extend(notes)
     store.save(state_dir / "state.json")
     (state_dir / f"run_report_{local_date}.json").write_text(json.dumps(report.as_dict(), indent=1, ensure_ascii=False), encoding="utf-8")

@@ -16,6 +16,7 @@ from typing import Any, Literal
 from internpilot.eligibility.gates import g8_owner_exclusions
 from internpilot.eligibility.types import Job, ProfileSnapshot
 from internpilot.pipeline.policy import Candidate
+from internpilot.pipeline.resolutions import Resolution, apply_resolutions
 from internpilot.screening.language import LanguageGate, language_gate
 from internpilot.screening.profile import ScreeningProfile
 from internpilot.screening.relevance import CandidateEvidence, Relevance, score_relevance
@@ -62,9 +63,10 @@ class Screening:
     profile_sha256: str
     evaluated_at: str
     first_seen: str = ""
+    resolutions_applied: tuple[str, ...] = ()     # owner resolutions that settled blocking checks (report 55)
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "engine_version": ENGINE_VERSION, "posting_key": self.posting_key, "evaluated_at": self.evaluated_at,
             "eligibility": self.eligibility, "hard_conflicts": list(self.hard_conflicts), "blocking": list(self.blocking),
             "conditions": list(self.conditions), "actions": list(self.actions), "owner_excluded": self.owner_excluded,
@@ -75,6 +77,9 @@ class Screening:
             "note": "clear means no conflict and no open point on the checks performed; it is not a statement of "
                     "legal eligibility. Unknown is never treated as eligible.",
         }
+        if self.resolutions_applied:
+            out["resolutions_applied"] = list(self.resolutions_applied)
+        return out
 
     def sha256(self) -> str:
         body = json.dumps(self.as_dict(), sort_keys=True, ensure_ascii=False, default=str, separators=(",", ":"))
@@ -89,8 +94,10 @@ class Screening:
                          closed=self.closed, first_seen=self.first_seen, owner_excluded=self.owner_excluded)
 
 
-def screen(posting: Posting, profile: ScreeningProfile, evidence: CandidateEvidence, now: datetime) -> Screening:
-    """Pure and deterministic. `now` is recorded, never read from the clock."""
+def screen(posting: Posting, profile: ScreeningProfile, evidence: CandidateEvidence, now: datetime,
+           resolutions: tuple[Resolution, ...] = ()) -> Screening:
+    """Pure and deterministic. `now` is recorded, never read from the clock. `resolutions` are the owner's `resolve`
+    entries; only those for this posting and exactly this JD snapshot are applied, to the checks they name."""
     if now.tzinfo is None:
         raise ValueError("pass a timezone-aware time")
     c = profile.constraints()
@@ -100,6 +107,9 @@ def screen(posting: Posting, profile: ScreeningProfile, evidence: CandidateEvide
     checks, needs = run_checks(title=posting.title, description=desc, location=posting.location,
                                location_signal=posting.location_signal, stored_type=posting.internship_type, c=c,
                                employer=posting.employer)
+    mine = tuple(r for r in resolutions if r.kind == "resolve" and r.posting_key == posting.key
+                 and posting.jd_snapshot_sha256 is not None and r.snapshot_sha256 == posting.jd_snapshot_sha256)
+    checks, applied = apply_resolutions(checks, mine)
     job = Job(id=posting.key, employer=posting.employer, title=posting.title, description_text=desc)
     g8 = g8_owner_exclusions(job, ProfileSnapshot(profile_id="screening", profile_version=0,
                                                   excluded_companies=tuple(profile.excluded_employers),
@@ -129,4 +139,5 @@ def screen(posting: Posting, profile: ScreeningProfile, evidence: CandidateEvide
         conditions=tuple(conditions), actions=tuple(dict.fromkeys(a for a in actions if a)), owner_excluded=g8.result == "fail",
         exclusion_reason=g8.reason if g8.result != "pass" else None, closed=posting.status == "closed", checks=checks,
         needs=needs, language=lang, relevance=rel, jd_verified=verified, jd_snapshot_sha256=posting.jd_snapshot_sha256,
-        profile_sha256=profile.sha256(), evaluated_at=now.isoformat(), first_seen=posting.first_seen)
+        profile_sha256=profile.sha256(), evaluated_at=now.isoformat(), first_seen=posting.first_seen,
+        resolutions_applied=applied)
