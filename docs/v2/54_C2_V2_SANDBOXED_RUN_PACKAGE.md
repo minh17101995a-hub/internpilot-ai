@@ -516,6 +516,25 @@ categories, counts and hashes only (sections 8 and 13). The details are in the p
   unique (section 19).
 - **The lesson:** take the identity basis from the stored records, not from the link's shape.
 
+## 21. The owner's approval of C2 (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.**
+- **The question:** "Approve C2: one supervised local run on these 6 postings?"
+- **The owner's answer:** "Approve C2", in the P4.4 session at about 16:30 (+08). The P4.4 session checked the time with
+  `date`.
+- **What it covers:** one supervised local run on the 6 postings of section 19, by blocks C2-1 and C2-2 exactly as in
+  section 10, unchanged since `138dfdb`. It covers no later run.
+- **The state before C2,** as the P4.4 session found it:
+  - no `private/internpilot2/c2_run` folder, and no `c2-daily` traces;
+  - `c2_postings.json` present, fingerprint `407590f5…`;
+  - C1's profile version present (mode 600);
+  - `/Applications/LibreOffice.app` and `node_modules/docx` present;
+  - the helper (`c8246b0a…`) and the sandbox profile (`a0526421…`) match their pins.
+- **Afterwards:**
+  - the P4.4 session reads the `c2-daily` trace itself and relays the facts: counts, states and CV check IDs only;
+  - the builder records C2 from those facts, against section 13's checks and section 19's expectations. It runs nothing
+    meanwhile.
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python

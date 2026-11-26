@@ -271,6 +271,9 @@ section 3).
   postings continue V2's Stripe records by requisition ID, which corrects section 18's identity rule (section 20).
   Expected: no CV, since the four Singapore high and moderate postings state January to June windows (G4 unknown). C2
   has not run; the owner's approval of C2 is next.
+- **C2 approved, 26 Nov 2026** (report 54, section 21): "Approve C2", about 16:30. It covers one supervised local run on
+  the 6 postings, with blocks C2-1 and C2-2 as reviewed (unchanged since `138dfdb`). The owner runs the blocks; the P4.4
+  session reads the trace and relays counts, states and CV check IDs.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -335,7 +338,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
-   and 18); **the postings file ready** (C2-0, sections 19 and 20); then C2's own approval.
+   and 18); **the postings file ready** (C2-0, sections 19 and 20); **C2 approved** (about 16:30, section
+   21); the owner runs C2.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
