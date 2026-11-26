@@ -9,7 +9,8 @@ in the result is a registry entry.
 Positioning (report 55, section 29): the posting's career family is the initial strategy and its JD-specific tags refine
 it (`internpilot.cv.positioning`). An entry's relevance is the family's priority tags it shows, plus the posting's
 JD-specific tags it shows, plus the existing planning terms (scaled so that no generic term dominates), divided by the
-square root of how many tags the entry shows, so a text that lists everything does not win by breadth. Summaries and
+square root of one plus the number of tags it shows that this posting does not value: a text that lists unrelated
+things does not win by breadth, and a text rich in what the posting asks for is not penalised for it. Summaries and
 skills blocks are chosen by that relevance; a tie goes to the entry showing more of the posting's specific tags, then
 more of the family's tags, then more of the JD's top tags, and only then to registry order, which the trace records.
 
@@ -120,6 +121,15 @@ def _avoided(text: str, avoid: tuple[str, ...]) -> bool:
     return any(re.search(r"(?<!\w)" + re.escape(a) + r"(?!\w)", text, re.IGNORECASE) for a in avoid)
 
 
+OFFICE_TERMS = ("tool:Microsoft Office", "tool:Excel", "tool:PowerPoint")     # screening's skill names for these tools
+
+
+def office_signal(target: JobTarget, pos: Positioning) -> bool:
+    """The posting asks for Office, Excel or other Microsoft tools: its JD shows the Office tag, or screening found
+    such a tool among its needs (a planning term)."""
+    return "office" in pos.jd_tags or any(t in target.terms for t in OFFICE_TERMS)
+
+
 def positioning_of(target: JobTarget) -> Positioning:
     """The target's positioning, or the fallback from its role family, title and planning terms."""
     return target.positioning or fallback_positioning(target.title, target.family, target.terms)
@@ -129,9 +139,9 @@ class _Scorer:
     """Relevance of a registry entry for one posting (see the module docstring). Deterministic.
 
     The weighted matches (family priority and JD-specific strength of each specific tag the entry shows, plus the
-    scaled planning terms) are divided by the square root of the entry's breadth (how many tags it shows), so a text
-    that lists everything does not outrank a focused one that fits the posting. Tools the posting requires and the
-    role-family bonus are added after that, unscaled."""
+    scaled planning terms) are divided by the square root of one plus the number of tags the entry shows that this
+    posting gives no weight: unrelated breadth is penalised, relevant richness is not. Tools the posting requires and
+    the role-family bonus are added after that, unscaled."""
 
     def __init__(self, target: JobTarget, pos: Positioning) -> None:
         self.pos, self.family, self.avoid = pos, target.family, target.avoid_terms
@@ -147,9 +157,10 @@ class _Scorer:
     def score(self, stored: tuple[str, ...], text: str, *, family_bonus: bool = False) -> float:
         specific = self.tags(stored, text)
         coarse = {t for t in stored if not t.startswith("tool:") and t not in STORED_TO_SPECIFIC}
-        matched = sum(self.priority.get(t, 0.0) + self.pos.jd_tags.get(t, 0.0) for t in specific)
-        matched += sum(self.theme.get(t, 0.0) for t in coarse | specific)
-        s = matched / math.sqrt(max(1, len(specific) + len(coarse)))
+        weight = {t: self.priority.get(t, 0.0) + self.pos.jd_tags.get(t, 0.0) + self.theme.get(t, 0.0) for t in specific}
+        weight.update({t: self.theme.get(t, 0.0) for t in coarse - specific})
+        unvalued = sum(1 for v in weight.values() if v <= 0)               # tags this posting gives no weight
+        s = sum(weight.values()) / math.sqrt(1 + unvalued)
         s += sum(self.terms.get(t, 0.0) for t in stored if t.startswith("tool:"))
         s += 1.0 if family_bonus and self.family in stored else 0.0
         s -= 100.0 if _avoided(text, self.avoid) else 0.0
@@ -301,6 +312,13 @@ def plan_cv(registry: EvidenceRegistry, target: JobTarget, compact_level: int = 
     else:
         skill_block_id = _choose("skills", [(b.id, b.tags, " ".join(f"{lb} {t}" for lb, t in b.lines),
                                              registry.skill_blocks.index(b)) for b in blocks], sc, trace)
+        # (g) the chosen block's approved Office variant (the composer names it <id>+office) when the posting signals
+        # Office, Excel or other Microsoft tools: it adds only approved evidence to the same block
+        variant = f"{skill_block_id}+office"
+        if office_signal(target, pos) and variant in {b.id for b in blocks}:
+            skill_block_id = variant
+            trace.append(f"skills: {variant} (the approved Office variant of the chosen block; the posting asks for Office "
+                         "tools)")
 
     sums = [m for m in registry.summaries if include_pending or m.status == "approved"]
     if ov.summary_id is not None:

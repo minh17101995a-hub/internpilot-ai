@@ -39,8 +39,17 @@ SPECIFIC_TAGS: dict[str, tuple[re.Pattern[str], ...]] = {
                                r"\blow[-\s]code\b", r"\bworkflows?\b"),
     "digital_innovation": _rx(r"\bdigital\s+(?:innovation|transformation)\b", r"\binnovat(?:e|ion|ions|ive)\b",
                               r"\bemerging\s+technolog(?:y|ies)\b"),
-    "process_improvement": _rx(r"\bprocess\s+(?:improvements?|optimi[sz]ation|re-?engineering|redesign)\b",
-                               r"\bstreamlin(?:e|ed|es|ing)\b", r"\bcontinuous\s+improvement\b", r"\boperational\s+efficienc(?:y|ies)\b",
+    # (b) improve or improvements, when they describe a process or workflow outcome: an improvement of how work is
+    # done, or analysis turned into improvements; "improved user satisfaction" alone is not a process improvement
+    "process_improvement": _rx(r"\b(?:process|workflow|operational|operations)\s+(?:improvements?|enhancements?|changes?|"
+                               r"optimi[sz]ation|re-?engineering|redesign|efficienc(?:y|ies))\b",
+                               r"\bimprov(?:e|es|ed|ing)\s+(?:[\w'-]+\s+){0,3}?(?:process(?:es)?|workflows?|operations?|efficiency|"
+                               r"turnaround|throughput|cycle\s+times?|handoffs?|procedures?)\b",
+                               r"\bimprovements?\s+(?:to|in|of)\s+(?:the\s+|its\s+|our\s+)?(?:[\w'-]+\s+)?(?:process(?:es)?|workflows?|"
+                               r"operations?|procedures?)\b",
+                               r"\b(?:findings|insights|analysis|feedback|recommendations?|root[-\s]causes?)\b[^.;:]{0,60}?"
+                               r"\binto\b[^.;:]{0,40}?\bimprovements?\b",
+                               r"\bstreamlin(?:e|ed|es|ing)\b", r"\bcontinuous\s+improvement\b",
                                r"\bstandard\s+operating\s+procedures?\b", r"\bsops?\b"),
     "requirements": _rx(r"\brequirements?\b", r"\buser\s+stor(?:y|ies)\b", r"\bprds?\b", r"\bbrds?\b", r"\bspecifications?\b",
                         r"\bbacklogs?\b"),
@@ -54,10 +63,15 @@ SPECIFIC_TAGS: dict[str, tuple[re.Pattern[str], ...]] = {
     "dashboards": _rx(r"\bdashboards?\b", r"\btableau\b", r"\bpower\s?bi\b", r"\blooker\b"),
     "cross_functional_delivery": _rx(r"\bcross[-\s](?:functional|team)\b", r"\bstakeholders?\b", r"\bagile\b", r"\bscrum\b",
                                      r"\bsprints?\b", r"\bjira\b", r"\bend[-\s]to[-\s]end\b"),
-    "office": _rx(r"\b(?:microsoft|ms)\s+office\b", r"\boffice\s+365\b", r"\bmicrosoft\s+365\b", r"\bexcel\b", r"\bpowerpoint\b"),
+    "office": _rx(r"\b(?:microsoft|ms)\s+office\b", r"\boffice\s+365\b", r"\bmicrosoft\s+365\b", r"\bexcel\b", r"\bpowerpoint\b",
+                  r"\b(?:microsoft|ms)\s+(?:word|tools|suite|teams|outlook|applications?|apps)\b"),
+    # (d) finance as a domain ("trade finance", "consumer banking"), not a department ("work with the finance team")
     "financial_products": _rx(r"\bfinancial\s+(?:products?|services|platforms?)\b", r"\bbanking\s+products?\b",
                               r"\bpayments?\b", r"\bwallets?\b", r"\bfintech\b", r"\bdigital\s+bank(?:s|ing)?\b",
-                              r"\bremittances?\b", r"\b(?:card|cards|deposit|deposits)\s+products?\b"),
+                              r"\bremittances?\b", r"\b(?:card|cards|deposit|deposits)\s+products?\b",
+                              r"\b(?:trade|consumer|retail|corporate|sme|embedded|digital|personal|supply[-\s]chain)\s+finance\b",
+                              r"\bfinance\s+products?\b",
+                              r"\b(?:retail|corporate|digital|online|mobile|transaction|investment|private|consumer)\s+banking\b"),
     "trading_investing": _rx(r"\btrading\b", r"\btraders?\b", r"\binvest(?:ing|ment|ments|ors?)\b", r"\bbrokerage\b",
                              r"\bwealth\b", r"\bcrypto(?:currenc(?:y|ies))?\b", r"\bdigital\s+assets?\b",
                              r"\b(?:crypto|digital\s+asset|stock)\s+exchanges?\b"),
@@ -71,12 +85,23 @@ SPECIFIC_TAGS: dict[str, tuple[re.Pattern[str], ...]] = {
                             r"\buser\s+growth\b", r"\bnew\s+users\b"),
     "customer_analysis": _rx(r"\bcustomer\s+(?:analysis|analytics|insights?|segmentation|research|profiling|data|needs)\b",
                              r"\bsegmentation\b", r"\bcohorts?\b", r"\buser\s+research\b"),
+    # (c) user growth, trading or transaction volume and money figures are commercial results too
     "commercial_impact": _rx(r"\brevenue\b", r"\bcommercial\b", r"\bp&l\b", r"\bprofitab(?:le|ility)\b", r"\bmoneti[sz](?:e|ed|ation)\b",
-                             r"\bgmv\b", r"\bbusiness\s+impact\b", r"\bunit\s+economics\b"),
+                             r"\bgmv\b", r"\baum\b", r"\btvl\b", r"\bbusiness\s+impact\b", r"\bunit\s+economics\b",
+                             r"\bmarket\s+share\b", r"\bcost\s+savings?\b",
+                             r"\b(?:trading|transaction|trade|payment|deposit|loan|lending)\s+volumes?\b",
+                             r"\b\d[\d,.]*\s*[kmb]?\+?\s+(?:new\s+|active\s+|paying\s+)?(?:users|customers|clients|traders|"
+                             r"merchants|members|sign-?ups|downloads|transactions)\b",
+                             r"\buser\s+growth\b", r"\bnew\s+users\b",
+                             r"(?:\b(?:s|us|a|hk)\$|[$€£¥])\s?\d"),
     "growth_marketing": _rx(r"\bmarketing\b", r"\bcampaigns?\b", r"\bgrowth\b", r"\bseo\b", r"\bsem\b", r"\bsocial\s+media\b",
                             r"\bbrand(?:ing)?\b", r"\bcontent\b", r"\bperformance\s+marketing\b"),
-    "partnerships": _rx(r"\bpartnerships?\b", r"\bpartners?\b", r"\baffiliates?\b", r"\breferrals?\b", r"\bbusiness\s+development\b",
-                        r"\bkols?\b", r"\binfluencers?\b"),
+    # (a) business-development context only: "partners" alone (suppliers, logistics partners) is not partnerships
+    "partnerships": _rx(r"\bpartnerships?\b", r"\balliances?\b", r"\bbusiness\s+development\b", r"\baffiliates?\b",
+                        r"\bpartner\s+(?:programs?|programmes?|networks?|channels?|ecosystems?|management|acquisition|"
+                        r"onboarding|referrals?|integrations?|deals?)\b",
+                        r"\breferral\s+(?:programs?|programmes?|partners?|schemes?|campaigns?)\b", r"\bkols?\b",
+                        r"\binfluencers?\b"),
     "experimentation": _rx(r"\bexperiment(?:s|ation|ing)?\b", r"\ba/b\s+test(?:s|ing)?\b"),
 }
 # Stored registry tags that already carry a specific meaning (the coarse planning tags stay as they are).
@@ -111,9 +136,11 @@ _TITLE = {
     "ai_product": (4.0, re.compile(r"\bai\b|\bartificial\s+intelligence\b|\bgen(?:erative)?\s?ai\b|\bmachine\s+learning\b"
                                    r"|\bautomation\b|\bdigital\s+(?:innovation|transformation)\b|\binnovation\b|\bllms?\b",
                                    re.IGNORECASE)),
-    "financial_products": (3.0, re.compile(r"\btrading\b|\btreasury\b|\blending\b|\bliquidity\b|\bwealth\b|\binvest\w*\b"
-                                           r"|\bbanking\b|\bpayments?\b|\bfintech\b|\bfinancial\s+products?\b|\bdigital\s+assets?\b"
-                                           r"|\bcrypto\w*\b|\bdeposits?\b|\bloans?\b", re.IGNORECASE)),
+    # (d) finance words in a title count toward financial products ("trade finance", "banking", "payments", ...)
+    "financial_products": (3.0, re.compile(r"\bfinanc(?:e|ial)\b|\btrading\b|\btreasury\b|\blending\b|\bliquidity\b"
+                                           r"|\bwealth\b|\binvest(?:ing|ment|ments|or|ors)?\b|\bbanking\b|\bpayments?\b"
+                                           r"|\bfintech\b|\bdigital\s+assets?\b|\bcrypto\w*\b|\bdeposits?\b|\bloans?\b",
+                                           re.IGNORECASE)),
     "growth_marketing": (3.0, re.compile(r"\bmarketing\b|\bgrowth\b|\bbrand\w*\b|\bcontent\b|\bsocial\s+media\b|\bcampaigns?\b"
                                          r"|\bcommunity\b|\bpartnerships?\b|\bbusiness\s+development\b|\bcrm\b|\bacquisition\b"
                                          r"|\bsales\b", re.IGNORECASE)),
@@ -145,6 +172,15 @@ _ROLE_FAMILY = {"analytics_ai": ("ai_product", 1.0), "product": ("product_delive
                 "sales": ("growth_marketing", 1.0), "strategy_ops": ("product_delivery", 1.0),
                 "consulting": ("product_delivery", 1.0)}
 TOP_TAGS = 4          # the JD's top tags: the strongest JD-specific tags, at most this many
+# (e) Title intent: a title that names AI, or finance, decides the family unless the JD body clearly outweighs it.
+_INTENT = {
+    "ai_product": re.compile(r"\bai\b|\bgen\s?ai\b|\bgenerative\s+ai\b|\bllms?\b|\blarge\s+language\s+models?\b"
+                             r"|\bmachine\s+learning\b|\bartificial\s+intelligence\b", re.IGNORECASE),
+    "financial_products": re.compile(r"\bfinanc(?:e|ial)\b|\bbanking\b|\bpayments?\b|\blending\b|\bliquidity\b"
+                                     r"|\binvest(?:ing|ment|ments|or|ors)?\b|\btrading\b|\btreasury\b|\bwealth\b|\bfintech\b"
+                                     r"|\bcrypto\w*\b|\bdigital\s+assets?\b", re.IGNORECASE),
+}
+CLEAR_MARGIN = 4.0    # the body outweighs a title's intent when another family's tag points are double its own and 4 more
 
 
 @dataclass(frozen=True)
@@ -212,7 +248,13 @@ def classify_career(title: str, tags: Mapping[str, float], *, family: str = "gen
     Points come from the title (4 for an AI or innovation title, 3 for a domain or growth title, 2 for a generic
     product or delivery title), from the JD-specific tags (strength times the tag's weight for the family), from the
     industry (3 for a financial industry) and from the role family (1). The highest total wins; a tie goes to the
-    title's points, then the tags' points, then the order of CAREERS."""
+    title's points, then the tags' points, then the order of CAREERS.
+
+    Title intent comes first: a title that names AI (AI, GenAI, generative AI, LLM, machine learning) decides AI
+    Product & Digital Innovation, and one that names finance (finance, banking, payments, lending, liquidity,
+    investing, trading, treasury, wealth) decides Financial Products, unless the JD body clearly outweighs it: another
+    family's tag points at least double the intended family's and at least 4 more. A title naming both goes to the
+    one with more points."""
     title_pts = {c: w if rx.search(title) else 0.0 for c, (w, rx) in _TITLE.items()}
     tag_pts = dict.fromkeys(CAREERS, 0.0)
     for tag, v in tags.items():
@@ -226,8 +268,24 @@ def classify_career(title: str, tags: Mapping[str, float], *, family: str = "gen
         c, w = _ROLE_FAMILY[family]
         extra[c] += w
     total = {c: round(title_pts[c] + tag_pts[c] + extra[c], 2) for c in CAREERS}
-    best = max(CAREERS, key=lambda c: (total[c], title_pts[c], tag_pts[c], -CAREERS.index(c)))
-    basis = (f"career {best} ({CAREER_LABELS[best]})",
+
+    def key(c: str) -> tuple[float, float, float, int]:
+        return (total[c], title_pts[c], tag_pts[c], -CAREERS.index(c))
+
+    best = max(CAREERS, key=key)
+    intent = [c for c, rx in _INTENT.items() if rx.search(title)]
+    why = "highest points"
+    if intent:
+        lead = max(intent, key=key)
+        body = round(tag_pts[lead], 2)
+        over = [c for c in CAREERS if c != lead and tag_pts[c] >= max(2 * body, body + CLEAR_MARGIN)]
+        if over:
+            best = max(over, key=key)
+            why = f"the title names {lead}, but the JD body clearly outweighs it ({best} {tag_pts[best]:g} against {body:g})"
+        else:
+            best = lead
+            why = f"title intent: the title names {lead}; no other family's JD body clearly outweighs it"
+    basis = (f"career {best} ({CAREER_LABELS[best]}): {why}",
              "points " + ", ".join(f"{c} {total[c]:g}" for c in CAREERS),
              "title " + ", ".join(f"{c} {title_pts[c]:g}" for c in CAREERS if title_pts[c]),
              f"industry {industry or 'none'}; role family {family}")

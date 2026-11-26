@@ -140,7 +140,8 @@ def test_sections_and_heading_follow_the_family(reg: EvidenceRegistry, raw_regis
 
 
 def test_bullets_follow_relevance_and_roles_stay_in_order(reg: EvidenceRegistry) -> None:
-    growth = plan_cv(reg, target_for("growth_marketing", family="bd_partnerships", terms={"partnerships": 3.0}))
+    growth = plan_cv(reg, target_for("growth_marketing", family="bd_partnerships", terms={"partnerships": 3.0},
+                                     jd={"partnerships": 3.0}))
     assert growth.layouts["R2"][0] in ("M2", "M2a")                      # the partnerships bullet leads its role
     ai = plan_cv(reg, target_for("ai_product"))
     assert ai.layouts["P1"][0] == "X1"                                   # AI-assisted requirements before testing
