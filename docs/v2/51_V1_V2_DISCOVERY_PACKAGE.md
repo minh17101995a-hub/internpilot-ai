@@ -12,6 +12,7 @@
   and the export are unchanged. The review approves nothing.
 - **Decided by the owner,** 26 Nov 2026: the board `stripe` (V1, about 13:05) and V2 approved (about 13:08). The owner runs
   blocks V2-1 and V2-2 as at `07d9c14` (section 18).
+- **V2 done, as expected,** 26 Nov 2026: run by the owner from 12:55:25 (+08); `COMPLETED` in 55.6 s (section 19).
 
 ## 1. Outcome
 
@@ -561,6 +562,99 @@ So both decisions fall between about 12:50 and 12:55 (+08):
 
 This note supersedes the two times in the table above, in this report's header and in plan 43, section 5. `70afc24`
 changed no block, so its commit 14 s after the run's start has no bearing on what ran.
+
+## 19. V2 run: done, as expected (26 Nov 2026)
+
+The owner ran V2 in their own Terminal, as approved (section 18 and its correction). They used blocks V2-1 and V2-2 as at
+`07d9c14`, with `V2_BOARD='stripe=Stripe'`. This record is written from the P4.4 session's reading of the two trace
+files. The builder cross-checked every figure against the same files. Counts only; no job IDs here.
+
+**Result:** `COMPLETED`; no stop rule fired; the daily run's exit code 0.
+- Started at 12:55:25 (+08), ended at 12:56:21: 55.6 s.
+- Trace: `private/internpilot2/live_evidence/v2-discovery_20261126T045524Z.txt` and `.json`.
+
+| Check | Recorded |
+|---|---|
+| The helper | SHA-256 `8c48…c7df`, the reviewed one |
+| The export | digest `edb5…1092`, 77 files |
+| Before the run | all nine checks ok (detail below) |
+
+The nine checks:
+- Python 3.14.6, isolated, without bytecode;
+- exactly ten environment names, with the reviewed values;
+- the code loaded from the export;
+- the settings: both switches on, `SUBMISSION_MODE` disabled, the limit 0, model calls off, email disabled, credentials
+  unset 4/4, and the allowlist `boards-api.greenhouse.io` only;
+- the board token `stripe`;
+- the inputs, 3/3;
+- a new run folder;
+- no database driver.
+
+**Requests:**
+
+| | Value | Expected (sections 4.4, 6.2) |
+|---|---|---|
+| Sent | 52, all GET, all HTTP 200 | at most 52 |
+| Not sent by the guard | 0 | 0 |
+| Hosts | `boards-api.greenhouse.io` only | the same |
+| Kinds | 1 full board, 1 listing, 50 descriptions | the same, for a board over 5 MB |
+| The full board | 5,242,881 B: the 5 MB cap plus one byte, so the listing fallback ran as designed | over 5 MB |
+| The listing | 481,680 B | about 0.4 MB on 26 Oct |
+| The descriptions | 430,195 B in all | |
+| Total | 6,154,756 B | |
+| Smallest gap between requests | 1.0 s | at least 1 s |
+| Redirects, `Retry-After` | none | |
+
+**The daily run's own output:**
+
+| | Value |
+|---|---|
+| Listed | 772; 0 no longer listed; 0 notes |
+| Seen | 772, all new; 0 changed, 0 unchanged, 0 closed |
+| Evaluated | 50, the postings whose description was read |
+| States | `INELIGIBLE` 35, `NEEDS_CONFIRMATION` 15, `SOURCE_LIMITED` 722 |
+| CVs | planned 0, created 0 |
+| Messages | 1 written as a file (the daily digest); nothing sent; warnings 0 |
+| Safeguards | applications submitted 0, employer forms opened 0, employer messages 0, real emails 0 |
+
+**The store and the files:**
+- 772 opportunities, equal to the 772 listed.
+- 50 with a description; 55 with Singapore in the location; 1,644 events; no CV versions.
+- **All 772 link to the employer's own careers site,** so "this board's keys" is 0. Section 6.3 expected this for such a
+  board; the postings are stored and counted.
+- **The run folder** `private/internpilot2/discovery_v2/20261126T045524Z/` holds 4 files: `state.json`, the run report,
+  the review queue and one outbox `.eml`.
+  - Their SHA-256 values match the trace: `state.json` `7c01b931…`, the run report `4b262190…`, the review queue
+    `a70bbf86…`.
+  - No CV folder, no temporary file.
+
+**Nothing else was touched.**
+- No database driver was loaded and no credential was present, so the live database got nothing (section 6.1).
+- The JSON trace holds no home path: the known limitation of review note 1 did not occur.
+- The main checkout's git status is unchanged.
+
+**Against section 6.2's expectations, every item matched:**
+- 52 requests, about a minute;
+- one opportunity per listed posting, 50 descriptions, nothing closed;
+- no CV;
+- the digest written and not sent;
+- two trace files.
+
+**Compared with 26 Oct:** listed 720 → 772; Singapore 52 → 55. The 26 Oct figure came from the P2 scan's location field;
+today's counts the stored location text.
+
+**What the states mean:**
+- Of the 50 postings with a description, 35 are ineligible under the owner's profile, and 15 wait for the owner's
+  confirmation.
+- None reached the automatic CV threshold, so no CV was planned.
+- The other 722 wait as `SOURCE_LIMITED`: their description was not read in this run, which reads at most 50.
+- The owner may open the review queue privately.
+
+**Open:**
+- The owner's own "done" has not arrived; this record rests on the trace, which is complete.
+- The approval covered one run, and that run is used.
+- Next, the owner's decisions: V3 (the EU check first, each run with its own approval, and the store question of
+  section 14), or plan 43's item 4.
 
 ## Appendix A: `v2_discovery_run.py` (SHA-256 `8c4833659048cb7fa0dc47e528a1c9c745521e04a0df2ad1b9f960a0b4c3c7df`)
 

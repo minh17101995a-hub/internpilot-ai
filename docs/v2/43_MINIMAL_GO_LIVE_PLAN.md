@@ -180,6 +180,12 @@ section 3).
 - **V1 decided and V2 approved, 26 Nov 2026** (report 51, section 18): the owner chose `stripe` ("stripe
   (recommended)", about 13:05) and approved V2 ("Approve V2", about 13:08). The owner runs blocks V2-1 and V2-2 as at
   `07d9c14`; the P4.4 session reads the trace.
+- **V2 done, 26 Nov 2026** (report 51, section 19): run by the owner from 12:55:25 for 55.6 s; `COMPLETED`, as expected.
+  - 52 GET requests, all 200, to `boards-api.greenhouse.io` only.
+  - 772 postings stored in a new private run folder; 50 descriptions read and screened (35 ineligible, 15 waiting
+    for the owner's confirmation).
+  - No CV, nothing sent, nothing written to the live database.
+  - Next, the owner's: V3 (the EU check first, each run with its own approval) or item 4.
 
 ## 6. Item 4: relevance scoring and tailored CV generation
 
@@ -261,7 +267,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    reports 49 section 15 and 50 section 16): the web app is live at `https://internpilot-web.vercel.app`, behind its
    sign-in.
 5. V1 and V2: the first board, then one supervised read-only run. Prepared and reviewed (report 51, section 17).
-   **V1 decided: `stripe`; V2 approved** (26 Nov 2026, report 51, section 18). The run is the owner's.
+   **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
+   expected.
 6. C1 and C2: the screening profile, then one supervised daily run.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
