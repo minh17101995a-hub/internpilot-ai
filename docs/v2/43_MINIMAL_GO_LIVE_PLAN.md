@@ -258,6 +258,12 @@ section 3).
 - **C2 v2 reviewed, 26 Nov 2026** (report 54, section 17): correct, with nothing blocking. The P4.4 session also tested
   the inner part itself under the pinned profile (both probes denied) and under a permissive one (refused). Its three
   notes are already documented. C2's approval waits only for the owner's postings file (C2-0).
+- **C2 v2 review accepted, 26 Nov 2026** (report 54, section 18): the owner accepts the review at `138dfdb` (about
+  15:00). The owner is preparing about 12 real postings: 6 high-potential, 3 moderate, 2 borderline and 1 negative
+  control, in Singapore, compatible with January to June 2027. The existing tooling is used, with no further feature
+  work. C2 runs only once the file is ready and after the owner's separate approval. By code, the negative control
+  cannot be shortlisted, and a posting whose stated window is the full January to June goes to "Needs your decision",
+  with no CV.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -321,8 +327,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    expected.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
-   sections 17 and 22); **C2 v2 prepared and reviewed, correct** (report 54, section 17); then the owner's
-   postings file (C2-0) and C2's own approval.
+   sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
+   and 18); the owner is preparing the postings file (C2-0); then C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.

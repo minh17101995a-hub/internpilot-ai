@@ -363,6 +363,66 @@ paths:
 
 **Next:** the owner's step C2-0, the postings file; then C2's own approval.
 
+## 18. The owner's acceptance and the postings plan (26 Nov 2026)
+
+**Recorded from the P4.4 session's message,** which quotes the owner's message in the P4.4 session at about 15:00 (+08).
+This approves nothing, and nothing was run.
+
+**The owner's words:**
+- "I accept the independent review of C2 v2 at commit `138dfdb`."
+- "Use the existing C2 v2 tooling without further feature development."
+- "Do not execute C2 until the postings file is ready and I give separate approval."
+- "Please keep the negative-control posting out of the application shortlist."
+- No production contact, emails, submissions, GitHub push or deploys.
+
+**The owner's plan for the postings file (step C2-0):**
+- about 12 real internship postings, within the limit of 20: 6 high-potential, 3 moderate, 2 borderline and 1 negative
+  control;
+- in Singapore, and compatible with January to June 2027.
+
+**The P4.4 session's guidance to the owner,** read from the export's code, with no tooling change:
+- the postings schema: `FIELDS` in `cli/daily_run.py` and `DiscoveredPosting` in `pipeline/run.py`;
+- a draft skeleton at `private/internpilot2/c2_postings.draft.json`:
+  - each posting has a private `_c2_label` key, which the loader drops. The P4.4 session checked that with the real loader;
+  - the run reads `private/internpilot2/c2_postings.json`, the name in blocks C2-1 and C2-2, so the finished draft
+    takes that name;
+- the identity rule, so that V2's Stripe records continue: employer "Stripe", the exact link, no `requisition_id`;
+- the history rule against reapplying;
+- the strict G4 month rule: a stated "January–June" window goes to unknown (needs confirmation), not to a pass;
+- a negative control that fails whatever the profile says: a location outside Singapore (G6 fails) or a full-time role
+  (G5 fails);
+- the evaluation plan for after the run.
+
+**The builder's reading of the same code** (the reviewed export at `build/p52-item4/bcab860`; read only, nothing run). It
+agrees, and shows what the run will do with such a file:
+- **The private label:** `load_postings` keeps only the ten `FIELDS` keys: `employer`, `title`, `url`, `location`,
+  `location_signal`, `requisition_id`, `description`, `listed`, `internship_type` and `source`. So `_c2_label` never
+  reaches the store.
+- **The identity:** `job_identity` keys a posting by its ATS link first, then by a requisition ID, then by the link
+  itself. The exact link is what keeps a V2 record continuing.
+- **G4** (`eligibility/gates.py`):
+  - a stated window passes only when it lies strictly inside the availability months;
+  - a window that touches or crosses a boundary month is unknown, because the exact days are not stated;
+  - a posting that states no window is also unknown.
+- **The routing** (`pipeline/policy.py`, `decide`):
+  - **any failed eligibility gate,** G5 or G6 included, gives `INELIGIBLE`, whatever the score. **So the code keeps the
+    negative control out of the shortlist;**
+  - **any unknown eligibility gate** gives `NEEDS_CONFIRMATION` ("Needs your decision", no automatic CV), or `ARCHIVED`
+    below the review band;
+  - **only an eligible posting can be `SHORTLISTED`:**
+    - with an automatic CV at a score of 80 or more. At most 3 CVs per run, ordered by score;
+    - without one at a score of 65 to 79.
+- **What to expect:**
+  - a high-potential posting whose stated window is the full January to June 2027 will be in "Needs your decision", with
+    no CV in this run;
+  - so C2 may make fewer CVs than six high-potential postings suggest. That is the rule working, not a fault, and worth
+    counting that way in the evaluation.
+
+**Next:**
+1. The owner finishes the postings file.
+2. The owner gives C2's own, separate approval, for blocks C2-1 and C2-2 as reviewed.
+3. The P4.4 session reads the trace (section 13).
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python
