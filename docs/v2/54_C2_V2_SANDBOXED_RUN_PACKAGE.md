@@ -423,6 +423,99 @@ agrees, and shows what the run will do with such a file:
 2. The owner gives C2's own, separate approval, for blocks C2-1 and C2-2 as reviewed.
 3. The P4.4 session reads the trace (section 13).
 
+## 19. Step C2-0: the postings file is ready (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.** This approves nothing, and C2 has not run.
+
+**The owner's instruction,** in the P4.4 session at about 16:15 (+08):
+- "I want you to handle the preparation of the C2 postings file."
+- Research 6 real internships: 3 high, 1 moderate, 1 borderline and 1 negative control. This replaces section 18's plan
+  of about 12.
+- "I approve public job research and local preparation of the postings file only. This research must remain separate
+  from the network-isolated C2 execution."
+- No production access, no candidate information sent out, no C2 run, no CVs, no submissions, no code change, no push
+  and no deploy. Then stop and ask for C2's approval.
+
+So the P4.4 session did step C2-0 at the owner's instruction, rather than the owner, as section 10 planned.
+
+**What the P4.4 session did:**
+- read V2's local store: titles, links and locations only;
+- searched the web with generic terms only, carrying no candidate information;
+- fetched the official postings, spaced politely: through Greenhouse's documented public API for two employers, and from
+  the employers' own pages for the other two;
+- excluded six postings found closed or filled, two of them returning 404;
+- kept each description as the official text, converted from HTML to plain text with the wording unchanged.
+
+**The file:** `private/internpilot2/c2_postings.json`, the name that blocks C2-1 and C2-2 use.
+- **Written** at 16:22 by an atomic replace of the confirmed empty template: mode 600, 31,926 bytes, 6 postings.
+- **Fields:** only report 52's documented ones (`employer`, `title`, `url`, `location`, `location_signal`,
+  `requisition_id`, `description`). No category labels and no `source`.
+- **Validated** with the export's `load_postings`:
+  - 6 read; `https` 6 of 6; descriptions 6 of 6;
+  - the identity keys unique;
+  - past-application matches: none for all 6.
+- **Git ignores it,** and the main checkout's status is unchanged. The builder's names-only check agrees: the file exists
+  under that name, and git ignores it.
+
+**The postings, by category.** The categories are kept outside the file.
+
+| | Category | Location | Stated window | In the store |
+|---|---|---|---|---|
+| 1 | high | Singapore | January to June 2027 | a new record |
+| 2 | high | Singapore | January to June 2027 | a new record, keyed by its Greenhouse board link |
+| 3 | high | Singapore | 6 months, January to June 2027; the text says full time | a new record |
+| 4 | moderate | Singapore | January to June 2027 | a new record |
+| 5 | borderline | Singapore | none stated | continues a V2 Stripe record (`req:stripe:<job id>`) |
+| 6 | negative control | outside Singapore | not recorded | continues a V2 Stripe record (`req:stripe:<job id>`) |
+
+Apart from Stripe, V2's board (report 51), this report records no employer, title or job ID. A tracked record holds
+categories, counts and hashes only (sections 8 and 13). The details are in the private file and the P4.4 session's record.
+
+**The builder's reading of the code for this file** (read only, nothing run):
+- **No `source`:**
+  - `DiscoveredPosting.source` defaults to `fixture`. The daily run uses it only as the provenance of the JD-verified
+    event (`pipeline/run.py`). V2's records carry `greenhouse_api`, from discovery.
+  - So the gap is cosmetic in C2. It would matter only if a later step imported this store, and that step should then
+    set the provenance right.
+- **Posting 3's "full time" does not fail G5.** Its title carries an internship signal, and `eligibility/roles.py` keeps
+  such titles internships ("Full-time Marketing Intern (6 months)" is its own example).
+
+**What to expect.** This is the P4.4 session's expectation, and the builder's reading of section 18's rules agrees:
+- **Postings 1 to 4** state January to June 2027. Under G4's strict month rule, a window that touches a boundary month
+  of the availability is unknown, unless the profile's availability is wider. So these will likely go to
+  `NEEDS_CONFIRMATION` (or `ARCHIVED` below 65), with no CV.
+- **Posting 5** states no dates, so G4 is unknown, with the same routes.
+- **Posting 6** is outside Singapore, so it fails G6: `INELIGIBLE`.
+- **So C2 will likely make no CV.**
+  - Node and LibreOffice then do not start, as in rehearsal C.
+  - The trace will show 0 CVs and 0 files in LibreOffice's dedicated profile: expected, not a fault.
+  - The two probes still prove the sandbox.
+- **What the run still tests:**
+  - eligibility, scoring and ranking;
+  - the negative control kept out of the shortlist;
+  - V2 continuation. Postings 5 and 6 should count as continuing (changed or unchanged), not new, so the counts should
+    read "seen 6: new 4".
+
+**Next:** the owner's own approval of C2, for blocks C2-1 and C2-2 as reviewed. The P4.4 session is asking for it.
+
+## 20. Correction: how a V2 Stripe record continues (appended; section 18 stays as written)
+
+- **What was wrong.** Two statements in section 18 are wrong for V2's Stripe records:
+  - the P4.4 session's guidance: employer "Stripe", the exact link, no `requisition_id`;
+  - the builder's reading: "The exact link is what keeps a V2 record continuing."
+- **Why:**
+  - an ATS key comes only from a Greenhouse board link (`boards.` or `job-boards.greenhouse.io/<board>/jobs/<id>`), a
+    Lever link or a Workable link (`pipeline/identity.py`);
+  - V2's discovery sets `requisition_id` to the job ID (`external_job_id`), and the link to the posting's own
+    `original_url` (`pipeline/discovery.py`). V2's Stripe links are not Greenhouse board links;
+  - so V2 keyed its Stripe records by requisition: `req:stripe:<job id>`. The P4.4 session checked this against V2's
+    store; the builder checked the code only.
+- **The rule:** a continuing V2 Stripe entry needs `requisition_id` set to that job ID. Without it, the key becomes
+  `url:stripe:…`, and the store gets a duplicate record.
+- **The postings file follows the corrected rule:** postings 5 and 6 continue V2's records, and the identity keys are
+  unique (section 19).
+- **The lesson:** take the identity basis from the stored records, not from the link's shape.
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python

@@ -264,6 +264,13 @@ section 3).
   work. C2 runs only once the file is ready and after the owner's separate approval. By code, the negative control
   cannot be shortlisted, and a posting whose stated window is the full January to June goes to "Needs your decision",
   with no CV.
+- **C2-0 done, 26 Nov 2026** (report 54, sections 19 and 20). At the owner's instruction (about 16:15: "public job
+  research and local preparation of the postings file only"), the P4.4 session researched and wrote
+  `private/internpilot2/c2_postings.json` (16:22): 6 real postings, 3 high, 1 moderate, 1 borderline and 1 negative
+  control. Official text; validated with the export's loader; identity keys unique; no past-application match. Two
+  postings continue V2's Stripe records by requisition ID, which corrects section 18's identity rule (section 20).
+  Expected: no CV, since the four Singapore high and moderate postings state January to June windows (G4 unknown). C2
+  has not run; the owner's approval of C2 is next.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -328,7 +335,7 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
-   and 18); the owner is preparing the postings file (C2-0); then C2's own approval.
+   and 18); **the postings file ready** (C2-0, sections 19 and 20); then C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
