@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 25). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 26). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -356,6 +356,16 @@ section 3).
     in the database, across every path that makes CVs.
   - The applicable blocks are C3-1b and C3-2b, NOT APPROVED to run. The LibreOffice cleanup is deferred. The owner's CV
     content review stays open.
+- **C3 run approved; first attempt refused, 26 Nov 2026** (report 55, section 26). The owner said "Approve the run" at
+  about 19:49.
+  - The attempt at 19:48:50 (trace `c3-daily_20261126T114850Z`) passed every check up to the seed, then was refused
+    fail-closed: nothing copied, no run.
+  - The cause: a Finder `.DS_Store` file in the C2 run folder's `cv/`, written during the owner's private CV review.
+    C2's records are unchanged.
+  - The owner's choice: (a) move that file to the Trash and re-run the same blocks (recommended), or (b) first make the
+    helper ignore Finder metadata (a code change).
+  - A requirement either way: the seed check should tolerate operating-system metadata files while refusing anything
+    else.
   - A revision of a CV under review is made only on the owner's `redraft_cv` decision (an owner override in the state
     machine, which the web app and migration 007 mirror). Posting 6 is reused; posting 3 is revised after the owner
     approves the composed block (report 55, section 23).
@@ -433,7 +443,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); **C2
    done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. **C2 closed**
    (section 26). **C3:** the owner's private review of the two CVs (open), and five improvement proposals (report 55),
-   **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section 25); the independent review, the private updates and a preview
+   **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section 25); **the C3 run approved, its first attempt refused by
+   the seed check over a Finder file; the owner chooses how to proceed** (section 26); the independent review, the private updates and a preview
    come next, then a separate approval of any run.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.

@@ -1196,3 +1196,64 @@ env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin WORKER_
 - section 13's checks.
 
 The owner's review of the CV content stays open, and the run is not approved.
+
+## 26. The owner's approval of the C3 run, and a first attempt refused by the seed check (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.**
+- The builder cross-checked it against the trace's text, and by names-only listings.
+- Earlier sections stay as written.
+- No code changed, and the builder ran nothing.
+
+### 26.1 The approval
+
+- **The owner's words:** "Approve the run", in the P4.4 session at about 19:49 (+08). The P4.4 session checked the time
+  with `date`, at 19:49:06.
+- **What it covers:** blocks C3-1b and C3-2b, as in section 24.5 (reprinted in section 25.7).
+
+### 26.2 The refused attempt
+
+- **The trace:** `c3-daily_20261126T114850Z` (`.txt` 1,452 bytes, `.json` 2,239 bytes), at 19:48:50 (+08).
+- **The timing:** the attempt ran 16 seconds before the P4.4 session's time check, and the approval message reached the
+  P4.4 session just after it. The P4.4 session believes the owner ran the blocks.
+- **The checks before the run all passed:** Python; the environment (exactly 10 names, both live-read switches off); the
+  sandbox profile; the export (digest `19f71e78…`, 84 files); the code's origin; the settings; the profile (version
+  `…+c3-20261126`, fingerprint `9ccdabd5…`); the postings (8).
+- **Then:** "REFUSED before the run: the seed run's folder differs from its trace; nothing is copied".
+- **The effect:** the refusal is fail-closed, as designed (section 19): nothing was copied, there was no daily run, no
+  CV, and LibreOffice did not start.
+- **The builder's names-only listing:** there is no new run folder; `c2_run/` holds only C2's folder.
+
+### 26.3 The cause
+
+- **A macOS Finder metadata file,** `.DS_Store`, in `c2_run/20261126T091811Z/cv/` (8,196 bytes, modified at 19:05:28).
+  Finder wrote it when that folder was opened for the owner's private CV review.
+- **Why it refuses:** helper v3 refuses any file in the seed's `cv/` tree that is not a PDF, a DOCX or a CV record.
+- **The P4.4 session's read-only replay of the seed check:** `state.json`, the 4 CV files and the 2 records all match
+  C2's trace. The `.DS_Store` file is the only difference. So C2's records are unchanged; this is Finder metadata only.
+- **The builder's names-only listing:**
+  - Finder files exist in two places only: `cv/.DS_Store` (the cause), and the run folder's top-level `.DS_Store`, which
+    the seed check does not read;
+  - the two CV subfolders hold none.
+
+### 26.4 The owner's choice (being asked by the P4.4 session)
+
+- **(a)** Move that one Finder file (`c2_run/20261126T091811Z/cv/.DS_Store`) to the Trash, then re-run C3-1b and C3-2b.
+  Keep the C2 `cv` folder closed in Finder. No code change, and the blocks stay as they are.
+- **(b)** First make helper v3 ignore Finder metadata in the seed, while still refusing anything else. That is a code
+  change: a new helper SHA-256, a review, and new blocks.
+- **The P4.4 session recommends (a) now,** with (b) recorded as a requirement: it will recur whenever a run folder is
+  opened in Finder before the next run seeds from it.
+
+**The builder's notes:**
+- **On (a):**
+  - a re-run gets a new stamp, so a new trace and run folder. The refused attempt's trace stays as evidence;
+  - moving the Finder file changes no record of the C2 run: `state.json`, the CVs and the records stay byte-identical,
+    and the seed check compares them with C2's trace. It does change the baseline folder, which is the owner's call;
+  - after the run, the helper compares only the seed files it listed before the run, so a Finder file written during
+    the run does not fail it. But any Finder file in the new run folder's `cv/` would refuse the next run seeded from it;
+  - so keep both folders closed in Finder until the next run has seeded.
+- **On (b), a sketch for its later review:**
+  - when listing the seed's `cv/` tree, skip a fixed list of operating-system metadata names (`.DS_Store`, and
+    AppleDouble `._*` files): don't copy them, and don't compare them;
+  - any other unexpected file still refuses;
+  - add a test for each case, rehearse again, and give the helper a new SHA-256 and new blocks.
