@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 27). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 28). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -389,6 +389,17 @@ section 3).
   - Next: the owner's private review of the new CVs, alongside the C2 CVs' review; posting 1's duration before any
     application; the two requirements (the cap in the database before live automation; the Finder-metadata fix before
     the next cycle, which the next run, seeded from this run's folder, also needs).
+- **The owner's review of the C3 CVs; an analysis recorded, 26 Nov 2026** (report 55, section 28). The owner verified
+  the hashes, the PDF and DOCX text, the page and the QA, and found that the CVs for postings 5, 6 and 7 are identical
+  in text: they share one plan.
+  - The P4.4 session's analysis (code read and an in-memory simulation; nothing written): A7 requires every achievement
+    in every CV; the theme tags are coarse; ties are broken by registry order; all three postings fall in one career
+    family.
+  - With approved entries only, choices made per posting give 3 distinct CVs.
+  - Minimum changes proposed, each for the owner's separate approval: registry metadata (positioning profiles; core or
+    optional marks), a deterministic career family in the generator, and a revised A7. The weights, thresholds,
+    eligibility rules and facts stay unchanged.
+  - The owner's CV content review stays open.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -461,9 +472,11 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **approved and implemented locally** (sections 12 to 24), **accepted by the owner, final inputs approved** (section
    25); **the C3 run approved, its first attempt refused by the seed check over a Finder file** (section 26); **option
    (a) chosen: the file moved to the Trash, blocks C3-1b and C3-2b handed over again** (section 26.5); **C3 done, as
-   previewed** (section 27): `COMPLETED`, 4 CVs (new 3, revised 1, reused 1), each passing 19 of 19 checks. Next: the
-   owner's private review of the new CVs, and posting 1's duration before any application. Before the next cycle: the
-   helper ignores Finder metadata in the seed folder (option (b)).
+   previewed** (section 27): `COMPLETED`, 4 CVs (new 3, revised 1, reused 1), each passing 19 of 19 checks; **the
+   owner's independent review: the CVs for postings 5, 6 and 7 are identical in text; an analysis and minimum changes
+   proposed** (section 28), each for separate approval. Next: the owner's decisions on those proposals, the CV content
+   review, and posting 1's duration before any application. Before the next cycle: the helper ignores Finder metadata
+   in the seed folder (option (b)).
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live

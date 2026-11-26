@@ -1456,3 +1456,133 @@ The trace agrees on the postings file, the profile's fingerprint and the resolut
 
 **The builder's deferred scan** (section 26.5): `b49f648..dbee82f`, run after C3 ended, with both addresses: no
 findings, no ref-shaped tokens, no binary files.
+
+## 28. The owner's independent review of the C3 CVs, and the P4.4 session's analysis (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.** The P4.4 session did the analysis the owner asked for: it read code and
+ran an in-memory simulation, and wrote or generated nothing. Nothing was implemented or run. Earlier sections stay as
+written.
+- **The content rule:** registry IDs and positions only; no CV text.
+- **One naming rule:** the registry's first summary and first skills block appear as `S-[first]` and `K-[first]`.
+  - Their real IDs stay out of git, as since section 24, because one of them could hint at a personal term.
+  - Every other ID below is the registry's own.
+
+### 28.1 The owner's request
+
+Pasted in the P4.4 session after C3, titled "Independent C3 CV Quality Review".
+- **What the owner verified:**
+  - the 12 file hashes match the records;
+  - each CV's PDF and DOCX text are consistent, on one A4 page;
+  - posting 3's v2 has exactly the approved Office change;
+  - QA passed 19 of 19 for all six.
+- **The main finding:** "Main finding: insufficient CV differentiation. The normalized CV text for [6], [5] and [7] is
+  100% identical." The owner added that postings 1, 6, 5 and 7 all use the same summary and skills block
+  (`S-[first]`, `K-[first]`).
+- **Finding 2:** "A7 may restrict tailoring". The owner distinguishes the master registry's completeness from each
+  CV's relevance.
+- **The eight deliverables asked for:**
+  1. a CV-to-JD comparison;
+  2. a coverage matrix;
+  3. why the CVs are identical;
+  4. omitted or underemphasised evidence;
+  5. role-specific summaries and selections;
+  6. the minimum registry and generator changes;
+  7. a revised A7;
+  8. the expected improvement.
+- **The owner's limits:** "Do not change scoring weights, the minimum score of 50, daily cap of 10, eligibility rules
+  or existing approved facts. Preserve all C2 and C3 outputs. This is an analysis request only."
+
+### 28.2 Confirmed: three CVs share one plan
+
+- **Postings 6, 5 and 7 have the same plan,** so their content is identical:
+  - summary `S-[first]` and skills block `K-[first]`;
+  - the same layouts: `X:E1+E2; H:C1+C2b+C2a; M:M1+M2b+M2a; P:P1; D:D1; A:A1; RA:RA1+RA2; IP:IP1ac+IP2ac`;
+  - compaction level 1, projects first.
+- **Posting 1** also uses `S-[first]` and `K-[first]`, with other layouts and the AI heading.
+- **Posting 3** uses `S-A04`, with `K-A04` (v1) and `K-A04+office` (v2).
+- Posting 6's CV is C2's version 1, reused (section 27.4). Postings 5 and 7's CVs are new in C3.
+
+### 28.3 The causes (the P4.4 session read the code only)
+
+- **(a) A7** (`cv/qa.py:172-176`) requires every role to state every recorded achievement exactly once. `plan_cv` takes
+  the most detailed layout first (`cv/tailor.py:96-97`). So every CV carries the same set of achievements; only the
+  wording variant and the bullet order change.
+- **(b) The planning terms** come from 16 themes mapped to small, generic tag sets (`screening/relevance.py`,
+  `THEME_TAGS`, lines 59-76).
+  - "governance", "safeguards", "coordination", "prototype" and "ai" dominate for every posting.
+  - The "trading, treasury and risk" theme gives the tags crypto and fintech, which no approved entry carries.
+- **(c) Summaries and skills blocks carry 2 or 3 coarse tags each,** so ties are common. The tie-break (registry order)
+  picks the first entries, `S-[first]` and `K-[first]`.
+- **(d) All three postings are in the family "product".** There is no finer career family.
+
+### 28.4 The in-memory simulation (approved entries only; nothing written or generated)
+
+It used the planner's existing `PlanOverrides`.
+
+| Posting | Proposed summary and skills block | Lead bullets |
+|---|---|---|
+| 6 | `S-A04`, `K-A04+office` | M2b and C2b |
+| 7 | `S-A04`, `K-A04+office` | C1, M1 and IP2uat |
+| 5 | `S-A02`, `K-A02` | IP |
+| 1 | `S-[first]` kept; `K-[first]+office` | RA2 |
+| 3 | v2 kept | unchanged |
+
+- **Postings 6, 5 and 7** go from identical to 3 distinct CVs, and posting 6 differs from posting 3.
+- **JD-theme hits:**
+  - posting 7's summary plus skills: 9 of 9 (was 8);
+  - posting 6's lead bullets: 9 of 9 (was 8). With the pending `S-C01` approved, posting 6's summary plus skills
+    would reach 9 of 9 (was 7).
+- **Posting 1's current summary already fits** (8 of 9), so no change is forced. Posting 3 is unchanged.
+
+### 28.5 The proposed minimum changes (each for the owner's separate approval)
+
+- **Registry, by the owner's approval:**
+  - optionally, approve the pending summaries `S-C01` (financial products plus delivery) and `S-B01` (AI-enabled
+    product innovation), after reading their exact text;
+  - four positioning profiles, as metadata;
+  - a core or optional mark on each achievement atom;
+  - optionally, new IP statements, drafted from recorded facts.
+- **Generator (code):**
+  - a deterministic career family from the JD: AI Product & Digital Innovation; Product Management & Delivery;
+    Financial Products & Digital Platforms; Growth & Marketing;
+  - the family's profile applied before tag scoring, with today's scoring as the fallback;
+  - bullets ordered by the family's priority;
+  - controlled omission of optional atoms only;
+  - the family, the profile and the omissions recorded in the CV record.
+- **QA:** a revised A7 (section 28.6).
+- **Unchanged:** the weights, the thresholds, the eligibility rules and the facts.
+
+### 28.6 The revised A7, as proposed
+
+- Every role and project line appears exactly once (A3 unchanged).
+- Every core achievement appears exactly once.
+- Every included achievement appears exactly once, in the registry's wording.
+- Optional achievements may be omitted only by the selection policy, each listed in the CV record with its reason.
+- Each role keeps at least one achievement.
+- The registry keeps every achievement.
+- A5, A6 and A8 are unchanged.
+
+### 28.7 The builder's notes (no decision)
+
+- **The code references hold.** The builder checked them against `1ddfc18`, the code that ran (`agents/src` has not
+  changed since): A7 at `cv/qa.py:172-176`; the most detailed layout first at `cv/tailor.py:96-97`; `THEME_TAGS`, 16
+  themes, at `screening/relevance.py:59-76`; `PlanOverrides` at `cv/tailor.py:44`.
+- **Existing CVs would stay as they are.**
+  - After a generator change, `cv_action` would say "revise" for any posting whose plan changes.
+  - A revision of a CV under review is made only on the owner's `redraft_cv` decision (section 23), so nothing is
+    regenerated automatically.
+  - Each redraft is a new version: the earlier versions and their records stay.
+  - Each counts toward the day's cap of 10: `run.py:593` counts every package made, new or revised. C3's revised v2
+    was counted (section 27.3).
+- **Nothing compares CVs across postings today:** QA checks each CV on its own.
+  - A run-level warning when two postings' CVs have the same normalized text would have flagged this automatically.
+  - It could come with the generator change. This is for the owner's consideration; it is not part of the P4.4
+    session's proposal.
+
+### 28.8 Status
+
+- **Analysis only.** The weights, the minimum score of 50, the daily cap of 10, the eligibility rules and the approved
+  facts are unchanged. All C2 and C3 outputs are preserved.
+- **Each proposed change needs the owner's separate approval.** Any code change also needs a new export, new pins, a
+  review and new blocks.
+- **The owner's CV content review stays open.**
