@@ -208,6 +208,15 @@ section 3).
   eligibility.
 - **Risks:** uncalibrated weights (C1, then C3's review); missing document tools on the Mac (the run holds a CV
   back and makes it later).
+- **C1, C2 and C3, 26 Nov 2026:** prepared as report 52 at the owner's "Item 4 (recommended)", for the P4.4 session's
+  review. Nothing approved, nothing run.
+  - C1: an owner-run view of the profile's settings beside the code's constants (no agent reads the profile);
+    confirming writes a new profile version, append-only.
+  - C2: on V2's store alone it would make no CV (none shortlisted; the store keeps no description text; the
+    document tools are missing). Meaningful with postings the owner picks, descriptions pasted (up to 20, no live
+    read), in a new folder seeded from a checked copy of V2's store; CVs need two installs first (the `docx` library,
+    LibreOffice), each its own approval.
+  - C3: the owner's review in the run folder, decisions in their own words; nothing submitted.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -269,7 +278,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 5. V1 and V2: the first board, then one supervised read-only run. Prepared and reviewed (report 51, section 17).
    **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
    expected.
-6. C1 and C2: the screening profile, then one supervised daily run.
+6. C1 and C2: the screening profile, then one supervised daily run. **Prepared** (26 Nov 2026, report 52):
+   C1's settings view and confirm, the owner's postings file, T1 and T2 if CVs are wanted, then C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
