@@ -245,6 +245,11 @@ section 3).
   version in report 53 (26.2.7.3 is the official 26.2.7 build), corrected. A deviation: the install ran after the failed
   check. Open: the owner's "T2 done", and an offered re-run of T2-3 for a clean record. Next: the C2 v2 package.
   "0 denials" means none were logged: macOS's log of sandbox denials is best-effort (report 53, section 21, appended).
+- **T2 done, 26 Nov 2026** (report 53, section 22): the owner accepted one formal re-run ("Yes, re-run it", about 14:24)
+  and ran block T2-3 with the corrected `--expect-version 26.2.7.3` ("Re-check done", about 14:29). Trace
+  `t2-check_20261126T062856Z`: `PASSED`. Version, signature, Team ID and Gatekeeper ok; the sandboxed conversion ok in
+  3.7 s; the PDF ok; no denial logged; a second dedicated test profile (49 files); nothing new in `~/Library`. T2 is done,
+  as expected after the corrected re-check.
 - **C2 v2, 26 Nov 2026:** prepared as report 54 for the P4.4 session's review. The daily run with CVs runs inside the
   deny-network sandbox and proves it with two probes. The whole process group is ended on the time limit or Ctrl-C.
   LibreOffice uses a dedicated profile in the run folder, and each CV's check IDs go in the trace. The helper is quoted
@@ -312,8 +317,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
    expected.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
-   **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 installed** (report 53,
-   sections 17 and 19); **C2 v2 prepared** (report 54), for the P4.4 session's review; then the owner's postings file
+   **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
+   sections 17 and 22); **C2 v2 prepared** (report 54), for the P4.4 session's review; then the owner's postings file
    and C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.

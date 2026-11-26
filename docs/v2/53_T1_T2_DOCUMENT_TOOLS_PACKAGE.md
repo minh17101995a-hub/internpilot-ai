@@ -801,6 +801,52 @@ All three ran the reviewed helper `0ce6f9f3…`, and no JSON trace holds a home 
 - **For later runs:** C2 v2 proves the sandbox is active in each run with two probes. Its trace gives the log's denials
   together with how many of the two known probe denials the log caught.
 
+## 22. T2 done, as expected, after the corrected re-check (26 Nov 2026)
+
+**Recorded from the P4.4 session's reading of the trace.** The builder cross-checked the trace's text and its result
+fields.
+- **The owner's words:**
+  - "Yes, re-run it", about 14:24 (+08), accepting the P4.4 session's offer of one formal re-run (section 19.4);
+  - then "Re-check done", about 14:29.
+- **The block:** T2-3 exactly as in section 9, with `--expect-version 26.2.7.3` in place of `26.2.7` (section 20).
+  - The P4.4 session put the `R`, `B` and `PY` lines and the helper's checksum line in front of it, so that it would run
+    in any window.
+  - Nothing else changed. The checker is the reviewed `0ce6f9f3…`.
+- **This approves nothing further.**
+
+### 22.1 The re-check (`t2-check_20261126T062856Z`, 14:28:56 +08): `PASSED`
+
+| Check | Recorded |
+|---|---|
+| The version | ok: 26.2.7.3, expected 26.2.7.3 (bundle `org.libreoffice.script`) |
+| The code signature | ok: valid on disk, deep, strict |
+| The Team ID | ok: `7P5S3ZLCN7`, "Developer ID Application: The Document Foundation (7P5S3ZLCN7)"; the same authority chain as in section 19.3 |
+| Gatekeeper | ok: accepted, "Notarized Developer ID" |
+| The download flag (quarantine) | still set on the installed app |
+| The conversion, in the sandbox | ok: exit 0 after 3.7 s; the PDF written |
+| The PDF | ok: 1 page, A4, the expected text, fonts embedded (1); SHA-256 `8e5fbc9c…` (a new file; the first run's was `c0d1091b…`) |
+| Denials logged during the conversion | 0 by the conversion process and 0 by other `soffice` processes; targets none (log query exit 0). This means none were logged (section 21) |
+| The dedicated profile | 49 files under `t2/lo-profile-20261126T062856Z` (top level `.lock`, `cache`, `user`), a second test folder beside `t2/lo-profile-20261126T062134Z` |
+| New entries in `~/Library` | none. `~/Library/Application Support` still holds no LibreOffice entry: the P4.4 session's check, and the builder's names-only listing agrees |
+
+### 22.2 T2's outcome
+
+- **T2 is done, as expected.**
+  - LibreOffice 26.2.7 (bundle 26.2.7.3), from the official image, passes every check of the installed app.
+  - It converts offline inside the deny-network sandbox P3, with a dedicated profile.
+- **The record stays whole:**
+  - the first checks failed only on the wrong expected version (sections 19 and 20);
+  - the deviation stays recorded (section 19.1, step 4);
+  - the corrected re-check passed.
+- **The side effects, all in places section 6 names:**
+  - `/Applications/LibreOffice.app`;
+  - two test profile folders and two output folders in `build/p52-item4/t2/`;
+  - nothing in `~/Library`.
+
+  Section 6 gives the uninstall.
+- **Next on the CV path:** C2 v2 (report 54, for the P4.4 session's review), the owner's postings file, then C2's own
+  approval.
+
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 
 ```python
