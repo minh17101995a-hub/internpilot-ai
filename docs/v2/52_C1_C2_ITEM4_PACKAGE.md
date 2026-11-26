@@ -8,6 +8,9 @@ P4.4 session at about 12:58 (checked with `date`) · **preparation only: nothing
   appendices A and B, each pinned by its SHA-256. Both were rehearsed offline with synthetic data only.
 - **Approvals:** C1 is the owner's decision. C2 needs its own approval. The two installs C2 needs for CVs (section 6.3)
   need their own approvals too.
+- **Reviewed by the P4.4 session** the same day: correct. Nothing blocks C1, a screening-only C2 or later packages for T1
+  and T2 (section 17). Note 1 is clarified in sections 7 and 11; notes 2 and 3 are recorded in sections 14 and 17. The
+  helpers, the blocks and the export are unchanged. The review approves nothing.
 
 ## 1. Outcome
 
@@ -195,7 +198,7 @@ So no CV has ever been rendered on this Mac. Report 07 already said macOS and Li
 
 | | Rule | Result | Rehearsal |
 |---|---|---|---|
-| 1 | **Any check fails:** the Python flags; exactly ten environment names with their values (both live-read switches **off**); the limits only lowered; the export's digest; where the code and the builder come from; the settings; the profile (and its confirmed fingerprint); the inputs; the postings (1 to 20, each with an https link and a description); V2's folder against V2's trace; the folder new; no database driver | `REFUSED`, exit 2; nothing copied, no folder | C1-R1-R8, C2-R01-R14 |
+| 1 | **Any check fails:** the Python flags; exactly ten environment names with their values (both live-read switches **off**); the limits only lowered; the export's digest; where the code and the builder come from; the settings; the profile (and, when `--expect-profile-sha` is given, its fingerprint); the inputs; the postings (1 to 20, each with an https link and a description); V2's folder against V2's trace; the folder new; no database driver | `REFUSED`, exit 2; nothing copied, no folder | C1-R1-R8, C2-R01-R14 |
 | 2 | **A network connection or name lookup** in the helper's process | stop (`STOPPED`, exit 3). Node and LibreOffice run as separate processes, so this tripwire does not cover them; they are given no address | C2-E |
 | 3 | **30 minutes:** each CV may try several layouts, each up to 4 minutes | stop | C2-F |
 | 4 | **Ctrl-C** | stop | C2-G |
@@ -355,7 +358,10 @@ Where noted, C2's document tools were replaced inside the process by placeholder
 | C2-F: the time limit lowered to 3 s | 3 | stopped; the folder holds the seed copy |
 | C2-G: Ctrl-C at 4 s | 3 | stopped |
 | C2-H: a `docx` 9.8.1 package present (a scratch copy of the export), LibreOffice missing | 0 | the tool line shows `docx 9.8.1`; CVs still held back |
-| C2-R01 to R14: a switch on; a credential variable; another `PATH`; a wrong digest; V2's folder differing; a posting without a description; an `http` link; 21 postings; no postings file; an unconfirmed profile; the CV cap raised; the folder existing; not isolated; no evidence folder | 2 | refused; no folder, nothing copied |
+| C2-R01 to R14: a switch on; a credential variable; another `PATH`; a wrong digest; V2's folder differing; a posting without a description; an `http` link; 21 postings; no postings file; a profile fingerprint different from `--expect-profile-sha`; the CV cap raised; the folder existing; not isolated; no evidence folder | 2 | refused; no folder, nothing copied |
+
+Without `--expect-profile-sha`, C2 accepts whichever profile file `--profile` names: the "if C1 is skipped" path of
+section 10. The fingerprint check guards a run that names C1's version together with its fingerprint (review note 1).
 
 **Every scenario also checked:**
 - the exit code and the result;
@@ -402,7 +408,10 @@ profile, registry and postings, and the real V2 store. Only C2 shows those.
 
 ## 14. Open items, outside this package
 
-- T1 and T2 (section 6.3): each needs its own package and approval if the owner wants CVs.
+- T1 and T2 (section 6.3): each needs its own package and approval if the owner wants CVs. Those packages must address
+  Node's and LibreOffice's own network use, which the helper's tripwire does not cover: LibreOffice's first-run and
+  update checks (turned off, or checked), and possibly a macOS sandbox profile that denies network. They must also
+  record LibreOffice's user profile, made at the first conversion (review note 3).
 - Recording the owner's decisions locally (overrides, reviews) is development, or item 5 once the daily run's results
   reach the database. That bridge is local-only by design today.
 - The description memory for repeat live runs (section 2) is development, if V3 widens to big boards.
@@ -431,6 +440,56 @@ profile, registry and postings, and the real V2 store. Only C2 shows those.
   - the rehearsal, twice;
   - the block checks (section 12).
 - **No web read** for this package.
+
+## 17. The P4.4 session's review (26 Nov 2026)
+
+**Verdict:** correct. Nothing blocks C1, a screening-only C2, or later packages for T1 and T2. The review approves
+nothing. It also checked the two commits before this report, `649f878` (report 51's correction note) and `1bede50`
+(V2 done): their content is right, and none of the three diffs holds UUIDs, IDs, a team name, a ref, email addresses or
+home paths.
+
+**What it checked itself, offline:**
+- **The helpers:** `c1_profile_settings.py` is `87da23fe…765b` and `c2_daily_run.py` is `bf029453…8c5d`. Appendices A and B
+  are byte-identical to the files in `build/p52-item4/helper/`.
+- **The export:** 79 files, byte-identical to `bcab860`'s `agents/src` and `packages/cv-builder`, blob by blob. Digest
+  `a772de79…efbd8`; no `__pycache__`, no `node_modules`.
+- **The code:**
+  - `relevance.py`: the weights 35/25/15/15/10 and the title-only cap 60;
+  - `policy.py`: 80, 65 and 3 CVs;
+  - `profile.py`: the default weight 0.4, within 0 to 1;
+  - `render.py`: Node `build_cv.js` and `SOFFICE_BIN`, with timeouts, and `docx` resolved from the builder's folder
+    upwards;
+  - `state.py`: the override pairs, `NEEDS_CONFIRMATION` to `SHORTLISTED` among them.
+- **The tools:** Node v24.15.0 and npm 11.12.1 present; no LibreOffice app; pdfplumber 0.11.11 in the worker's
+  environment.
+- **Both helpers under the real interpreter,** through a wrapper with sockets blocked, in a temporary root holding only
+  the repository's synthetic profile (never the owner's):
+  - **C1 `show`:** exit 0. It printed only the weights, the default, the adjacent industries, the evidence count, the
+    provenance flags and the code constants; no fact.
+  - **C1 refusals:** an extra variable; `confirm` with a wrong fingerprint (no file written); `confirm` with an unknown
+    family.
+  - **C1 `confirm` as shown:** a new file, mode 600, its version `+c1-<date>`, a new fingerprint; the current file
+    unchanged.
+  - **C2 refusals:** `ENABLE_REAL_JOB_FETCH=true`; a wrong digest; the right digest with no inputs (no `c2_run` folder
+    made).
+  - **Network attempts:** 0 throughout. The export stayed clean, and the owner's real `live_evidence/` and profile folder
+    were untouched.
+
+**Its three notes, and what was done:**
+
+| Note | What | Done |
+|---|---|---|
+| 1 | Section 11's "an unconfirmed profile" (C2-R10) is really a fingerprint different from `--expect-profile-sha`. Without that option, C2 accepts whichever profile file is named: the documented "if C1 is skipped" path | Worded precisely in section 11's table, with a sentence after it, and in section 7's stop rule 1. No helper or block changed |
+| 2 | Cosmetic: a missing input reads "REFUSED: REFUSED: … was not found under private/" in C1, and "REFUSED before the run: REFUSED: …" in C2, because the privacy check's own message already starts with "REFUSED" | **Noted only;** no change now, so the reviewed SHA-256 values stand |
+| 3 | For T1 and T2 later: the tripwire does not cover Node or LibreOffice. Address those processes' network use: LibreOffice's first-run and update checks (turn them off or check them), and possibly a macOS sandbox profile that denies network. Record LibreOffice's user profile, made at the first conversion | **Noted** in section 14, for the T1 and T2 packages |
+
+**Unchanged by this review:**
+- both helpers (SHA-256 `87da23fe…765b` and `bf029453…8c5d`);
+- the five blocks;
+- the export (digest `a772de79a954f2acb9acbeec487baebda8a9856acc243647c368ac9fa96efbd8`);
+- the rehearsal result, and appendices A and B.
+
+**Next:** the owner's C1, starting with block C1-1 (`show`).
 
 ## Appendix A: `c1_profile_settings.py` (SHA-256 `87da23fef7878056d2bcc1e20f7dd847b410e13fb6b704e1104d5ee8d320765b`)
 

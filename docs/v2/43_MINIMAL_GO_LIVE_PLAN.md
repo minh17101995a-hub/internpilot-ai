@@ -217,6 +217,9 @@ section 3).
     read), in a new folder seeded from a checked copy of V2's store; CVs need two installs first (the `docx` library,
     LibreOffice), each its own approval.
   - C3: the owner's review in the run folder, decisions in their own words; nothing submitted.
+- **C1 to C3 reviewed, 26 Nov 2026** (report 52, section 17): correct. Nothing blocks C1, a screening-only C2 or later
+  packages for T1 and T2; one wording made precise, two notes recorded; the helpers, the blocks and the export
+  unchanged. Next: the owner's C1, starting with its `show` block.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -278,8 +281,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 5. V1 and V2: the first board, then one supervised read-only run. Prepared and reviewed (report 51, section 17).
    **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
    expected.
-6. C1 and C2: the screening profile, then one supervised daily run. **Prepared** (26 Nov 2026, report 52):
-   C1's settings view and confirm, the owner's postings file, T1 and T2 if CVs are wanted, then C2's own approval.
+6. C1 and C2: the screening profile, then one supervised daily run. **Prepared and reviewed** (26 Nov 2026,
+   report 52, section 17): C1's settings view and confirm, the owner's postings file, T1 and T2 if CVs are wanted,
+   then C2's own approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.
