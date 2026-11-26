@@ -101,9 +101,12 @@ _NOT_OPEN = re.compile(r"\bnot\s+(?:open|available|eligible|applicable|suitable)
                        r"|\bunable\s+to\s+(?:accept|consider)\b", re.IGNORECASE)
 _ANY_LEVEL = re.compile(r"\ball\s+(?:levels|years|degree\s+levels)\b|\bany\s+(?:level|year)\s+of\s+study\b"
                         r"|\bregardless\s+of\s+(?:year|level|degree)\b|\ball\s+students\b", re.IGNORECASE)
-_SCHOOL = re.compile(r"\bcredit[-\s]bearing\b|\bschool[-\s]endorsed\b|\b(?:endorsement|support)\s+letter\b"
-                     r"|\bletter\s+of\s+(?:support|endorsement)\b|\bendors\w+\s+(?:by|from)\s+(?:your|the)\s+(?:school|university)\b"
-                     r"|\bleave\s+of\s+absence\b|\bfor\s+academic\s+credit\b", re.IGNORECASE)
+# school conditions, in two groups (report 55, finding 1): a credit-bearing condition can be settled by the owner's
+# recorded credit-bearing status; an endorsement letter or a leave of absence always waits for the owner's own check
+_SCHOOL_CREDIT = re.compile(r"\bcredit[-\s]bearing\b|\bfor\s+academic\s+credit\b", re.IGNORECASE)
+_SCHOOL_ENDORSE = re.compile(r"\bschool[-\s]endorsed\b|\b(?:endorsement|support)\s+letter\b"
+                             r"|\bletter\s+of\s+(?:support|endorsement)\b|\bendors\w+\s+(?:by|from)\s+(?:your|the)\s+(?:school|university)\b"
+                             r"|\bleave\s+of\s+absence\b", re.IGNORECASE)
 _ACADEMIC = re.compile(r"\b(?:c?gpa|grade\s+point\s+average)\b|\b(?:first|second)[-\s]class\b|\bsecond\s+upper\b"
                        r"|\bminimum\s+(?:grade|score)\b", re.IGNORECASE)
 _CLEARANCE = re.compile(r"\bsecurity\s+clearance\b", re.IGNORECASE)
@@ -137,6 +140,8 @@ class CandidateConstraints:
     not_held_skills: frozenset[str] = frozenset()          # keys of TECHNICAL recorded as not held
     remote_ok: bool = False
     school_approval: Literal["owner_reported", "documented", "unknown"] = "unknown"
+    # whether the owner's own internship counts as credit-bearing (an owner statement or a document); unknown by default
+    credit_bearing: Literal["owner_confirmed", "documented", "unknown"] = "unknown"
     internship_programmes: tuple[Programme, ...] = ()
     experience_years: int | None = None                    # owner-recorded full years of work experience (a floor)
 
@@ -369,12 +374,27 @@ def statement_checks(description: str | None, c: CandidateConstraints) -> tuple[
         out.append(Check("R-AUTH", "Work authorisation", "unknown", False,
                          "work authorisation and employer declarations are always reviewed by you before applying", None,
                          "Answer the employer's work-authorisation questions yourself"))
-    school = _SCHOOL.search(text)
-    if school:
+    endorse, credit = _SCHOOL_ENDORSE.search(text), _SCHOOL_CREDIT.search(text)
+    if endorse:
+        # an endorsement letter or a leave of absence is never settled by a recorded status, whatever else is known
         out.append(Check("R-SCHOOL", "School approval", "unknown", True,
-                         "the posting asks for school endorsement, credit-bearing status or a leave of absence",
-                         clip(text[max(0, school.start() - 60): school.end() + 60]),
+                         "the posting asks for school endorsement or a leave of absence"
+                         + (", and a credit-bearing internship" if credit else ""),
+                         clip(text[max(0, endorse.start() - 60): endorse.end() + 60]),
                          "Check the condition with your programme office before applying"))
+    elif credit:
+        excerpt = clip(text[max(0, credit.start() - 60): credit.end() + 60])
+        if c.credit_bearing == "unknown":
+            out.append(Check("R-SCHOOL", "School approval", "unknown", True,
+                             "the posting asks for a credit-bearing internship; your credit-bearing status is not recorded",
+                             excerpt, "Check the condition with your programme office before applying"))
+        else:
+            basis = {"owner_confirmed": "confirmed by you (an owner statement, not a document)",
+                     "documented": "recorded with a document"}[c.credit_bearing]
+            out.append(Check("R-SCHOOL", "School approval", "unknown", False,
+                             f"the posting asks for a credit-bearing internship; your internship's credit-bearing status is "
+                             f"{basis}. The internship's duration is checked separately and is not implied by this",
+                             excerpt, "Keep your programme office's confirmation ready in case the employer asks for it"))
     else:
         basis = {"owner_reported": "your programme's approval is recorded as reported by you, not as a document",
                  "documented": "your programme's approval is recorded with a document",
