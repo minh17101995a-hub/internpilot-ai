@@ -20,39 +20,44 @@ from internpilot.cv.positioning import (
 )
 from internpilot.screening.relevance import classify_family, classify_industry
 
+
+def jd(*lines: str) -> str:
+    return "\n".join(lines)
+
+
 ARCHETYPES = {
-    "ai_product": ("Opal Labs", "AI Product Intern",
-                   "Prototype AI-assisted features with the engineers, using large language models.\n"
-                   "Write requirements and user stories for new AI tools.\n"
-                   "Test the prototypes with users and improve workflows through automation."),
-    "financial_products": ("Lumen Exchange", "Product Intern",
-                           "Lumen Exchange is a digital asset trading platform serving retail investors.\n"
-                           "Support the product team on new trading features and product adoption.\n"
-                           "Analyse customer data and the commercial performance of our investment products.\n"
-                           "Track revenue and user growth for each launch."),
-    "financial_products_lending": ("Harbour Pay", "Product Management Intern, Lending",
-                                   "Support the delivery of lending and liquidity products.\n"
-                                   "Analyse customer needs and segmentation for new loan features.\n"
-                                   "Prepare weekly reports in Excel."),
-    "product_delivery": ("Quanta Capital", "Product Analyst Intern",
-                         "Gather business requirements and write user stories.\n"
-                         "Coordinate user acceptance testing (UAT) with stakeholders.\n"
-                         "Define KPIs and maintain dashboards in Power BI.\n"
-                         "Work in an agile, cross-functional team.\n"
-                         "Proficiency in Microsoft Excel and PowerPoint."),
-    "product_delivery_at_a_bank": ("Strait Pay", "Product Analyst Intern",
-                                   "Strait Pay is a digital bank for small businesses.\n"
-                                   "Gather business requirements and write user stories.\n"
-                                   "Coordinate user acceptance testing (UAT) with stakeholders.\n"
-                                   "Define KPIs and maintain dashboards."),
-    "ai_product_innovation": ("Northgate Advisory", "Digital Innovation Intern",
-                              "Find process improvement opportunities and streamline workflows.\n"
-                              "Use AI-powered tools for business analysis and workflow automation.\n"
-                              "Support digital transformation projects across the firm."),
-    "growth_marketing": ("Maison Belle", "Growth Marketing Intern",
-                         "Plan campaigns across social media and content.\n"
-                         "Manage partnerships with affiliates and influencers.\n"
-                         "Run A/B tests and report conversion every week."),
+    "ai_product": ("Opal Labs", "AI Product Intern", jd(
+        "Prototype AI-assisted features with the engineers, using large language models.",
+        "Write requirements and user stories for new AI tools.",
+        "Test the prototypes with users and improve workflows through automation.")),
+    "financial_products": ("Lumen Exchange", "Product Intern", jd(
+        "Lumen Exchange is a digital asset trading platform serving retail investors.",
+        "Support the product team on new trading features and product adoption.",
+        "Analyse customer data and the commercial performance of our investment products.",
+        "Track revenue and user growth for each launch.")),
+    "financial_products_lending": ("Harbour Pay", "Product Management Intern, Lending", jd(
+        "Support the delivery of lending and liquidity products.",
+        "Analyse customer needs and segmentation for new loan features.",
+        "Prepare weekly reports in Excel.")),
+    "product_delivery": ("Quanta Capital", "Product Analyst Intern", jd(
+        "Gather business requirements and write user stories.",
+        "Coordinate user acceptance testing (UAT) with stakeholders.",
+        "Define KPIs and maintain dashboards in Power BI.",
+        "Work in an agile, cross-functional team.",
+        "Proficiency in Microsoft Excel and PowerPoint.")),
+    "product_delivery_at_a_bank": ("Strait Pay", "Product Analyst Intern", jd(
+        "Strait Pay is a digital bank for small businesses.",
+        "Gather business requirements and write user stories.",
+        "Coordinate user acceptance testing (UAT) with stakeholders.",
+        "Define KPIs and maintain dashboards.")),
+    "ai_product_innovation": ("Northgate Advisory", "Digital Innovation Intern", jd(
+        "Find process improvement opportunities and streamline workflows.",
+        "Use AI-powered tools for business analysis and workflow automation.",
+        "Support digital transformation projects across the firm.")),
+    "growth_marketing": ("Maison Belle", "Growth Marketing Intern", jd(
+        "Plan campaigns across social media and content.",
+        "Manage partnerships with affiliates and influencers.",
+        "Run A/B tests and report conversion every week.")),
 }
 
 
