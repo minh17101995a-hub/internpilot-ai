@@ -124,11 +124,23 @@ def test_a_changed_posting_no_longer_matches_and_is_assessed_again(tmp_path, v2_
 
 @pytest.mark.parametrize(("checks", "basis"), [(("R-SKILL",), "owner_accepts_gap"), (("R-EXPERIENCE",), "owner_fact"),
                                                (("R-LOCATION",), "owner_fact"), (("R-DEGREE",), "owner_accepts_gap"),
+                                               (("R-COHORT",), "owner_accepts_gap"),
                                                (("R-LANGUAGE",), "owner_fact"), ((), "owner_fact")])
 def test_mandatory_skill_gaps_and_unlisted_checks_are_never_resolvable(checks, basis) -> None:
     with pytest.raises(ResolutionError):
         ResolutionSet().appended(kind="resolve", posting_key="greenhouse:x:1", snapshot_sha256="a" * 64, check_ids=checks,
                                  basis=basis, reason="A reason long enough.", owner="owner", decided_on="2026-11-27")
+
+
+def test_r_cohort_takes_an_employer_confirmation_or_an_owner_fact_but_never_an_accepted_gap() -> None:
+    fields = {"kind": "resolve", "posting_key": "greenhouse:x:1", "snapshot_sha256": "a" * 64, "check_ids": ("R-COHORT",),
+              "reason": "A reason long enough.", "owner": "owner", "decided_on": "2026-11-27"}
+    with pytest.raises(ResolutionError, match="cannot be resolved on the basis owner_accepts_gap"):
+        ResolutionSet().appended(**fields, basis="owner_accepts_gap")
+    for basis in ("employer_confirmation", "owner_fact"):
+        assert ResolutionSet().appended(**fields, basis=basis)[1].check_ids == ("R-COHORT",)
+    # R-PERIOD keeps it: the availability is the owner's own
+    assert ResolutionSet().appended(**{**fields, "check_ids": ("R-PERIOD",)}, basis="owner_accepts_gap")[1].basis == "owner_accepts_gap"
 
 
 def test_a_resolution_never_touches_a_failed_passing_or_non_blocking_check() -> None:

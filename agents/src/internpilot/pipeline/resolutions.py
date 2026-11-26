@@ -42,7 +42,8 @@ RESOLVABLE: dict[str, frozenset[str]] = {
     "R-PERIOD": frozenset({"employer_confirmation", "owner_fact", "owner_accepts_gap"}),
     "R-DEGREE": frozenset({"employer_confirmation", "owner_fact"}),
     "R-SCHOOL": frozenset({"employer_confirmation", "owner_fact"}),
-    "R-COHORT": frozenset({"employer_confirmation", "owner_fact", "owner_accepts_gap"}),
+    # a stated graduation cohort is the employer's eligibility condition: never settled by accepting the gap
+    "R-COHORT": frozenset({"employer_confirmation", "owner_fact"}),
     "R-LOCATION": frozenset({"employer_confirmation"}),
     "R-ACADEMIC": frozenset({"employer_confirmation", "owner_fact"}),
     "R-CLEARANCE": frozenset({"employer_confirmation", "owner_fact"}),
