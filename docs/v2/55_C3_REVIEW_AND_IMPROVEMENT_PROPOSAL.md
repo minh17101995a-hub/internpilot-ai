@@ -1586,3 +1586,241 @@ It used the planner's existing `PlanOverrides`.
 - **Each proposed change needs the owner's separate approval.** Any code change also needs a new export, new pins, a
   review and new blocks.
 - **The owner's CV content review stays open.**
+
+## 29. Career-specific positioning and the revised A7: implemented locally, for review (26 Nov 2026)
+
+**The owner's approval,** pasted in the P4.4 session before 20:21 (+08) and relayed verbatim (employers bracketed as
+positions). Key lines:
+- "I accept the CV analysis recorded in report 55, section 28, commit `918c064`. I approve implementing the minimum
+  career-specific positioning improvements. Avoid another lengthy implementation proposal."
+- "Use the career family as the initial positioning strategy, followed by JD-specific evidence selection. Do not turn
+  the four families into four fixed CV templates."
+- "Do not default to the first registry entry merely because generic tags produce equal scores."
+- On A7: "I approve the proposed distinction between core and optional achievements", with the conditions listed in
+  section 29.6, including "approximately 450–500 words where practical, without imposing an arbitrary word limit or
+  removing important evidence".
+- Role directions for postings 6, 3, 5, 7 and 1, kept in the P4.4 session; they are the expectations for the
+  five-posting comparison.
+- **Approved:** local implementation, synthetic testing and offline previews, regression testing, local commits, and
+  preparing pending statements and summaries. **Not approved:** activating unapproved evidence, regenerating any real
+  CV, production access, external data transfer, email, push or deployment, and application submission.
+- **Unchanged by instruction:** the minimum score of 50, 10 CVs a day, the relevance weights, the eligibility and
+  duplicate checks, owner review before any application, and no automatic submission.
+
+**The split of work (the P4.4 session's message):** the builder does the code, the synthetic tests, the docs and the
+frozen copy, and does not touch `private/`. The P4.4 session then makes the private registry changes, runs the real
+five-posting comparison in memory, reviews independently and prepares the owner's single package.
+
+### 29.1 The commits (local, `918c064..db22529`)
+
+| Commit | Scope |
+|---|---|
+| `9c889d5` | A8 counts numbers from approved entries only (the P4.4 session's finding) |
+| `32cc5ca` | the exact-text owner approval for summaries and statements, and its CLI `pending_text` |
+| `b6e530f` | the positioning module: four career families, the JD-specific vocabulary, the classifier (its message says 24 tags; there are 23) |
+| `1ed77b3` | the planner: selection, tie-breaking, section and bullet order, core achievements and recorded omissions |
+| `78038bb` | the revised A7, checked against an independently recomputed core set; the record's new fields |
+| `5365d1c` | the pipeline stores and uses each posting's positioning; versions name left-out bullets |
+| `db22529` | the read-only preview for the five-posting comparison, `preview_positioning`. **The final code commit** |
+
+### 29.2 The career classifier (`internpilot/cv/positioning.py`)
+
+- **The families:** AI Product & Digital Innovation (`ai_product`), Financial Products & Digital Platforms
+  (`financial_products`), Product Management & Delivery (`product_delivery`), Growth & Marketing (`growth_marketing`).
+- **Points for each family:**
+  - the title: 4 for an AI or innovation title, 3 for a financial or growth title, 2 for a generic product or delivery
+    title;
+  - the JD-specific tags: each tag's strength times its weight for the family (for example UAT counts fully for
+    delivery; prototyping counts half for AI product and half for delivery);
+  - the industry: 3 for a financial industry (digital assets, fintech and payments, banking and capital markets);
+  - the role family from screening: 1.
+- **The choice:** the highest total. A tie goes to the title's points, then the tags' points, then a fixed order. The
+  basis (every family's points, the title's points, the industry and role family) is recorded in the plan's trace.
+- **Not a template:** the family sets the priority tags and the section order; the posting's own JD-specific tags then
+  refine every choice.
+- **Calibration:** on synthetic archetypes only (seven: AI product, a trading platform, lending, delivery, delivery at a
+  bank, digital innovation, growth). The real five postings are the P4.4 session's comparison.
+
+### 29.3 The JD-specific vocabulary
+
+- **23 tags:** AI-assisted development, workflow automation, digital innovation, process improvement, requirements,
+  prototyping, testing, UAT, KPI governance, dashboards, cross-functional delivery, Office, financial products, trading
+  and investing, lending and liquidity, compliance, product management, product adoption, customer analysis,
+  commercial impact, growth marketing, partnerships, experimentation.
+- **The posting:** each requirement clause that shows a tag counts 1 (a preferred clause 0.5), at most 3; the title
+  adds 2. Company boilerplate does not count; a credit-bearing condition does not count as lending. The JD's top tags
+  are its four strongest.
+- **The registry:** the same patterns read each entry's own text, combined with the stored tags that already carry a
+  specific meaning (for example `kpi`, `dashboard`, `acceptance`). So the private registry needs no manual tagging.
+- **Relevance scoring is untouched:** `THEME_TAGS` and `terms_for_cv` are unchanged. A new test pins the ten synthetic
+  cases' scores, role families, industries and planning terms as they were before this change, and the weights.
+
+### 29.4 Selection and tie-breaking (`internpilot/cv/tailor.py`)
+
+- **An entry's relevance** is the sum of three things for each tag it shows: the family's priority weight, the
+  posting's JD-specific strength, and the existing planning terms (scaled so the strongest term counts 2). That sum is
+  divided by the square root of how many tags the entry shows. Tools the posting requires, and the role-family bonus,
+  are added after that.
+- **Why the square root (the builder's decision, beyond the design notes):** without it, a broad text that mentions a
+  little of everything collects points from every family and wins everywhere. That is how one summary and skills block
+  came to serve four postings (section 28). A synthetic test shows the broad first summary now wins no family.
+- **Summaries and skills blocks** are chosen by relevance. On a tie the order is:
+  1. more of the posting's specific tags;
+  2. more of the family's tags;
+  3. more of the JD's top tags;
+  4. registry order, only as the last resort, and the trace says when it decided.
+- **A target with no recorded positioning** (an older state) takes its family from the role family, and its JD tags
+  from the planning terms that carry a specific meaning.
+
+### 29.5 Achievements, sections and readability
+
+- **Bullet order:** every role's and project's bullets by relevance. Roles stay in registry (chronological) order;
+  projects are ordered by their strongest bullet. Project bullets were in recorded order before; they now follow
+  relevance too, as the owner asked ("Bullet ordering").
+- **Sections:** AI product and delivery lead with projects; financial products and growth lead with experience. A
+  registry may name career ids in `projects_first_families` to decide instead. The projects heading comes from the
+  career, then its role family, then the posting's.
+- **Core achievements (`core_atoms`), per role and project:**
+  - its most relevant achievement;
+  - any achievement whose bullet shows a core tag of the family (its weight-3 tags) or one of the JD's top tags.
+  - So a marketing achievement is core for a growth posting, and can be optional for an AI posting.
+- **Omissions:** while the CV is above about 500 words, the least relevant optional bullet is left out. A bullet is
+  never left out if it states a core achievement, if it is its role's last bullet, or if the owner specified the
+  layout. Each omission is recorded with its statement, achievements and reason.
+- **The plan and the private record** now carry the career, the JD's top tags, the core set, the omissions, the owner
+  relevance, the word count and the positioning. The generator is `cv-engine-1.1.0`; the record schema is `2.1`.
+
+### 29.6 The revised A7 (`internpilot/cv/qa.py`)
+
+**The rule text:** "every role and project keeps at least one achievement; every core achievement and every included
+achievement appears exactly once, in registry wording; every achievement left out is optional and recorded with its
+reason".
+
+| The owner's condition | How it holds |
+|---|---|
+| Preserve every achievement in the master registry | omission happens only in a CV's plan; the registry is never changed |
+| Preserve all employment and project titles and dates | A3, unchanged: every employer, title and project line, with its dates, exactly once |
+| Keep at least one approved achievement for every included role | A7: a role or project with no bullet fails; the planner never removes a role's last bullet |
+| Core achievements stay | A7: every core achievement must be stated; the core set is recomputed by QA, not taken from the plan |
+| Optional achievements omitted only by documented, role-specific rules | section 29.5; A7 fails an omission of a core achievement |
+| Record every omission and its reason | A7: every achievement not stated must be recorded, naming one of the role's statements, with a reason |
+| No misleading employment history | every role and project line stays (A3), each with at least one achievement (A7) |
+| Every included statement stays approved and traceable | A6 (approved registry statement of that role), A8 (approved numbers only), unchanged |
+| Importance depends on the family and the JD | core is decided per family and JD (section 29.5) |
+| Other safeguards preserved | A1 to A6, A8 to A11 and B1 to B8 are unchanged |
+| About 450 to 500 words where practical | omission only above about 500 words, and never of a core achievement |
+
+Without a selection, A7 keeps the earlier rule (every recorded achievement, exactly once). Tests show a missing core
+achievement, a silent omission, an omission without a reason, a core one recorded as left out, an unknown statement,
+an empty role and a repeat all fail.
+
+### 29.7 The exact-text approval path, its CLI, and the A8 fix
+
+- **The registry:**
+  - a `draft` source kind (no file) for text drafted for the owner;
+  - summaries and statements take an approval record (the owner, the date, the SHA-256 of the exact text) and an
+    evidence note; summaries also take evidence fact ids.
+- **The rules:**
+  - a drafted entry needs traceable facts (fact ids, or a note naming the record);
+  - it is approved only with an approval naming its exact text;
+  - the same record can approve a pending summary or statement seen only in prepared CVs (for example the two pending
+    summaries the owner may approve);
+  - a draft source cannot back a skills block;
+  - nothing approves automatically.
+- **`python -m internpilot.cli.pending_text draft|approve`:**
+  - every file must be inside `private/`; the text is read from a file, never from the command line, and is not printed
+    (its length and SHA-256 are);
+  - `draft` adds the entry as pending and unplaced, so it can never be used while pending;
+  - `approve` refuses unless `--expect-text-sha` equals the SHA-256 of the entry's text now. A statement is placed only
+    on request: `--place append` adds it to every layout of its role as a new achievement, `--place variant-of:<id>`
+    adds it as another wording of a statement with the same achievements, and `--place none` places it nowhere;
+  - `--write` writes a new registry file only after it validates; it never replaces a file.
+- **A8:** `numeric_tokens()` now reads approved statements, summaries and skills blocks only, so a pending draft's
+  figures cannot pass. A build the owner explicitly allowed to use pending entries still counts them.
+
+### 29.8 Versions, compatibility and the pipeline
+
+- **Fingerprints unchanged:** the synthetic registry keeps `e076b2e5…` and the synthetic profile `fed8c277…` (both
+  pinned by tests); unset new fields stay out of the registry's fingerprint.
+- **The daily run** decides each evaluated posting's positioning from its verified JD and stores it (`cv_positioning`).
+  A state file written before this version loads, and its postings fall back to the role family until they are
+  evaluated again. A CV waiting for review is checked with a freshly decided positioning.
+- **Reuse, revise or new:** the comparison now also covers bullets left out. Records made before positioning (C2's and
+  C3's) have none, and still compare. A positioning that changes a CV gives "revise" (a revision is available), with
+  reasons such as "summary changed", "skills block changed", "statements changed", "layout changed" or "optional
+  achievements left out (recorded)". **A new version is still made only on the owner's `redraft_cv` decision**, and
+  every version made counts toward the day's cap of 10.
+
+### 29.9 The preview for the five-posting comparison
+
+`python -m internpilot.cli.preview_positioning --postings <file> --profile <file> --registry <file> --state
+<run>/state.json --now <time> [--resolutions <file>] [--root <repository>]`:
+- read only: it screens and plans each posting in memory, and writes, renders and sends nothing;
+- for each posting it prints, next to the latest valid version's record:
+  - the family and its basis;
+  - the summary and skills block;
+  - the lead bullets and strongest evidence;
+  - the core set and the bullets left out, with reasons;
+  - the JD-to-evidence coverage;
+  - the word count;
+  - the reuse / revise / new decision;
+- it prints positions, job keys, registry ids, tags and counts, never CV text. The output is private (job keys name
+  employers).
+
+### 29.10 Tests and checks
+
+- **The worker suite:** 1,342 passed, 35 skipped, 0 failed (it was 1,269; 73 new tests), with the usual command
+  (`env -i`, the venv Python, `-B`, no extra `-q`).
+- **`mypy --strict`:** clean, 77 files. **`ruff`:** clean on the source and on the test folders this work touches.
+- **New tests:**
+  - `test_pos_numbers.py`, `test_pos_text_approval.py`, `test_pos_positioning.py`, `test_pos_plan.py` and
+    `test_pos_a7.py`, in `agents/tests/cv`;
+  - `test_pos_relevance_unchanged.py`, in `agents/tests/screening`;
+  - `test_pos_pipeline.py`, in `agents/tests/pipeline`;
+  - `test_pos_preview_cli.py`, in `agents/tests/cli`.
+- **Changed test:** the compaction test now asserts the rule (the least relevant role compacts first) instead of one
+  pinned role, which positioning legitimately changes.
+- **Rendering:** the suite's render tests stay skipped (no document tools on its PATH), as before. The end-to-end
+  check with real rendering is the helper v3 rehearsal (section 29.11).
+
+### 29.11 The frozen copy and the rehearsal
+
+- **The export:** `build/p52-item4/db22529`, made by `git archive` of `agents/src` and `packages/cv-builder` at
+  `db22529`. Digest `6c544e8ae906bc620c8e343fa3a64a9fcecf81c40cfbcf60726cf82f991fd189` (computed as the helper
+  does), 89 files, no bytecode caches.
+  - Against `1ddfc18`: 5 modules added (`cli/pending_text.py`, `cli/preview_positioning.py`, `cv/drafts.py`,
+    `cv/positioning.py`, `cv/preview.py`); 6 changed (`cv/package.py`, `cv/qa.py`, `cv/registry.py`, `cv/tailor.py`,
+    `cv/versions.py`, `pipeline/run.py`); none removed.
+- **Helper v3:** unchanged, `d67040b4…`.
+- **The rehearsal** (`p55-c3/rehearse_c2v3.py`, `a7bdce3b…`, unchanged) on `db22529`: **14 of 14 scenarios, 148 of
+  148 checks**.
+  - It used synthetic data, the real document tools inside the pinned sandbox, and nothing new appeared in
+    `~/Library`.
+  - The completed scenarios made real synthetic CVs with `cv-engine-1.1.0`. Each passed its 19 checks, the revised A7
+    included ("core 4 present; 9 stated; 0 optional left out").
+  - The chained run reused every CV, the owner's resolution led to one new CV, and a redraft of an unchanged CV was
+    refused.
+  - Those synthetic CVs are under 500 words, so no omission was rendered; the unit tests cover omissions.
+
+### 29.12 For the review: decisions and open points
+
+- **Material: the classifier was calibrated on synthetic archetypes only.** The real five postings may classify
+  differently from the owner's directions. The preview shows each posting's family with its points, so a misfit is
+  visible before any CV is made.
+- **Decisions beyond the design notes:**
+  - the square-root breadth rule (section 29.4);
+  - financial products and growth lead with experience (postings currently led with projects will change order);
+  - project bullets follow relevance;
+  - a target with no recorded positioning falls back to the role family.
+- **Not implemented:** fixed per-achievement core marks in the registry. Core is decided by the family and JD rules
+  only.
+- **Unchanged and still open:** requirement (b), the helper ignoring Finder metadata in the seed folder, before the
+  next cycle. The next run would seed from C3's folder.
+- **Nothing ran for real:** no real CV was made or regenerated, nothing in `private/` was read or written by the
+  builder, and nothing was pushed.
+- **Next (the P4.4 session):**
+  1. the private registry changes through `pending_text` (drafts A and B pending; the pending summaries' approvals
+     only after the owner's exact-text approval);
+  2. the real five-posting comparison with `preview_positioning`;
+  3. an independent review of `918c064..db22529`;
+  4. the owner's single package.

@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 28). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 29). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -400,6 +400,21 @@ section 3).
     optional marks), a deterministic career family in the generator, and a revised A7. The weights, thresholds,
     eligibility rules and facts stay unchanged.
   - The owner's CV content review stays open.
+- **Career positioning and the revised A7 implemented locally, 26 Nov 2026** (report 55, section 29). The owner
+  approved the minimum career-specific positioning and the core and optional distinction (before 20:21).
+  - Seven local commits, `9c889d5` to `db22529`:
+    - four career families from a deterministic classifier, and a JD-specific vocabulary of 23 tags read from the
+      posting and from each registry entry;
+    - summaries, skills blocks and bullets chosen and ordered by family and JD, with tie-breaking by specificity and a
+      breadth rule, so the first registry entry is no default;
+    - core and optional achievements, with recorded omissions toward about 450 to 500 words;
+    - the revised A7, an exact-text owner approval path for summaries and statements (CLI `pending_text`), the A8 fix,
+      and a read-only preview for the five-posting comparison (CLI `preview_positioning`).
+  - Weights, the minimum score, the daily cap, eligibility and approved facts unchanged; relevance scores pinned by a
+    test. The worker suite: 1,342 passed, 35 skipped, 0 failed. The frozen export `db22529` (`6c544e8a…`, 89 files);
+    helper v3 unchanged.
+  - Nothing ran for real; no CV was regenerated. Next: the P4.4 session's private registry changes, the real
+    five-posting comparison, an independent review, then the owner's single package.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -474,9 +489,10 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    (a) chosen: the file moved to the Trash, blocks C3-1b and C3-2b handed over again** (section 26.5); **C3 done, as
    previewed** (section 27): `COMPLETED`, 4 CVs (new 3, revised 1, reused 1), each passing 19 of 19 checks; **the
    owner's independent review: the CVs for postings 5, 6 and 7 are identical in text; an analysis and minimum changes
-   proposed** (section 28), each for separate approval. Next: the owner's decisions on those proposals, the CV content
-   review, and posting 1's duration before any application. Before the next cycle: the helper ignores Finder metadata
-   in the seed folder (option (b)).
+   proposed** (section 28); **career positioning and the revised A7 approved and implemented locally** (section 29),
+   for the P4.4 session's review. Next: the private registry changes, the real five-posting comparison, the review and
+   the owner's package; the CV content review; posting 1's duration before any application. Before the next cycle: the
+   helper ignores Finder metadata in the seed folder (option (b)).
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live
