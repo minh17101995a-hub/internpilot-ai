@@ -12,8 +12,8 @@ The comparison:
 - a version made by this code records `content_sha256` (the template and the designed content of the base plan), and
   the decision compares it exactly;
 - an earlier version (C2's) has no fingerprint, so its private record is compared instead: the template, the JD snapshot,
-  the skills block and summary chosen (by id), the section order and headings, and every bullet's id and text, planned
-  again at the record's own compaction level.
+  the skills block and summary chosen (by id), the section order and headings, every bullet's id and text, and the
+  bullets left out (none, for records made before positioning), planned again at the record's own compaction level.
 
 The reasons name what changed, for example "approved Office evidence" when the new choice is an approved block that
 cites an owner-confirmed source and states Microsoft Office.
@@ -69,7 +69,8 @@ def _signature(plan: CvPlan, registry: EvidenceRegistry, target: JobTarget) -> d
             "skill_block_id": plan.skill_block_id, "summary_id": plan.summary_id,
             "bullets": [[owner, sid, registry.statement(sid).text] for owner, ids in plan.layouts.items() for sid in ids],
             "layout": {"order": [str(x) for x in plan.order], "projects_heading": plan.projects_heading,
-                       "project_order": list(plan.project_order), "employer_details": dict(plan.employer_details)}}
+                       "project_order": list(plan.project_order), "employer_details": dict(plan.employer_details)},
+            "omitted": sorted(o.statement_id for o in plan.omissions)}
 
 
 def _record_signature(record: Mapping[str, Any]) -> dict[str, Any]:
@@ -79,7 +80,9 @@ def _record_signature(record: Mapping[str, Any]) -> dict[str, Any]:
             "bullets": [[b.get("owner"), b.get("statement_id"), b.get("text")] for b in record.get("bullets") or []],
             "layout": {"order": [str(x) for x in plan.get("order") or []], "projects_heading": plan.get("projects_heading"),
                        "project_order": list(plan.get("project_order") or []),
-                       "employer_details": dict(plan.get("employer_details") or {})}}
+                       "employer_details": dict(plan.get("employer_details") or {})},
+            # records made before positioning (C2's and C3's) have no omissions: nothing was left out
+            "omitted": sorted(str(o.get("statement_id")) for o in plan.get("omissions") or [])}
 
 
 def _block_reason(registry: EvidenceRegistry, block_id: str) -> str:
@@ -106,6 +109,8 @@ def _reasons(old: Mapping[str, Any], new: Mapping[str, Any], registry: EvidenceR
         out.append("statements changed")
     if old["layout"] != new["layout"]:
         out.append("layout changed")
+    if old["omitted"] != new["omitted"]:
+        out.append("optional achievements left out (recorded)" if new["omitted"] else "left-out achievements restored")
     return out
 
 

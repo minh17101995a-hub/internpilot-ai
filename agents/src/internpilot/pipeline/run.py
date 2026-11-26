@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from internpilot.cv.package import cv_content_sha256, tailor_cv
+from internpilot.cv.positioning import Positioning, positioning_for
 from internpilot.cv.registry import EvidenceRegistry
 from internpilot.cv.render import RenderError, tools_ready
 from internpilot.cv.tailor import JobTarget
@@ -105,6 +106,8 @@ class Opportunity:
     jd_sha256: str | None = None
     blocking_checks: list[str] = field(default_factory=list)   # check ids that held the role at its last evaluation
     owner_decisions: list[str] = field(default_factory=list)   # owner resolution ids this run has handled for the role
+    # the career family and JD-specific tags decided from the verified JD (report 55, section 29); None in older states
+    cv_positioning: dict[str, Any] | None = None
 
 
 class Store:
@@ -233,9 +236,22 @@ def _previous(opp: Opportunity, cv_dir: Path) -> tuple[PreviousCv, ...]:
     return tuple(out)
 
 
+def _positioning(opp: Opportunity) -> Positioning | None:
+    """The recorded positioning, or None (an older state): the planner then falls back to the role family."""
+    try:
+        return Positioning.from_dict(opp.cv_positioning) if opp.cv_positioning else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _positioning_of(posting: Posting, s: Screening) -> Positioning:
+    return positioning_for(posting.title, posting.description, employer=posting.employer, family=s.relevance.family,
+                           industry=s.relevance.industry)
+
+
 def _target(opp: Opportunity) -> JobTarget:
     return JobTarget(job_key=opp.key, employer=opp.employer, title=opp.title, family=opp.cv_family or "general",
-                     terms=dict(opp.cv_terms), jd_snapshot_sha256=opp.jd_sha256 or "")
+                     terms=dict(opp.cv_terms), jd_snapshot_sha256=opp.jd_sha256 or "", positioning=_positioning(opp))
 
 
 def _apply_reject(run: _Run, opp: Opportunity, entries: tuple[Resolution, ...]) -> bool:
@@ -469,6 +485,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         opp.fit = s.relevance.fit_summary()
         opp.cv_family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
         opp.cv_terms, opp.jd_sha256 = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}, s.jd_snapshot_sha256
+        opp.cv_positioning = _positioning_of(posting, s).as_dict()
 
     # ---- policy -----------------------------------------------------------------------------------------------
     cands: list[Candidate] = []
@@ -505,8 +522,9 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         s = screen(posting, profile, evidence, now, resolutions.matching(k, posting.jd_snapshot_sha256, "resolve") if resolutions else ())
         family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
         terms = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}
-        act = cv_action(registry, replace(_target(o), family=family, terms=terms), _previous(o, cv_dir))
-        report.cv_action_details.append({"key": k, **act.as_dict()})
+        pos = _positioning_of(posting, s)
+        act = cv_action(registry, replace(_target(o), family=family, terms=terms, positioning=pos), _previous(o, cv_dir))
+        report.cv_action_details.append({"key": k, "career": pos.career, **act.as_dict()})
         cand = s.to_candidate()
         if act.action == "reuse":
             _count(report, "reused")
@@ -523,7 +541,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
                 report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv", "outcome": why})
             continue
         assert ask is not None
-        o.cv_family, o.cv_terms = family, terms
+        o.cv_family, o.cv_terms, o.cv_positioning = family, terms, pos.as_dict()
         redraft[k] = (ask, act.reasons)
         cands.append(replace(cand, first_seen=o.first_seen))
     wanted = {c.key for c in cands if decide(c, policy).auto_tailor}
