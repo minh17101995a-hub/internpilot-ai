@@ -7,6 +7,9 @@
 - **Nothing new in the product.** The adapter, the network client and the daily run are used unchanged. The run adds one
   trace helper outside the product (section 7), quoted in full in appendix A and pinned by its SHA-256.
 - **Approvals:** V1 is a decision (the board). V2 needs its own approval and is run by the owner in their own Terminal.
+- **Reviewed by the P4.4 session** the same day: correct, and the V2 procedure sound (section 17). Its notes 2 to 4 are
+  clarified in sections 6.2, 8 and 10, as text only; note 1 is a known limitation (section 13). The helper, the blocks
+  and the export are unchanged. The review approves nothing.
 
 ## 1. Outcome
 
@@ -182,6 +185,13 @@ the jobs page is development (plan 43, section 5).
 | Closed | none | a new folder has nothing to close |
 | Trace | `private/internpilot2/live_evidence/v2-discovery_<stamp>.txt` and `.json` | two files, counts only |
 
+**After a stop rule** (rules 2 to 5 in section 10), the daily run still finishes with what it has (review note 4):
+- the new folder then holds a partial store and its reports: an empty store if the first request stopped (rehearsals
+  C, D, F, K, L), or the postings listed so far with fewer descriptions (E, G);
+- the helper exits with 3;
+- only the time limit and Ctrl-C end the run before anything is saved (H, I), and a refusal creates no folder;
+- the revert is the same (section 6.4).
+
 ### 6.3 The checks afterwards
 
 - **The P4.4 session** reads the two trace files itself (`live_evidence/` is the one private folder it may read). They
@@ -249,6 +259,15 @@ window as V2-1, because it uses `R`, `H` and `PY`. The first line holds the reco
 owner types its token or official URL between the quotes. An EU board looks like
 `https://job-boards.eu.greenhouse.io/<token>=<Company>`.
 
+**Give a bare token or a plain board URL, with nothing from the `?` onward** (review note 2). The helper and the daily
+run split the reference at its first `=`, so a query changes what it means:
+- an embed URL (`…/embed/job_board?for=<token>`) is refused before any request;
+- a job URL with a tracking query (`…/jobs/<id>?gh_src=…`) is **not** refused. It reads the right board, but the query's
+  value becomes the company label, so every stored posting would carry the wrong employer name. Checked offline with the
+  export's own `parse_board_ref`.
+
+The `check board` line shows the token and the region; the label itself is not printed.
+
 ```zsh
 V2_BOARD='stripe=Stripe'
 env -i HOME=${HOME} LC_ALL=en_US.UTF-8 PATH=/usr/bin:/bin WORKER_MODE=live_readonly ENABLE_REAL_JOB_FETCH=true SUBMISSION_MODE=disabled DAILY_APPLICATION_LIMIT=0 MODEL_CALLS_ENABLED=false EMAIL_DELIVERY_MODE=disabled WORKER_EGRESS_ALLOWLIST=boards-api.greenhouse.io ${PY} -I -B ${H}/helper/v2_discovery_run.py --root ${R} --export ${H}/bcab860 --expect-digest edb5b33856b7ff1344203056944962cc991af0e839ff17c3023304684cda1092 --board "${V2_BOARD}"
@@ -311,6 +330,17 @@ trace. The P4.4 session reads them itself.
 | 6 | 10 minutes | Stop; nothing saved | H |
 
 Network timeouts and connection failures keep the client's own bounded retries: at most 3 attempts.
+
+**After a stop rule** (2 to 5), the daily run still finishes with what it has and writes the new folder: a partial or
+empty store and its reports, exit 3 (section 6.2). "Nothing saved" holds only for the time limit and Ctrl-C (review
+note 4).
+
+**A stopped run may pause before it ends** (review note 3). After a 429 or a 5xx, the client waits before its own retry,
+which the rule then refuses without sending:
+- after a 429: its `Retry-After`, capped at 60 s;
+- after a 5xx without one: about 2 to 3 s.
+
+So a stopped run may pause up to a minute before it ends. The 10-minute limit still applies.
 
 **Stop rules for people**, after the run and before anything else:
 - The P4.4 session checks the trace for six things:
@@ -400,6 +430,7 @@ traces are in the notes folder, `p51-v2-helpers/`.
 | TLS fails on this interpreter | Checked offline: 121 CA certificates load. If it still fails, the run fails closed (no data) |
 | A proxy set in macOS's network settings | Python's URL library uses it even under `env -i`, as in any run; no secret is involved |
 | The EU check comes back inconclusive | Section 9: no conclusion from a 200 with zero jobs |
+| The JSON trace is not redacted like the text trace (review note 1) | **A known limitation.** The text trace replaces the home folder with `~`; the JSON keeps the daily run's output and the result's reason as they are. A completed run prints no path, but an error message could carry an absolute home path into the JSON. It stays private, in `live_evidence/`. Not changed: a change would alter the reviewed SHA-256 and need a new rehearsal. Only if the owner asks |
 | The helper is new code outside the product (443 lines) | Reviewed in full here; 26 scenarios rehearsed; pinned by SHA-256, and the trace records it |
 
 ## 14. Open items, outside this package
@@ -444,6 +475,59 @@ traces are in the notes folder, `p51-v2-helpers/`.
 
 A shell-script stand-in shows three more names (`_`, `PWD`, `SHLVL`). The shell adds them itself. The real interpreter is
 started directly, so it sees only the ten, and the helper's check accepts only the ten.
+
+## 17. The P4.4 session's review (26 Nov 2026)
+
+**Verdict:** correct, and the V2 procedure is sound. Nothing blocks the owner's board choice or a later approval of V2.
+The review approves nothing.
+
+**What it checked itself, offline:**
+- **The helper:** its SHA-256 (`8c48…c7df`), and appendix A byte-identical to the run's copy (443 lines).
+- **The export:** 77 files, byte-identical to `bcab860:agents/src` blob by blob. Digest `edb5…1092` by the helper's
+  method. No `__pycache__`, before or after its checks.
+- **`daily_run.py`:**
+  - the refusals (no live reads; `--demo`);
+  - the client;
+  - what it writes, and no CVs with `--no-cv`;
+  - that it prints counts and a relative path only.
+- **The import graph,** loaded from the export with sockets blocked: no psycopg, supabase, postgrest, anthropic, openai,
+  httpx, requests, db_sync or targets (47 internpilot modules).
+- **`net.py`:**
+  - HTTPS, the allowlist, no credentials in a URL, global addresses only;
+  - at most 2 redirects, each re-validated, and the 5 MB cap;
+  - retries only on 429, 5xx, `SOURCE_TIMEOUT` and `SOURCE_UNAVAILABLE`, so the recorder's `SOURCE_BLOCKED` is never
+    retried;
+  - 1 s per host, and the transport's signature matches the recorder.
+- **`greenhouse.py`:**
+  - its three URLs are exactly the recorder's three shapes;
+  - `MAX_DETAIL_FETCHES` is 50 and can only be lowered;
+  - the stop codes;
+  - `parse_board_ref` takes only a token, or HTTPS on the four viewer hosts.
+- **The real interpreter** under `env -i` with the ten names, sockets blocked, from a temporary root. Four refusals, each
+  exit 2 with no network attempt:
+  - a wrong digest, after "environment: ok, exactly 10 names", which confirms the interpreter adds no variable;
+  - one extra variable;
+  - a foreign board host, after the export, origin and settings checks;
+  - `stripe` with no inputs.
+
+  The real `live_evidence/` holds no `v2-discovery` file.
+- **Privacy:** the commit's diff holds no IDs, team name, ref, email addresses, home paths or job IDs. The four board
+  names were already in 21 to 27 tracked files at `bcab860`.
+
+**Its four notes, and what was done:**
+
+| Note | What | Done |
+|---|---|---|
+| 1 | The JSON trace is not redacted like the text trace: an error path could put an absolute home path into the private JSON | Recorded as a known limitation (section 13). The helper is not changed, so its reviewed SHA-256 and the rehearsal stand; a change only if the owner asks |
+| 2 | `--board` is split at the first `=`: give a bare token, or a plain board URL with no query | Clarified beside the EU example (section 8). One precision, checked offline with the export's `parse_board_ref`: an embed URL with `?for=` is refused, but a job URL with a tracking query is **not**. It reads the right board, with the query's value as the company label. The rule for the owner is the same: nothing from the `?` onward |
+| 3 | After a 429 or 5xx, the client waits (up to 60 s) before the retry that the recorder refuses | Clarified in section 10: a stopped run may pause up to a minute before it ends |
+| 4 | After a stop rule during the descriptions, the daily run still writes the partial store and reports (exit 3); "nothing saved" holds only for the time limit and Ctrl-C | Clarified in sections 6.2 and 10; the revert is unchanged |
+
+**Unchanged by this review:**
+- the helper (SHA-256 `8c4833659048cb7fa0dc47e528a1c9c745521e04a0df2ad1b9f960a0b4c3c7df`);
+- both blocks;
+- the export (digest `edb5b33856b7ff1344203056944962cc991af0e839ff17c3023304684cda1092`);
+- the rehearsal result, and appendix A.
 
 ## Appendix A: `v2_discovery_run.py` (SHA-256 `8c4833659048cb7fa0dc47e528a1c9c745521e04a0df2ad1b9f960a0b4c3c7df`)
 
