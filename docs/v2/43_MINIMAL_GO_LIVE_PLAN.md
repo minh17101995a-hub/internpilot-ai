@@ -315,6 +315,16 @@ section 3).
     none sent. The four inputs and V2's state are unchanged after the run.
   - Every section 13 check holds, and the results match the offline preview.
   - Next: the owner's private review of the CVs and the queue, then C3. Gaps (a) to (d) remain proposals.
+- **C2 closed, C3 prepared, 26 Nov 2026** (report 54, section 26; report 55). The owner accepted C2's results and asked
+  to close C2 and prepare C3 (before 17:27). C3 has two parts:
+  - the owner's private review of the two CVs, on factual accuracy, JD alignment, achievement selection, writing,
+    readability and application readiness;
+  - five improvement proposals, each for separate approval: the credit-bearing hold (code and profile); Microsoft
+    Office in the registry (registry only if a submitted CV states it, otherwise code and registry); the LLM hold from
+    a list-marker misread (code); "one or more of" lists as OR groups (code); and an owner-resolution helper for held
+    roles (code).
+  - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
+  - Nothing changed: no code, weights, profile, registry or evidence.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -382,8 +392,9 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    and 18); **the postings file ready** (C2-0, sections 19 and 20); **C2 approved** (about 16:30, section
    21), then **the inputs changed at the owner's request** (sections 22 and 23): two owner-confirmed facts, a new profile
    version and 8 postings; block C2-2 amended and reviewed; **C2 approved (final)** (about 17:16, section 24); **C2
-   done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. Next: the
-   owner's private review of the CVs, then C3.
+   done, as expected** (section 25): `COMPLETED`, the first 2 real CVs, both passing 19 of 19 checks. **C2 closed**
+   (section 26). **C3:** the owner's private review of the two CVs, and five improvement proposals (report 55), each
+   for the owner's separate approval.
 7. R1: the browser check of the review pages.
 8. E1 to E4: the email provider, the sender's development, the secret, one message.
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch.

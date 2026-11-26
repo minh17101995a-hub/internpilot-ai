@@ -1125,6 +1125,30 @@ match section 23.6's offline preview exactly.**
 **The builder's deferred scan** (section 24): `b33e244..66c5faa`, run after C2 ended, with both addresses: no matches,
 no ref-shaped tokens, no binary files.
 
+## 26. C2 closed (26 Nov 2026)
+
+**Recorded from the P4.4 session's message.** Earlier sections stay as written.
+
+**The owner's words,** received in the P4.4 session before 17:27 (+08), when the P4.4 session checked the time with
+`date`. Employers are bracketed: "I accept the C2 execution results. The run successfully processed eight real
+internship postings, generated two CVs for [postings 6 and 3], and passed all technical and privacy checks. Please
+formally close C2 and prepare C3."
+
+**C2 is closed at the owner's acceptance.** The final state:
+- trace `c2-daily_20261126T091811Z`, `COMPLETED`;
+- 2 CVs, each passing 19 of 19 checks;
+- 5 postings held for confirmation, and 1 ineligible (the negative control);
+- the inputs unchanged; 2 messages written, none sent; nothing submitted.
+
+**What stays as it is:**
+- the helper (`c8246b0a…`), the sandbox profile (`a0526421…`), the export (`a772de79…`) and blocks C2-1 and C2-2 (as
+  amended);
+- no further C2 run is approved.
+
+**C3 is next.** It is the owner's private review of the two CVs (report 52, section 8), together with the five
+improvement proposals in report 55, each for the owner's separate approval. The owner reports a decision in their own
+words, and a report records it.
+
 ## Appendix A: `c2_daily_run_v2.py` (SHA-256 `c8246b0a355c2e9fa2326aa9df887d39814497560cf64e8fd68659b2a74f0ed6`)
 
 ```python
