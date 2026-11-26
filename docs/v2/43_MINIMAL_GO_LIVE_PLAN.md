@@ -237,6 +237,8 @@ section 3).
 - **T1 done, 26 Nov 2026** (report 53, section 17): PASSED, as expected. `docx` 9.8.1 and 22 packages installed in
   `build/p52-item4/node_modules`; 22 GET requests to `registry.npmjs.org` only, all 200; the builder resolves `docx` 9.8.1;
   the export unchanged; `~/.npm` untouched. Next: T2's own approval.
+- **T2 approved, 26 Nov 2026** (report 53, section 18): "Approve T2", about 14:14; the owner runs T2-0 to T2-3 as in
+  report 53 (the blocks unchanged since `486d053`).
 
 ## 7. Item 5: owner review and email notifications
 

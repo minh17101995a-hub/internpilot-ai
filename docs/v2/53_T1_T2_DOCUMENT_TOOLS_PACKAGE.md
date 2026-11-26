@@ -12,6 +12,7 @@ the P4.4 session at about 13:31 (checked with `date`) · **preparation only: not
   unchanged. The review approves nothing.
 - **T1 approved by the owner,** 26 Nov 2026, about 14:12: "Approve T1" (section 16). T2 waits for its own approval.
 - **T1 done, as expected,** 26 Nov 2026: `docx` 9.8.1 and its 22 packages installed, with every check passed (section 17).
+- **T2 approved by the owner,** 26 Nov 2026, about 14:14: "Approve T2" (section 18).
 
 ## 1. Outcome
 
@@ -672,6 +673,33 @@ same files. The owner's words: "T1 done".
 - CVs still need LibreOffice (T2), so until then a C2 run would still hold CVs back.
 
 **Next:** T2's own approval.
+
+## 18. The owner's T2 approval (26 Nov 2026)
+
+Given in the P4.4 session and relayed to the builder.
+
+| | |
+|---|---|
+| The question | "Approve T2: download and install LibreOffice 26.2.7?" |
+| The owner's words | "Approve T2" |
+| When | about 14:14 (+08), checked with `date` |
+
+- **The steps:** the P4.4 session gives the owner, exactly as in this report (the blocks unchanged since `486d053`):
+  - step T2-0, the browser download;
+  - block T2-1, the check of the download;
+  - block T2-2, the fail-closed install;
+  - block T2-3, the check of the installed app and the offline conversion.
+
+  The owner runs them in their own Terminal.
+- **Before T2:**
+  - no `/Applications/LibreOffice.app`;
+  - no LibreOffice file in `Downloads`;
+  - `t2/` holds only `c2-offline.sb` and `synthetic-a4.docx`;
+  - no T2 trace yet.
+- **The traces:** the P4.4 session reads the `t2-verify_<stamp>` and `t2-check_<stamp>` traces itself and relays the facts.
+  A record of the run follows in its own section, from those facts only.
+- **While T2 runs,** the builder runs nothing and touches neither the build folder nor `/Applications`.
+- **The approval covers T2.** C2 v2, and C2's run, each need their own approval.
 
 ## Appendix A: `t1_check.py` (SHA-256 `ee2e807231900e84c6cb14ae5d081c283873c3dbbc26e799e5bf7ce85ca1a58a`)
 
