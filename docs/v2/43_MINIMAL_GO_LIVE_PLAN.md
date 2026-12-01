@@ -449,6 +449,13 @@ section 3).
   - The owner's direction of 1 Dec: the closed items stay closed; the freeze tasks continue; the aim is qualified
     application volume. Externally researched opportunities go through existing inputs and a separate conditional
     review queue, with no change to scoring, mandatory requirements or eligibility logic.
+- **The owner's decision on the two earlier lines, 1 Dec 2026** (report 56, section 11): "Accept them". They stay
+  in the history; no rewrite; the fix `5d53812` stands.
+  - The P4.4 rescans of `0cc6d79` were clean: the full term scan, and the supplementary scan apart from the two
+    old commit lines.
+  - The pull request text was read again and corrected: it names the two accepted fragments and says what the
+    three scans covered.
+  - **The push is not approved yet.** S6 waits for the scans of the new head and for the owner's own approval.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -504,6 +511,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    **S6 prepared** (1 Dec 2026, report 56, section 5): the scans, the pull request text and the push blocks.
    **It waits** for the owner's decision on two earlier test lines and for the scans of the new head (report 56,
    section 10).
+   **Decided on 1 Dec** (report 56, section 11): the two lines are accepted in the history, with no rewrite. S6 now
+   waits for the scans of the new head and for the owner's own approval of the push.
 3. D1 and D2: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off on the
    live project (report 48, section 10); the Site URL and the one redirect URL (report 48, section 11).
 4. D3 and D4: the hosting project, then the preview and production. Approach B **decided** (26 Nov 2026,

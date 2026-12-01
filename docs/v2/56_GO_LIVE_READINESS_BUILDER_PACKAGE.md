@@ -14,6 +14,8 @@
   recorded in report 55, section 31.
 - **After the P4.4 review (1 Dec 2026): section 10.** A privacy fix in two tests, revision 2 of the scan tool, and
   the owner's direction. Section 5.2's expected result is corrected there.
+- **The owner's decision on the two earlier lines (1 Dec 2026): section 11.** Accepted in the history, no rewrite.
+  The P4.4 rescans and the second read of the pull request text are there too. The push is not approved yet.
 
 ## 1. In short
 
@@ -853,6 +855,126 @@ R=${HOME}/code/internpilot-ai
 |---|---|---|
 | 11 | Whether the two earlier lines in `40012bf` and `282244e` need a history rewrite before the push | the owner; the P4.4 session puts the question |
 | 12 | The private-list scan and the supplementary scan on the new head; the remaining generic lines onto the reviewed file | the P4.4 session |
+
+## 11. The P4.4 rescans, the owner's decision on the two earlier lines, and the pull request text (1 Dec 2026)
+
+**Appended on 1 Dec 2026.** Sections 1 to 10 and the appendices stay as written. Recorded from the P4.4 session's
+messages, with the builder's own read-only checks where stated. Positions only: no employer, title or posting text.
+
+### 11.1 In short
+
+| What | Result |
+|---|---|
+| The P4.4 rescans of `0cc6d79` | the fix holds; the full term scan prints `RESULT: CLEAN`; the supplementary scan finds only the two old commit lines |
+| The owner's decision on those two lines | **"Accept them":** they stay in the history; no rewrite; the fix `5d53812` stands |
+| The pull request text | read again and corrected (section 11.4) |
+| S6 | **waits** for the scans of this commit's head and for the owner's own approval of the push. The decision above is not that approval |
+
+### 11.2 The rescans of `0cc6d79`
+
+The P4.4 session, 1 Dec 2026, between 11:08:16 and 11:15 (+08) by `date`, on
+`0cc6d79f52552ab397fc768c5bbea6199a45d70a`. It first gave the window as 11:08 to 11:20; the end was an estimate,
+which it corrected.
+
+| Check | Result |
+|---|---|
+| The suite, an independent clean run | 1,377 passed, 40 skipped, 0 failed |
+| The fix `5d53812` | tests only: `agents/src` and `packages/cv-builder` are unchanged from `7f40ab8`; the export's digest stands; the helpers' SHA-256 are unchanged |
+| The term scan, revision 2, with the private registry and postings (section 10.4's command) | `RESULT: CLEAN`, after two more reviewed lines: employers 0, e-mail addresses 0, home paths 0, other 0, masked ids 0; 8 reviewed locations |
+| The supplementary scan: credentials | no secret-shaped string is added in the range |
+| The supplementary scan: documents | no document, archive, image or key file is added; no binary change |
+| The supplementary scan: identity | 0 for the name in both orders, login names, surname, phone, profile handle and contact address |
+| The supplementary scan: posting text | the final tree no longer holds the two lines; the only matches added in the range are the two old commit lines of section 10.3 |
+| The replacement lines of `5d53812` | 0 shared runs of 5, 6 or 8 words with the eight postings' text |
+| The 24 command blocks of this report | all parse; every 40- or 64-character hex token is a known pin; no `!` and no `#`; the push block has no force, tags or all flag |
+| The builder's two scanners on `0cc6d79` | clean: 81 commits, 557 files, with both addresses |
+
+- **The two reviewed lines the P4.4 session added:** `tree agents/tests/cv/fixtures/registry_synthetic.json:256` and
+  `:273`: generic process wording in the synthetic fixture, on GitHub since `f1e23b9`. They are the two locations
+  section 10.4 left to it. The reviewed file now has eight lines.
+- **It read the difference between revisions 1 and 2 of the scan tool:** the four rules are as section 10.4 says.
+
+### 11.3 The owner's decision on the two earlier lines
+
+- **The question shown to the owner:** "Accept the two old test lines in local history, or rewrite before pushing?"
+- **The owner's answer:** "Accept them". Given in the P4.4 session on 1 Dec 2026 at about 11:15 (+08); the P4.4
+  session read the clock at 11:15:31.
+
+| | |
+|---|---|
+| What it covers | the two lines of section 10.3 stay in the history, in `40012bf` and `282244e`. The fix forward, `5d53812`, stands. No rewrite |
+| What it does not cover | the push itself. S6 still needs the owner's own approval, which the P4.4 session asks for next |
+
+**What the owner had in front of them** (the P4.4 session's report, its Git section):
+- each line is one fragment, of 9 and of 13 words, of a public posting sentence, with no employer named;
+- a rewrite would change 30 commit ids, from `40012bf` to the head;
+- the P4.4 session recommended accepting.
+
+**Also in that report, as the owner's to accept with the push:** the reports quote the owner's approvals, and those
+quotes state a few non-identifying facts: an availability window, a term end, a credit-bearing status and an
+office-tools level. No name, contact, school, employer, CV statement or metric is in the range.
+
+**The builder's check (read-only, local):** from `40012bf` to `0cc6d79` there are 30 commits, 28 of them from
+`282244e` on.
+
+### 11.4 The pull request text, read again
+
+`docs/v2/56_S6_PULL_REQUEST_BODY.md` is changed in this commit, so that it stays true with the two fragments in the
+history and claims no more than the scans covered:
+
+| Part | As written | Now | Why |
+|---|---|---|---|
+| What this is | "every commit was scanned before it was made" | before the push, the exact range and every file of the final tree were scanned | not every commit was scanned before it was made: reports 54 and 55 record scans run after a run had ended. And the scans of that time did not look for posting text |
+| What it contains | | one more line: the privacy fix `5d53812` | it is part of the range |
+| What it does not contain | "No CV, evidence registry, profile, posting, trace or run folder" | the same list as files: no CV file, profile file or postings file | the history holds two posting fragments, and the reports quote a few facts, so only the files are absent |
+| What it does not contain | "No secret, token or connection string" | "other than synthetic fixtures in tests" | the tests hold synthetic ones |
+| Two things to know (new) | | the two accepted fragments, with no commit named beyond the fix; and the quoted approvals with the kind of facts they state | so that the text hides neither |
+| Checks | two privacy scans | three scans, each with what it looks for; what they found; their limit | the supplementary scan is the one that found the fragments |
+
+- **"What they found" repeats the P4.4 session's results on `0cc6d79`.** It is true at the push only if the scans of
+  the pushed head give the same results; S6-0 exists for that.
+- **The text names no employer other than Stripe,** whose public board the discovery run read.
+
+### 11.5 Status facts
+
+- **The postings,** 1 Dec 2026, 10:53 to 10:55 (+08), one request per posting to the official page or feed:
+
+| Posting | Status |
+|---|---|
+| 5, 6 and 7 | open |
+| 3 | the page returns "not found", twice: likely closed |
+| 1 | could not be verified: its site refused automated access |
+
+- **The application package of 26 Nov is unchanged.** A dated private status note sits beside it.
+- **The owner's external research file** was handled privately by the P4.4 session, read only: all its records are
+  Singapore internships; history and exclusion matches were computed; nothing from it is in git.
+- **The read-only preview of the next supervised run,** on the same eight postings, confirms section 3's prediction:
+  seen 8, no CV made. Five revisions are available and not made; the redraft decision is recorded as used.
+- **The C3 run folder's `cv/` now holds one Finder file** (the builder counted one, by name). So the next run needs
+  helper v4 (section 3).
+
+### 11.6 Where S6 stands, and what changes in the earlier sections
+
+| Section | As written | Now |
+|---|---|---|
+| 3 | the next run's result is a prediction | confirmed by the P4.4 session's read-only preview |
+| 5.1 | 78 commits after the pushed head at `1f86ff6`; 81 in section 10.6 | 82 with this commit |
+| 10.4 | the reviewed file has six lines; the remaining generic lines are the P4.4 session's to add | eight lines; the full run prints `RESULT: CLEAN` |
+| 10.6, point 11 | the owner's decision on the two earlier lines | decided: accepted, no rewrite (section 11.3) |
+| 10.6, point 12 | the private-list scan and the supplementary scan on the new head | done on `0cc6d79`; to be repeated on this commit's head |
+| Report 55, section 31.5 | posting 3 is priority 2 in the package | the package is unchanged; the posting is likely closed |
+
+**What S6 still needs:**
+
+| | What | Who |
+|---|---|---|
+| 13 | The scans of this commit's head: the builder's two scanners, then the private-list scan and the supplementary scan; then the scanned head for S6-0 | both sessions |
+| 14 | The approval of the push, with the quoted facts of section 11.3 as theirs to accept | the owner |
+
+- **The builder's scans of this commit's head** are run right after it is made. Their result is in the notes folder
+  (`p55-ready/`) and in the reply to the P4.4 session; recording it here would need another commit.
+- **Every new commit resets the scanned head.** The builder commits nothing more on this branch before the push
+  without telling the P4.4 session first.
 
 ## Appendix A: the scheduler wrapper, in full
 
