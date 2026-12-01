@@ -1897,3 +1897,95 @@ eligibility and duplicate checks, and the A7 rules.
   owner's directions. Then the review and the owner's single package.
 - **No tuning on the real postings' text:** the rules stay generic.
 - **Still open, unchanged:** requirement (b), the helper ignoring Finder metadata in the seed folder.
+
+## 31. C3 closed: the owner's acceptance, Application Mode, the history remediation and the application package (26 Nov 2026; recorded 1 Dec)
+
+**Recorded from the P4.4 session's messages,** with the builder's own read-only checks where stated. Earlier sections
+stay as written. Positions only; no employer, title or CV text.
+
+### 31.1 The owner's acceptance of the CV content
+
+Pasted in the P4.4 session, received before 21:28 (+08) on 26 Nov 2026; verbatim, with the employer bracketed:
+- "I have reviewed the existing CVs and am satisfied with their overall content, structure, factual accuracy and
+  professional quality. I consider the current CV quality sufficient for internship applications."
+- "Record my acceptance of the existing reviewed CV content. Preserve all approved CV versions and evidence records.
+  Complete any already-approved final calibration work without introducing new optimization cycles. Keep [posting 3]
+  version 2. Do not regenerate existing CVs unless there is a meaningful improvement or factual correction. Stop
+  further CV optimization unless a material issue is identified. I do not want additional calibration rounds, keyword
+  optimization or template redesign."
+
+**This closes the C3 content review,** open since section 27.10.
+- **The CVs in use,** all from `c2_run/20261126T115307Z`: posting 6 v1, posting 3 v2, posting 5 v1, posting 7 v1 and
+  posting 1 v1.
+- **The four follow-up fixes were not taken up.**
+- **Still pending, not approved and not active:** drafts A and B, and the summaries `S-C01` and `S-B01`.
+
+### 31.2 Application Mode and the feature freeze
+
+The owner's words, from the same message:
+- **Preserved:** "Minimum CV generation score of 50. Maximum of 10 CV generations per day. Current relevance scoring
+  weights. Existing eligibility and duplicate checks. Evidence-based CV generation. CV versioning and reuse.
+  Mandatory owner review. Disabled automatic application submission."
+- **The limit on new work:** "Only address material security, privacy, factual accuracy, data integrity or
+  operational reliability issues."
+- **The remaining approved tasks:** "Local Git history privacy remediation. Database-level cumulative daily CV cap.
+  Finder metadata handling. Secure GitHub synchronization preparation. Controlled live discovery. Notification
+  testing preparation. Daily automation readiness. Provide one consolidated go-live readiness report with remaining
+  blockers and exact execution steps. Avoid unnecessary intermediate approval rounds."
+- **The mode:** "Transition from Development Mode to Application Mode."
+- **Still needing separate approvals:** "Do not submit applications, push GitHub, deploy, modify production or
+  activate external email delivery without the required separate approvals."
+
+### 31.3 The history remediation (the P4.4 session, 21:29 +08, owner-approved)
+
+**As relayed:**
+- A scan of all 77 unpushed commits, diffs and messages, found private-looking text only in `91898b5`: 6 lines, the
+  probe phrases of section 30.4.
+- `91898b5` and `9ea55a5` are now **one commit, `cefc258`** (parent `5ad13e0`). Its tree is the former `9ea55a5`'s,
+  and its message notes the remediation. `87663b3` was replayed as **`9516428`**, with the same tree.
+- It used `update-ref` with an old-value guard, and the working tree stayed clean.
+- The superseded export folder `build/p52-item4/91898b5` (git-ignored) was deleted.
+- A second scan of everything reachable from the branch found 0 sensitive lines.
+- `91898b5` survives only in the local reflog. It was never pushed, and no branch contains it. A full purge is
+  repository-wide and was not done; it is an optional owner step (report 56, section 5.5).
+
+**The builder's read-only checks:**
+- the trees are equal: `cefc258` and the former `9ea55a5`; `9516428` and the former `87663b3`;
+- the parents are as stated, and no branch contains `91898b5`;
+- the probe phrases appear 0 times in the diffs and messages of the unpushed range;
+- the export folder `9ea55a5` equals `cefc258`'s exported paths, file for file.
+
+**How to read earlier sections:** where section 30 names `91898b5` or `9ea55a5`, the commit is now `cefc258`; where
+it names `87663b3`, it is `9516428`. The export folder keeps the name `9ea55a5`; `7f40ab8` now supersedes it.
+
+**The builder's lesson:** a reviewer's probe phrases are never copied into tests, comments or commit messages.
+Synthetic wording and different figures are used from the start.
+
+### 31.4 The five postings confirmed open (the P4.4 session, 21:30 +08)
+
+- Read from the official job feeds and pages, 2 s apart; nothing about the candidate was sent.
+- **Postings 1, 6 and 7:** the job feed says posted and open to applications, with no end date.
+- **Postings 5 and 3:** the page is live with an apply control and no closed notice.
+- **No posting states an application deadline.**
+
+### 31.5 The application package (the P4.4 session, private)
+
+- **Where:** `private/internpilot2/applications/2026-11-26/`, mode 700, git-ignored.
+- **What:** five priority folders, each holding the latest reviewed CV as a PDF and a DOCX copy. The 10 files each
+  have the SHA-256 of their original in the C3 run folder. Plus a README, a manifest and checksums.
+- **The original run folders are untouched:** copies only.
+- **Nothing is marked submitted.** A submission is recorded in the history only when the owner confirms it.
+
+| Priority | Posting | Status | Score | Before applying |
+|---|---|---|---|---|
+| 1 | 6 | ready | 92.2 | |
+| 2 | 3 (v2) | ready | 86.6 | confirm the work rights |
+| 3 | 5 | ready | 84.0 | confirm the intake dates |
+| 4 | 7 | ready | 79.0 | |
+| 5 | 1 | open, but confirm the duration first | 71.2 | 16 to 24 weeks against the six-month requirement, kept open |
+
+### 31.6 The readiness tasks
+
+The builder's part of the remaining approved tasks is report 56: helper v4 for Finder metadata, proposal 010 for the
+daily CV cap in the database, the GitHub synchronization package, the controlled discovery blocks, the notification
+test plan and the daily scheduler entry. Nothing in it ran on a live system.

@@ -325,7 +325,7 @@ section 3).
     roles (code).
   - The proposed order is 3 and 4, then 1, 2 and 5. Any code change needs a new export, new pins and a review.
   - Nothing changed: no code, weights, profile, registry or evidence.
-- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 30). The owner approved the five
+- **C3 improvements implemented, 26 Nov 2026** (report 55, sections 12 to 31). The owner approved the five
   improvements and a revised CV policy (before 17:35).
   - Seven local code commits, `cd0d072` to `692938d` (the sixth a fix the rehearsal found; the seventh the owner's
     reused / revised / new classification, `cv_action`):
@@ -423,6 +423,22 @@ section 3).
   - Relevance scores, thresholds, eligibility and the A7 rules unchanged. The worker suite: 1,366 passed, 35 skipped, 0
     failed. The frozen export `9ea55a5` (`52c1756f…`, 89 files) supersedes `db22529`.
   - Next: the P4.4 session re-runs the real preview, then the review and the owner's package.
+- **C3 closed; Application Mode, 26 Nov 2026** (report 55, section 31). The owner accepted the reviewed CV content
+  (before 21:28) and moved the project to Application Mode under a feature freeze.
+  - The CVs in use: posting 6 v1, posting 3 v2, and postings 5, 7 and 1 v1. No CV is regenerated without a meaningful
+    improvement or a factual correction. The pending drafts and summaries stay pending.
+  - The local history was remediated by the P4.4 session: the two calibration commits are one, `cefc258`; the docs
+    commit is `9516428`. Nothing sensitive is reachable from the branch.
+  - The five postings were confirmed open, and the application package is ready privately. Nothing is submitted.
+- **Go-live readiness: the builder's package, 1 Dec 2026** (report 56). Six tasks, each with status, blockers and
+  exact steps. Nothing ran on a live system; nothing is installed.
+  - (a) Helper v4 ignores Finder metadata in the seed folder: done, rehearsed.
+  - (b) The daily CV cap in the database: proposal 010 and the run's database mode, built and tested locally, applied
+    nowhere. Applying it needs its own live gate and a decision (report 56, sections 4.4 and 4.5).
+  - (c) GitHub synchronization (S6): scans, the pull request text and the push blocks prepared.
+  - (d) Controlled live discovery: discovery helper v2 with the profile pinned, and the blocks.
+  - (e) Notification testing: the dry-run outbox checked; a real test email is blocked by E1 and E2.
+  - (f) Daily automation (A1): scheduler wrapper v1 and the launchd entry, prepared, not installed.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -475,6 +491,7 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 1. S2: the identity on the unpushed commits: **decided, keep** ("Keep it", 25 Nov 2026).
 2. S3 and S4: **done** (25 Nov 2026): the branch pushed, draft pull request #1, merged as merge commit `8cf8985`,
    every SHA kept. The record commits after `44fc212`: their own scanned push and pull request, a separate decision.
+   **S6 prepared** (1 Dec 2026, report 56, section 5): the scans, the pull request text and the push blocks.
 3. D1 and D2: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off on the
    live project (report 48, section 10); the Site URL and the one redirect URL (report 48, section 11).
 4. D3 and D4: the hosting project, then the preview and production. Approach B **decided** (26 Nov 2026,
@@ -483,7 +500,7 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    sign-in.
 5. V1 and V2: the first board, then one supervised read-only run. Prepared and reviewed (report 51, section 17).
    **V1 decided: `stripe`; V2 approved and done** (26 Nov 2026, report 51, sections 18 and 19): `COMPLETED`, as
-   expected.
+   expected. A further controlled run is **prepared** (report 56, section 6), with the profile pinned.
 6. C1 and C2: the screening profile, then one supervised daily run. Prepared and reviewed (report 52, section 17).
    **C1 done** (26 Nov 2026, section 18: confirmed as shown). The owner chose CVs: **T1 done; T2 done** (report 53,
    sections 17 and 22); **C2 v2 prepared, reviewed (correct) and accepted by the owner** (report 54, sections 17
@@ -498,14 +515,17 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
    previewed** (section 27): `COMPLETED`, 4 CVs (new 3, revised 1, reused 1), each passing 19 of 19 checks; **the
    owner's independent review: the CVs for postings 5, 6 and 7 are identical in text; an analysis and minimum changes
    proposed** (section 28); **career positioning and the revised A7 approved and implemented locally** (section 29),
-   **calibrated after the P4.4 review** (section 30, export `9ea55a5`). Next: the real five-posting preview again, the
-   review and the owner's package; the CV content review; posting 1's duration before any application. Before the
-   next cycle: the helper ignores Finder metadata in the seed folder (option (b)).
+   **calibrated after the P4.4 review** (section 30, export `9ea55a5`). **C3 closed** (section 31): the owner accepted
+   the reviewed CV content on 26 Nov; Application Mode, under a feature freeze; the application package is ready
+   privately. Posting 1's duration stays open before any application. **Helper v4** ignores Finder metadata in the
+   seed folder (report 56, section 3); the next supervised run's blocks are prepared.
 7. R1: the browser check of the review pages.
-8. E1 to E4: the email provider, the sender's development, the secret, one message.
+8. E1 to E4: the email provider, the sender's development, the secret, one message. The dry-run outbox is checked
+   (report 56, section 7); **E1 and E2 block any real test email.**
 9. A2 to A4: the supervised runs, then the scheduler entry and its stop switch. A requirement before live
    automation (report 55, section 25.4): enforce the 10-per-day CV cap in the database across every path that makes
-   CVs, not only in a run's state file.
+   CVs, not only in a run's state file. **Proposal 010 is built and tested locally, applied nowhere** (report 56,
+   section 4). **A1 prepared** (report 56, section 8): the scheduler wrapper and the launchd entry, not installed.
 10. Separately, at any time: GitHub's default branch, the old branches, `main`, the P0 base commits, the env files'
     modes (644), the backups' retention, and the three GitHub apps' access to all repositories (report 45,
     section 8).
