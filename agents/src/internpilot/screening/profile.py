@@ -58,6 +58,8 @@ class ScreeningProfile(BaseModel):
     not_held_skills: tuple[str, ...] = ()
     remote_ok: bool = False
     school_approval: Literal["owner_reported", "documented", "unknown"] = "unknown"
+    # the owner's internship counts as credit-bearing: an owner statement or a document, recorded with its provenance
+    credit_bearing: Literal["owner_confirmed", "documented", "unknown"] = "unknown"
     track_weights: dict[str, float]
     default_track_weight: float = Field(default=0.4, ge=0, le=1)
     industries: dict[str, tuple[str, ...]] = Field(default_factory=dict)
@@ -84,8 +86,11 @@ class ScreeningProfile(BaseModel):
         return self
 
     def sha256(self) -> str:
-        skip = {"experience_years"} if self.experience_years is None else None     # older profiles keep their fingerprint
-        body = json.dumps(self.model_dump(mode="json", exclude=skip), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        # optional fields left at their default are not part of the fingerprint, so older profiles keep theirs
+        skip = ({"experience_years"} if self.experience_years is None else set()) | (
+            {"credit_bearing"} if self.credit_bearing == "unknown" else set())
+        body = json.dumps(self.model_dump(mode="json", exclude=skip or None), sort_keys=True, ensure_ascii=False,
+                          separators=(",", ":"))
         return hashlib.sha256(body.encode()).hexdigest()
 
     def constraints(self) -> CandidateConstraints:
@@ -97,7 +102,7 @@ class ScreeningProfile(BaseModel):
             degree_level=self.degree_level, degrees_held=frozenset(self.degrees_held), expected_graduation=grad,
             verified_languages=normalise_languages(self.verified_languages), verified_skills=frozenset(self.verified_skills),
             skill_levels=dict(self.skill_levels), not_held_skills=frozenset(self.not_held_skills), remote_ok=self.remote_ok,
-            school_approval=self.school_approval,
+            school_approval=self.school_approval, credit_bearing=self.credit_bearing,
             internship_programmes=tuple(Programme(p.employer, p.title_contains, p.source_url, p.source_quote)
                                         for p in self.internship_programmes),
             experience_years=self.experience_years)

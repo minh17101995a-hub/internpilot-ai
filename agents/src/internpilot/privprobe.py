@@ -418,6 +418,11 @@ def target_008(role: str, conn: Any, schema: str = "public") -> dict[str, Any]:
     return _target(privileges.TARGET_008, role, conn, schema)
 
 
+def target_010(role: str, conn: Any, schema: str = "public") -> dict[str, Any]:
+    """The 009 + 007 + 008 matrix plus proposal 010's two functions for service_role (privileges.TARGET_010)."""
+    return _target(privileges.TARGET_010, role, conn, schema)
+
+
 def _target(t: dict[str, Any], role: str, conn: Any, schema: str) -> dict[str, Any]:
     trig = {sig for sig, _, tr in functions(conn, schema) if tr}
     kinds = dict(relations(conn, schema))

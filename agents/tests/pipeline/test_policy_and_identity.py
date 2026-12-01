@@ -19,10 +19,13 @@ def c(key: str, score: float | None, elig: str = "eligible", jd: bool = True, **
     return Candidate(key=key, score=score, eligibility=elig, jd_verified=jd, **kw)  # type: ignore[arg-type]
 
 
-def test_thresholds() -> None:
-    assert (decide(c("a", 80)).state, decide(c("a", 80)).auto_tailor) == (State.SHORTLISTED, True)
-    assert (decide(c("a", 79.9)).state, decide(c("a", 79.9)).auto_tailor) == (State.SHORTLISTED, False)
-    assert decide(c("a", 65)).state == State.SHORTLISTED and decide(c("a", 64.9)).state == State.ARCHIVED
+def test_thresholds_follow_the_owner_bands_of_26_november() -> None:
+    # 80+ high, 65-79.9 medium, 50-64.9 exploratory: all CV; below 50 archive (report 55)
+    for score, band in ((80, "high"), (79.9, "medium"), (65, "medium"), (64.9, "exploratory"), (50, "exploratory")):
+        d = decide(c("a", score))
+        assert (d.state, d.auto_tailor, d.band) == (State.SHORTLISTED, True, band), score
+    d = decide(c("a", 49.9))
+    assert (d.state, d.auto_tailor, d.band) == (State.ARCHIVED, False, "archive")
 
 
 def test_mandatory_conflict_overrides_any_score() -> None:
@@ -45,21 +48,25 @@ def test_unverified_jd_closed_and_duplicate_come_first() -> None:
     assert not any(decide(x).auto_tailor for x in (c("a", 95, jd=False), c("a", 95, duplicate_of="x"), c("a", 95, closed=True)))
 
 
-def test_cv_cap_per_run_is_three_and_deterministic() -> None:
+def test_cv_cap_is_deterministic_and_highest_scores_go_first() -> None:
     cands = [c(k, s, first_seen=f) for k, s, f in (("e", 81, "2"), ("a", 95, "1"), ("b", 90, "1"), ("d", 81, "1"), ("c", 88, "1"), ("f", 70, "1"))]
-    out = {d.key: d for d in plan_run(cands)}
+    three = Policy(max_cv_packages_per_run=3)
+    out = {d.key: d for d in plan_run(cands, three)}
     assert [k for k, d in out.items() if d.auto_tailor] == ["a", "b", "c"]
     assert out["d"].state == State.SHORTLISTED and "cap of 3" in out["d"].reasons[-1] and not out["f"].auto_tailor
-    assert [d.key for d in plan_run(cands)] == [x.key for x in cands]
-    assert sum(d.auto_tailor for d in plan_run(cands, already_tailored_this_run=2)) == 1
+    assert [d.key for d in plan_run(cands, three)] == [x.key for x in cands]
+    assert sum(d.auto_tailor for d in plan_run(cands, three, already_tailored_this_run=2)) == 1
     assert sum(d.auto_tailor for d in plan_run(cands, Policy(max_cv_packages_per_run=0))) == 0
+    assert Policy().max_cv_packages_per_run == 10 and sum(d.auto_tailor for d in plan_run(cands)) == 6
 
 
 def test_retries_are_bounded_and_policy_is_validated() -> None:
     assert [may_retry("jd_read", n) for n in range(4)] == [True, True, True, False]
     assert [may_retry("document", n) for n in range(3)] == [True, True, False]
     with pytest.raises(ValueError):
-        Policy(auto_tailor_min=60, review_min=65)
+        Policy(high_min=60, medium_min=65)
+    with pytest.raises(ValueError):
+        Policy(exploratory_min=70, medium_min=65)
 
 
 def test_canonical_url_and_ats_identity() -> None:

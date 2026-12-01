@@ -83,7 +83,12 @@ def test_compaction_shortens_the_least_relevant_role_first(registry: EvidenceReg
     p0 = plan_cv(registry, t)
     counts = [sum(len(v) for v in plan_cv(registry, t, lvl).layouts.values()) for lvl in range(p0.max_compact_level + 1)]
     assert counts == sorted(counts, reverse=True) and counts[0] > counts[-1] and p0.max_compact_level == 3
-    assert plan_cv(registry, t, 1).layouts["R2"] == ("M1", "M2") and plan_cv(registry, t, 1).layouts["R1"] == p0.layouts["R1"]
+    # level 1 switches the least relevant role or project that has a shorter layout, and nothing else
+    shorter = [o for o in registry.owner_keys() if len({len(a) for a in registry.layouts[o]}) > 1]
+    least = min(shorter, key=lambda o: (p0.owner_relevance[o], -registry.owner_keys().index(o)))
+    p1 = plan_cv(registry, t, 1)
+    assert len(p1.layouts[least]) < len(p0.layouts[least])
+    assert all(p1.layouts[o] == p0.layouts[o] for o in registry.owner_keys() if o != least)
     with pytest.raises(ValueError, match="compact_level"):
         plan_cv(registry, t, p0.max_compact_level + 1)
     for lvl in range(p0.max_compact_level + 1):  # every level still states every achievement exactly once

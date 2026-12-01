@@ -83,7 +83,15 @@
    "cli_statements_sha256": "26b4ad807e05f7f4a34308165f2ea8b937d882b2a236fcd9267f83b4cd2796c8"
   }
  ],
- "planned": [],
+ "planned": [
+  {
+   "id": "010",
+   "name": "010_daily_cv_cap",
+   "source": "db/proposals/010_daily_cv_cap.proposed.sql",
+   "sha256": "477ce1a3739948f0819fa333dfe11649af33c40dcb1e3541f270eeb2e2514bdf",
+   "status": "proposed on 1 Dec 2026 (docs/v2/56, section 4): the daily CV cap in the database; tested on the local throwaway database only; not approved, not applied anywhere; applying it needs its own live gate, after 008"
+  }
+ ],
  "reverts": [
   {
    "id": "009_rollback",
@@ -108,6 +116,14 @@
    "sha256": "f1dfd94c92ff17cb5e145ec84cf93f59e02b6f0b761626332855b03d8aa9b450",
    "reverts": "008",
    "status": "only if 008 must be undone where it was applied: pushed as a new migration with a later version (roll forward); rows already marked failed stay failed"
+  },
+  {
+   "id": "010_rollback",
+   "name": "010_rollback",
+   "source": "db/proposals/010_rollback.proposed.sql",
+   "sha256": "538d1a58b2d9bf3388f75265a30ab4d6f424336dc83450c83ef6d9468ae782ef",
+   "reverts": "010",
+   "status": "only if 010 must be undone where it was applied: pushed as a new migration with a later version (roll forward)"
   }
  ]
 }

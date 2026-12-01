@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from internpilot.screening.language import language_gate
 from internpilot.pipeline.run import _title_part
+from internpilot.screening.language import language_gate
 from internpilot.screening.profile import InternshipProgramme, ScreeningProfile
 from internpilot.screening.relevance import CandidateEvidence, EvidenceItem, score_relevance
 from internpilot.screening.requirements import (
@@ -110,7 +110,7 @@ def test_company_boilerplate_is_neither_a_requirement_nor_a_work_theme() -> None
             "Responsibilities\n- Prepare weekly KPI reports for the growth team.\n"
             "Why Acme\n- Remote-first, work-from-home arrangement.\n- Competitive salary.")
     sections = [(s.text[:24], s.section) for s in iter_statements(text, "Acme")]
-    assert all(sec == "about" for t, sec in sections if "Prepare" not in t) and ("- Prepare weekly KPI rep", "responsibility") in sections
+    assert all(sec == "about" for t, sec in sections if "Prepare" not in t) and ("Prepare weekly KPI repor", "responsibility") in sections   # list markers are stripped (report 55)
     assert technical_needs("Intern", text, C, "Acme") == ()                       # Python in the blurb is not asked for
     ev = CandidateEvidence((EvidenceItem("S1", "Built weekly KPI dashboards", ("kpi",)),), {"general": 0.5})
     themes = [d["theme"] for d in score_relevance(employer="Acme", title="Intern", description=text, evidence=ev).dimensions[0].details]

@@ -1,5 +1,5 @@
-"""The daily run: discovered postings in, reviewed-by-rule decisions, at most three QA-checked CV packages and owner
-notifications out. Nothing here applies to a job, opens an employer form or sends a real email.
+"""The daily run: discovered postings in, reviewed-by-rule decisions, QA-checked CV packages (at most the policy's
+per-run cap, ten by default) and owner notifications out. Nothing here applies to a job, opens an employer form or sends a real email.
 
     discover -> identity and snapshot -> duplicate check -> JD verification -> screening -> policy -> CV and QA
     -> notifications -> run report
@@ -21,10 +21,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from internpilot.cv.package import tailor_cv
+from internpilot.cv.package import cv_content_sha256, tailor_cv
+from internpilot.cv.positioning import Positioning, positioning_for
 from internpilot.cv.registry import EvidenceRegistry
 from internpilot.cv.render import RenderError, tools_ready
 from internpilot.cv.tailor import JobTarget
+from internpilot.cv.versions import PreviousCv, cv_action
 from internpilot.history.manifest import HistoryIndex, HistoryMatch
 from internpilot.notify.messages import (
     CvReadyInput,
@@ -35,6 +37,7 @@ from internpilot.notify.messages import (
     digest_message,
 )
 from internpilot.notify.outbox import InMemoryOutbox, Sender, deliver
+from internpilot.pipeline.cap import CapUnavailable, DailyCap
 from internpilot.pipeline.identity import Snapshot, detect_change, job_identity
 from internpilot.pipeline.policy import (
     DEFAULT_POLICY,
@@ -44,6 +47,7 @@ from internpilot.pipeline.policy import (
     may_retry,
     plan_run,
 )
+from internpilot.pipeline.resolutions import Resolution, ResolutionSet
 from internpilot.pipeline.state import AuditEvent, State, TransitionError, record_event, transition
 from internpilot.screening.decision import Posting, Screening, screen
 from internpilot.screening.profile import ScreeningProfile
@@ -101,6 +105,10 @@ class Opportunity:
     cv_family: str | None = None              # what the CV planner needs, recorded at evaluation time
     cv_terms: dict[str, float] = field(default_factory=dict)
     jd_sha256: str | None = None
+    blocking_checks: list[str] = field(default_factory=list)   # check ids that held the role at its last evaluation
+    owner_decisions: list[str] = field(default_factory=list)   # owner resolution ids this run has handled for the role
+    # the career family and JD-specific tags decided from the verified JD (report 55, section 29); None in older states
+    cv_positioning: dict[str, Any] | None = None
 
 
 class Store:
@@ -161,9 +169,15 @@ class RunReport:
     evaluated: int = 0
     by_state: dict[str, int] = field(default_factory=dict)
     auto_tailor_planned: int = 0
+    cv_bands: dict[str, int] = field(default_factory=dict)       # planned CVs by priority band (high, medium, exploratory)
     packages: list[dict[str, Any]] = field(default_factory=list)
     notifications: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    resolutions_applied: list[str] = field(default_factory=list)      # owner resolutions that settled checks this run
+    owner_decisions: list[dict[str, Any]] = field(default_factory=list)   # reject / redraft decisions and their outcome
+    # reuse / revise / new (report 55): counts, and per posting the action and its reasons (private: it names job keys)
+    cv_actions: dict[str, int] = field(default_factory=dict)
+    cv_action_details: list[dict[str, Any]] = field(default_factory=list)
     events_added: int = 0
     safeguards: dict[str, Any] = field(default_factory=lambda: {
         "applications_submitted": 0, "employer_forms_opened": 0, "employer_messages_sent": 0, "real_emails_sent": 0})
@@ -198,6 +212,60 @@ def _earlier(match: HistoryMatch | None) -> str:
 
 def _sha(*parts: str) -> str:
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
+
+
+def _tool_terms(needs: tuple[Any, ...]) -> dict[str, float]:
+    """Tools the posting asks for (mandatory or expected) that are on the verified record, as tags for the CV planner.
+    They let it prefer an approved skills block that shows such a tool (report 55, finding 2); no content is created."""
+    return dict(sorted({f"tool:{n.skill}": 1.0 for n in needs if n.met and n.strength in ("mandatory", "expected")}.items()))
+
+
+def _count(report: RunReport, action: str) -> None:
+    report.cv_actions[action] = report.cv_actions.get(action, 0) + 1
+
+
+def _previous(opp: Opportunity, cv_dir: Path) -> tuple[PreviousCv, ...]:
+    """The posting's earlier versions, with each version's private record when it is in this run's folder (read only)."""
+    folder = cv_dir / _stub(opp.employer, _title_part(opp.employer, opp.title))
+    out = []
+    for v in opp.resume_versions:
+        record = None
+        path = folder / str(v.get("record") or "")
+        if v.get("record") and path.is_file():
+            record = json.loads(path.read_text(encoding="utf-8"))
+        out.append(PreviousCv(int(v["version"]), str(v.get("qa_status")), v.get("content_sha256"), record))
+    return tuple(out)
+
+
+def _positioning(opp: Opportunity) -> Positioning | None:
+    """The recorded positioning, or None (an older state): the planner then falls back to the role family."""
+    try:
+        return Positioning.from_dict(opp.cv_positioning) if opp.cv_positioning else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _positioning_of(posting: Posting, s: Screening) -> Positioning:
+    return positioning_for(posting.title, posting.description, employer=posting.employer, family=s.relevance.family,
+                           industry=s.relevance.industry)
+
+
+def _target(opp: Opportunity) -> JobTarget:
+    return JobTarget(job_key=opp.key, employer=opp.employer, title=opp.title, family=opp.cv_family or "general",
+                     terms=dict(opp.cv_terms), jd_snapshot_sha256=opp.jd_sha256 or "", positioning=_positioning(opp))
+
+
+def _apply_reject(run: _Run, opp: Opportunity, entries: tuple[Resolution, ...]) -> bool:
+    """The owner's rejection of this posting (exact JD snapshot), applied once. True when the posting is now rejected."""
+    for e in entries:
+        if e.id in opp.owner_decisions:
+            continue
+        opp.owner_decisions.append(e.id)
+        if run.owner_move(opp, State.REJECTED_BY_OWNER, {"reason": e.reason, "owner_decision": e.id}):
+            run.report.owner_decisions.append({"id": e.id, "kind": "reject", "outcome": "applied"})
+            return True
+        run.report.owner_decisions.append({"id": e.id, "kind": "reject", "outcome": f"not applicable in state {opp.state}"})
+    return False
 
 
 def _write_package_record(pkg: Any, opp: Opportunity, now: datetime) -> str | None:
@@ -277,6 +345,18 @@ class _Run:
         opp.state = target.value
         return True
 
+    def owner_move(self, opp: Opportunity, target: State, payload: dict[str, Any]) -> bool:
+        """Apply one state change the owner decided (from the owner-resolutions file), with the owner as the actor."""
+        try:
+            ev = transition(opp.key, State(opp.state), target, "owner", payload, self.now,
+                            hard_ineligible=opp.hard_conflict, seen_keys=self.store.seen_keys)
+        except TransitionError as e:
+            self.report.warnings.append(f"{opp.key}: owner decision to {target.value} refused ({e.code})")
+            return False
+        self.report.events_added += self.store.append(ev)
+        opp.state = target.value
+        return True
+
     def note(self, opp: Opportunity, event_type: str, payload: dict[str, Any]) -> None:
         self.report.events_added += self.store.append(record_event(opp.key, event_type, State(opp.state), "system", payload, self.now))
 
@@ -284,8 +364,12 @@ class _Run:
 def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, registry: EvidenceRegistry, store: Store,
               now: datetime, local_date: str, cv_dir: Path, sender: Sender, owner_ref: str, app_base_url: str,
               history: HistoryIndex | None = None, policy: Policy = DEFAULT_POLICY, mode: Mode = "dry_run",
-              tailor: bool = True) -> RunReport:
-    """One run. `now` and `local_date` are passed in, never read from the clock, so a run can be reproduced."""
+              tailor: bool = True, resolutions: ResolutionSet | None = None, cap: DailyCap | None = None) -> RunReport:
+    """One run. `now` and `local_date` are passed in, never read from the clock, so a run can be reproduced.
+    `resolutions` are the owner's recorded decisions (report 55, finding 5); each applies only to its posting's exact
+    JD snapshot. `cap` is database mode for the daily CV cap (proposal 010): the run plans against the larger of the
+    state file's and the database's count for the day, reserves a slot before each CV, and makes no CV at all when the
+    database cannot be reached (fail closed). Without it the state file's count is the cap, as before."""
     if now.tzinfo is None:
         raise ValueError("pass a timezone-aware time")
     if mode != "dry_run":
@@ -299,6 +383,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
     fresh: set[str] = set()
 
     in_this_run: set[str] = set()
+    with_cv: dict[str, tuple[Resolution | None, Posting]] = {}     # CVs waiting for review, in this run's input
     for p in postings:
         report.seen += 1
         try:
@@ -350,11 +435,21 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
             continue
         if state in (State.DUPLICATE, State.REJECTED_BY_OWNER, State.SUBMITTED_USER_CONFIRMED):
             continue  # owner decisions and submissions are never reopened by the system
-        inputs = _sha(snap.content_sha256, profile_sha, registry_sha)
+        if resolutions is not None and _apply_reject(run, opp, resolutions.matching(key, desc_sha, "reject")):
+            continue
+        mine = resolutions.for_key(key) if resolutions is not None else ()
+        inputs = _sha(snap.content_sha256, profile_sha, registry_sha, *([resolutions.sha_for_key(key)] if mine and resolutions else []))
+        posting = Posting(key=key, employer=p.employer, title=p.title, description=desc, location=p.location,
+                          location_signal=p.location_signal, internship_type=p.internship_type, status="open",
+                          jd_verified=True, jd_snapshot_sha256=desc_sha, source_url=ident.url, first_seen=opp.first_seen)
         if state in _AFTER_CV:
             if change.kind == "changed" and "description" in change.fields:
                 opp.jd_changed_since_cv = True
                 run.note(opp, "jd_rechecked", {"changed_fields": list(change.fields), "snapshot_sha256": desc_sha})
+            elif desc_sha is not None and desc_sha == opp.jd_sha256 \
+                    and state in (State.READY_FOR_OWNER_REVIEW, State.OWNER_REVIEWED) and opp.resume_versions:
+                asks = resolutions.matching(key, desc_sha, "redraft_cv") if resolutions is not None else ()
+                with_cv[key] = (next((e for e in asks if e.id not in opp.owner_decisions), None), posting)
             continue
         unrouted = (State.DISCOVERED, State.SOURCE_LIMITED, State.JD_VERIFIED, State.EVALUATED)
         if opp.inputs_sha256 == inputs and state not in unrouted:
@@ -377,10 +472,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
                 continue
         elif desc is None:
             continue  # keep the last evaluation; an unreadable re-check never upgrades or downgrades a role
-        posting = Posting(key=key, employer=p.employer, title=p.title, description=desc, location=p.location,
-                          location_signal=p.location_signal, internship_type=p.internship_type, status="open",
-                          jd_verified=True, jd_snapshot_sha256=desc_sha, source_url=ident.url, first_seen=opp.first_seen)
-        s = screen(posting, profile, evidence, now)
+        s = screen(posting, profile, evidence, now, resolutions.matching(key, desc_sha, "resolve") if resolutions else ())
         # a role left at EVALUATED by an interrupted run is routed again without a second transition
         if State(opp.state) != State.EVALUATED and not run.move(
                 opp, State.EVALUATED, {"evaluation_sha256": s.sha256(), "snapshot_sha256": desc_sha}):
@@ -391,9 +483,12 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         opp.inputs_sha256, opp.evaluation_sha256 = inputs, s.sha256()
         opp.score, opp.eligibility, opp.hard_conflict = s.relevance.score, s.eligibility, bool(s.hard_conflicts)
         opp.conditions = [*s.blocking, *s.conditions]
+        opp.blocking_checks = [c.id for c in s.checks if c.outcome == "unknown" and c.blocking]
+        report.resolutions_applied += [r for r in s.resolutions_applied if r not in report.resolutions_applied]
         opp.fit = s.relevance.fit_summary()
         opp.cv_family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
-        opp.cv_terms, opp.jd_sha256 = terms_for_cv(s.relevance), s.jd_snapshot_sha256
+        opp.cv_terms, opp.jd_sha256 = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}, s.jd_snapshot_sha256
+        opp.cv_positioning = _positioning_of(posting, s).as_dict()
 
     # ---- policy -----------------------------------------------------------------------------------------------
     cands: list[Candidate] = []
@@ -422,8 +517,47 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
             continue
         carry.append(k)
         cands.append(Candidate(key=k, score=o.score, eligibility="eligible", jd_verified=True, first_seen=o.first_seen))
+    # CVs waiting for review: reuse or revise (cv_action). Re-drafting a CV under review is an owner override, so a
+    # revision is made only on the owner's redraft_cv decision; an unchanged CV is reused and never made again
+    redraft: dict[str, tuple[Resolution, tuple[str, ...]]] = {}
+    for k, (ask, posting) in sorted(with_cv.items()):
+        o, why = store.opportunities[k], ""
+        s = screen(posting, profile, evidence, now, resolutions.matching(k, posting.jd_snapshot_sha256, "resolve") if resolutions else ())
+        family = s.relevance.family if s.relevance.family in SCREEN_FAMILIES else "general"
+        terms = {**terms_for_cv(s.relevance), **_tool_terms(s.needs)}
+        pos = _positioning_of(posting, s)
+        act = cv_action(registry, replace(_target(o), family=family, terms=terms, positioning=pos), _previous(o, cv_dir))
+        report.cv_action_details.append({"key": k, "career": pos.career, **act.as_dict()})
+        cand = s.to_candidate()
+        if act.action == "reuse":
+            _count(report, "reused")
+            why = "not applied: the CV is reused (its content would not change)"
+        elif ask is None:
+            _count(report, "revision_available")
+            continue
+        elif cand.eligibility != "eligible" or decide(cand, policy).band in (None, "archive"):
+            _count(report, "revision_available")
+            why = "not applied: the posting now has open points or scores below the CV floor"
+        if why:
+            if ask is not None:
+                o.owner_decisions.append(ask.id)
+                report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv", "outcome": why})
+            continue
+        assert ask is not None
+        o.cv_family, o.cv_terms, o.cv_positioning = family, terms, pos.as_dict()
+        redraft[k] = (ask, act.reasons)
+        cands.append(replace(cand, first_seen=o.first_seen))
     wanted = {c.key for c in cands if decide(c, policy).auto_tailor}
-    decisions = {d.key: d for d in plan_run(cands, policy, already_tailored_this_run=store.cv_made_on.get(local_date, 0))}
+    already = store.cv_made_on.get(local_date, 0)
+    cap_closed = ""                 # database mode, and the database cap could not be read: no CV this run
+    if cap is not None:
+        try:
+            already = max(already, cap.today()[1])
+        except CapUnavailable as e:
+            cap_closed = str(e)
+            already = policy.max_cv_packages_per_run
+            report.warnings.append(f"{cap_closed}; no CV is made in this run (fail closed)")
+    decisions = {d.key: d for d in plan_run(cands, policy, already_tailored_this_run=already)}
     to_tailor: list[str] = []
     for key in sorted(screened):
         opp, s, d = store.opportunities[key], screened[key], decisions[key]
@@ -447,7 +581,17 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
         opp.reasons = list(d.reasons)
         if d.auto_tailor:
             to_tailor.append(key)
+    for key in redraft:
+        if decisions[key].auto_tailor:
+            to_tailor.append(key)
+        else:   # capped: the owner's request stays open for a later run
+            _count(report, "revision_available")
+            report.owner_decisions.append({"id": redraft[key][0].id, "kind": "redraft_cv", "outcome": "waiting: the CV cap was reached"})
     report.auto_tailor_planned = len(to_tailor)
+    for key in to_tailor:
+        band = decisions[key].band or "unbanded"
+        report.cv_bands[band] = report.cv_bands.get(band, 0) + 1
+    report.cv_bands = dict(sorted(report.cv_bands.items()))
 
     # ---- CV packages (QA decides whether the owner is told) -----------------------------------------------
     ready: list[tuple[Opportunity, dict[str, Any]]] = []
@@ -462,10 +606,21 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
                 opp.auto_tailor_pending = False
                 report.warnings.append(f"{key}: document attempts used up; waiting for you")
                 continue
-            opp.document_attempts += 1
             version = len(opp.resume_versions) + 1
-            target = JobTarget(job_key=key, employer=opp.employer, title=opp.title, family=opp.cv_family or "general",
-                               terms=dict(opp.cv_terms), jd_snapshot_sha256=opp.jd_sha256 or "")
+            if cap is not None and not cap_closed:
+                try:
+                    slot = cap.reserve(key, version)
+                except CapUnavailable as e:
+                    cap_closed = str(e)
+                    report.warnings.append(f"{cap_closed}; no further CV is made in this run (fail closed)")
+                    break
+                if not slot.reserved:
+                    report.warnings.append(f"the daily CV cap of {slot.cap} in the database is reached for {slot.local_date}; "
+                                           "the remaining CVs wait for a later day")
+                    break
+            opp.document_attempts += 1
+            target = _target(opp)
+            content = cv_content_sha256(registry, target)
             short = _title_part(opp.employer, opp.title)
             stub = _stub(registry.header.name.title(), opp.employer, short)
             try:
@@ -482,9 +637,19 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
                      "cv_sha256": pkg.cv_sha256,
                      "docx_sha256": pkg.docx_sha256, "qa_status": pkg.qa.status, "qa_report_sha256": pkg.qa.sha256(),
                      "template_id": pkg.template_id, "registry_sha256": pkg.registry_sha256,
-                     "jd_snapshot_sha256": pkg.jd_snapshot_sha256, "created_at": pkg.created_at}
+                     "jd_snapshot_sha256": pkg.jd_snapshot_sha256, "created_at": pkg.created_at, "content_sha256": content}
             opp.resume_versions.append(entry)
-            run.move(opp, State.CV_DRAFTED, {"resume_version": version})
+            if key in redraft:      # the owner asked for this version: the owner override of a CV waiting for review
+                ask, why_new = redraft[key]
+                entry["revision_reasons"] = list(why_new)
+                run.owner_move(opp, State.CV_DRAFTED, {"resume_version": version, "reason": ask.reason, "owner_decision": ask.id})
+                opp.owner_decisions.append(ask.id)
+                report.owner_decisions.append({"id": ask.id, "kind": "redraft_cv",
+                                               "outcome": f"version {version} made ({', '.join(why_new)})"})
+                _count(report, "revised")
+            else:
+                run.move(opp, State.CV_DRAFTED, {"resume_version": version})
+                _count(report, "new")
             if pkg.notify_allowed:
                 run.move(opp, State.QA_PASSED, {"resume_version": version, "cv_sha256": pkg.cv_sha256,
                                                 "qa_report_sha256": pkg.qa.sha256()})
@@ -514,7 +679,7 @@ def run_daily(postings: list[DiscoveredPosting], *, profile: ScreeningProfile, r
     items = []
     for key in sorted(fresh - suspected):
         opp = store.opportunities[key]
-        if State(opp.state) in relevant and (opp.score or 0.0) >= policy.review_min:
+        if State(opp.state) in relevant and (opp.score or 0.0) >= policy.exploratory_min:
             try:
                 items.append(OpportunityItem(key, opp.employer, opp.title, opp.score or 0.0, opp.fit, tuple(opp.conditions),
                                              opp.url, f"/jobs/{_sha(key)[:16]}", _earlier(matches.get(key))))
