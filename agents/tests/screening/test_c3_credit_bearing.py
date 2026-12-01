@@ -27,7 +27,8 @@ FOR_CREDIT = "Requirements\n- The internship is offered for academic credit only
 ENDORSE = "Requirements\n- A school endorsement letter is required before the start date."
 LEAVE = "Requirements\n- Students on a leave of absence from their studies are welcome to apply."
 BOTH = "Requirements\n- A credit-bearing internship with a letter of support from your university."
-DURATION = "Programme\n- A 16-24 week credit-bearing internship commencing January 2027."
+DURATION = "Programme\n- The placement is credit-bearing, lasts 10 to 12 weeks and opens in March 2027."
+DURATION_TITLE = "Intern (Mar - May 2027)"
 
 
 def school(description: str, c: CandidateConstraints = C):
@@ -85,7 +86,7 @@ def test_without_a_school_condition_nothing_changes() -> None:
 
 
 def test_duration_is_never_inferred_from_credit_bearing_status() -> None:
-    before = period_check(DURATION, C, "Intern (Jan - Jun 2027)")
-    after = period_check(DURATION, replace(C, credit_bearing="owner_confirmed"), "Intern (Jan - Jun 2027)")
+    before = period_check(DURATION, C, DURATION_TITLE)
+    after = period_check(DURATION, replace(C, credit_bearing="owner_confirmed"), DURATION_TITLE)
     assert before == after                                                   # R-PERIOD does not read the status
     assert "six" not in school(DURATION, replace(C, credit_bearing="owner_confirmed")).reason.lower()

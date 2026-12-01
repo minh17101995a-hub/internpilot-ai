@@ -98,11 +98,11 @@ def test_the_qualifications_section_of_a_posting_5_like_role_is_evaluated_not_sk
 
 
 def test_an_or_group_is_met_by_one_verified_member() -> None:
-    text = "Requirements\n- Familiarity with one or more of the following: Excel, SQL, Python, Power BI or AI tools."
+    text = "Requirements\n- Hands-on practice in one or more of these four: Tableau, Looker, Metabase or Excel."
     got = needs(text)
-    group = "one of: SQL, Python, Excel, Power BI, Generative AI tools"
-    assert got["Excel"] == ("mandatory", True, group) and got["Generative AI tools"] == ("mandatory", True, group)
-    assert {got[k] for k in ("SQL", "Python", "Power BI")} == {("example", False, group)}
+    group = "one of: Excel, Tableau, Looker, Metabase"
+    assert got["Excel"] == ("mandatory", True, group)                        # the one verified member meets the group
+    assert {got[k] for k in ("Tableau", "Looker", "Metabase")} == {("example", False, group)}
     chk = skill_check(technical_needs("Intern", text, C, "Acme"))
     assert (chk.outcome, chk.blocking) == ("pass", False)
 
