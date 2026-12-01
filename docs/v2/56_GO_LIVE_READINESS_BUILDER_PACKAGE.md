@@ -12,6 +12,8 @@
   `private/internpilot2/live_evidence/`, as before.
 - **The owner's acceptance, the history remediation, the five postings' status and the application package** are
   recorded in report 55, section 31.
+- **After the P4.4 review (1 Dec 2026): section 10.** A privacy fix in two tests, revision 2 of the scan tool, and
+  the owner's direction. Section 5.2's expected result is corrected there.
 
 ## 1. In short
 
@@ -642,6 +644,215 @@ mv ${HOME}/Library/LaunchAgents/ai.internpilot.daily.plist ${HOME}/.Trash/ai.int
 | 8 | Supervised starts through the wrapper (A-2), then installing the entry (A-3) and trying the stop switch (A-4) | the owner, each its own approval |
 | 9 | The database cap: which of section 4.5's choices; if 010 is to be applied, a live gate for it and a new live connection | the owner |
 | 10 | Still open from before: R1, the browser check of the review pages; posting 1's duration before any application | the owner |
+
+## 10. After the P4.4 review (1 Dec 2026): the owner's direction, a privacy fix, and the scan
+
+**Appended on 1 Dec 2026.** Sections 1 to 9 and the appendices stay as written. Recorded from the P4.4 session's
+message, with the builder's own checks where stated. Positions only: no employer, title or posting text.
+
+### 10.1 In short
+
+| What | Result |
+|---|---|
+| The P4.4 review of `9516428..5caeb5b` | the package is sound; one privacy fix was needed before any push |
+| The fix | commit `5d53812`: two posting texts in the screening tests replaced with new synthetic wording. Tests only |
+| The source and the frozen copy | unchanged: no file under `agents/src` or `packages/cv-builder` differs from `7f40ab8`; the export's digest stands |
+| Section 5.2's expected result | **did not hold as written.** The full scan printed findings; the triage found all of them false or already public. The scan tool is now revision 2 (section 10.4) |
+| S6 | **waits** for the owner's decision on the two earlier lines (section 10.3) and for the P4.4 session's scans of the new head |
+
+### 10.2 The owner's direction
+
+Pasted in the P4.4 session on 1 Dec 2026, received before 10:40 (+08). Verbatim as relayed, with the employer
+bracketed:
+- "I accept the latest progress report and the completion of the C3 CV content review."
+- "Keep the following items closed: C3 CV content acceptance. CV positioning optimization. Pending CV drafts and
+  summaries. [Posting 3] CV V2 selection. Existing reviewed application package. Do not reopen CV optimization
+  unless there is a material factual, privacy, eligibility or document integrity issue. Preserve all approved CV
+  versions and application history."
+- "Continue the already approved feature-freeze tasks: 1. Database-level daily CV cap of 10, using Singapore local
+  time, counting new and revised versions but not reused CVs. Ensure concurrency safety and idempotency. 2. Safe
+  Finder metadata handling without weakening existing validation. 3. Secure GitHub synchronization preparation. 4.
+  Controlled live discovery preparation. 5. Notification testing preparation. 6. Daily automation preparation."
+- "Before GitHub synchronization, verify that all commits, trees and refs intended for push are free of private
+  candidate data, private JD text, credentials and generated personal CVs. Confirm that the rewritten history
+  preserves the intended final code and frozen build integrity. Do not push backup refs or obsolete branches. No
+  unnecessary local history destruction is required."
+- "Do not start a new major architecture or feature-development cycle. Prepare the simplest safe workflow for
+  reviewing externally researched opportunities alongside InternPilot's native discovery results. Where possible,
+  use existing supported input mechanisms and local review queues. If an opportunity falls outside the currently
+  supported Singapore internship eligibility model, preserve it in a separate conditional review queue rather than
+  bypassing hard eligibility gates. Do not change scoring weights, mandatory requirements or production eligibility
+  logic in this readiness phase."
+- "The primary objective is now to increase qualified application volume, not to maximize CV customization. Do not
+  regenerate CVs unnecessarily."
+- "Do not mark any application as submitted without my confirmation. Do not push, deploy, write to production, send
+  external notifications, enable scheduled execution or submit applications without the required owner approval."
+
+**The business context, as the P4.4 session relayed it:**
+- The search now also covers business, marketing and growth internships, remote and overseas roles, professional
+  roles, and fixed-term and project work.
+- An external research database holds 81 records, with a shortlist of 14 that needs an application-history review.
+- "Academic recognition and employment authorization for alternative working arrangements remain subject to
+  confirmation. Do not automatically classify overseas remote professional jobs as eligible internships."
+
+**Who does what:**
+- The one consolidated readiness report (parts A to J) is the P4.4 session's.
+- The owner's expanded research is handled by the P4.4 session privately, with no code.
+- The five postings' package stays closed.
+
+**What it means for this package:**
+
+| The owner's wording | In this package |
+|---|---|
+| a cap of 10, Singapore local time, new and revised versions counted, reused CVs not; concurrency-safe and idempotent | proposal 010 as built (section 4): one slot per CV version, so a reused CV reserves nothing. Confirmed by the review (section 10.5) |
+| Finder metadata handled without weakening validation | helper v4 (section 3): any other unexpected file is still refused |
+| commits, trees and refs free of private data, private JD text, credentials and generated CVs | **not yet true for JD text:** two earlier lines (section 10.3). Everything else checked clean (sections 10.4, 10.5) |
+| no backup refs or obsolete branches pushed | the S6 blocks push one explicit refspec (section 5.4): no tag and no other branch goes |
+| no unnecessary local history destruction | the purge of section 5.5 stays unused unless the owner asks for it |
+| no scheduled execution, push, deploy, production write or notification without approval | unchanged: every block here is NOT APPROVED until the owner approves that step |
+
+### 10.3 The privacy fix: two test lines
+
+**What the P4.4 session's supplementary scan found.** Two lines added inside the push range shared eight-word runs
+with the descriptions of real shortlisted postings:
+
+| Line, at `5caeb5b` | Added by | What it was |
+|---|---|---|
+| `agents/tests/screening/test_c3_credit_bearing.py:30` | `40012bf` | the duration text of one test: nearly a posting's sentence |
+| `agents/tests/screening/test_c3_parser.py:101` | `282244e` | the text of the OR-group test: the first 13 words of a posting's sentence |
+
+- **How they got there:** both go back to phrases quoted to the builder during the C3 work, which the builder then
+  used as test text. Both files' headers said their wording was synthetic; for these two lines that was wrong.
+- **The older matches in the tree** are a generic degree phrase in synthetic cases and Stripe text in the P3
+  fixtures, both on GitHub already.
+
+**The fix, commit `5d53812` (tests only):**
+
+| File | Change | The test's intent, unchanged |
+|---|---|---|
+| `test_c3_credit_bearing.py` | a new synthetic duration sentence: another duration, another start month, another sentence shape, still credit-bearing. The title used with it is now a constant with the matching period | the period check does not read the credit-bearing status, and the school check infers no duration from it |
+| `test_c3_parser.py` | a new lead-in and another tool list for the "one or more of" group | the group is met by its one verified member; the other members become examples; the skill check passes |
+
+- Both new texts take the same paths through the parser as the old ones. The first: a stated period inside the
+  availability, and a stated minimum duration. The second: one OR group met by a verified member (the old text
+  named five tools, two of them verified; the new one names four, one of them verified).
+- **Checks:** the whole suite 1,377 passed, 40 skipped, 0 failed; `mypy --strict` clean on 78 files; `ruff` clean.
+  The database tests on the other grant pictures were not run again: no source file and no database test changed.
+
+**What the fix does not do.**
+- The two earlier lines are still in the two commits that added them, and those commits are in the push range. A
+  new commit cannot take them out.
+- Rewriting those two commits is **the owner's decision**, which the P4.4 session is putting to them. History is
+  not rewritten here.
+- Until that is decided, the range is not free of that wording, and S6 does not start.
+- The pull request text (`56_S6_PULL_REQUEST_BODY.md`) says the branch holds no posting. It is to be read again
+  after the decision.
+
+**Left as they are:** lines 110 and 125 of the parser test share a six-word generic lead-in with the earlier line.
+That is below the eight-word rule, and they were not flagged.
+
+**The builder's lesson,** which widens report 55, section 31.3: wording quoted from a real posting or CV never
+becomes test text, even lightly reworded. Test text is written new, with other numbers, tools and sentence shape.
+
+### 10.4 The scan: section 5.2's expected result, and revision 2 of the tool
+
+**The full run did not print `RESULT: CLEAN`.** With the private registry and postings file, the command of section
+5.2 printed `FINDINGS: cv_phrases 22, employers 83, other 4`. The P4.4 session's triage:
+
+| Category | Count | What they were |
+|---|---|---|
+| employers | 53 | one posting's three-letter employer name, matched without regard to case, found inside lower-case regex text |
+| employers | 30 | the product's own name, which the candidate's record lists as a project organisation |
+| CV phrases | 16 | one Stripe posting title in old checklist evidence (Stripe's public board; on GitHub already) |
+| CV phrases | 6 | a generic seven-word skills or project run, shared with the synthetic registry fixture (on GitHub since `f1e23b9`) and with one new synthetic test constant |
+| other | 4 | one Stripe job id in the same old checklist evidence |
+
+- **So: no identity, employer, CV statement or contact data.** The command's rules were too coarse, and section
+  5.2's expectation was the builder's error: it had been tried only without the private files.
+
+**Revision 2 of `push_scan.py`** (notes folder `p55-ready/`; not in git; revision 1 is kept beside it as
+`push_scan_rev1.py`). Exactly four changes:
+
+| | Change | Why |
+|---|---|---|
+| 1 | An employer or organisation name of five characters or fewer, all capitals, is matched case-sensitively | a three-letter name no longer matches the same letters in lower-case text |
+| 2 | New `--allow-containing WORD`: an organisation whose name contains the word is allowed | for the product's own name |
+| 3 | A posting whose employer is allowed adds nothing: not its employer, its title or its requisition id | the titles and job ids of an allowed board (Stripe) may appear |
+| 4 | New `--all-locations`: every distinct location on its own line, in the form the reviewed file takes | revision 1 printed only the first twelve of a category |
+
+- It also prints how many names rule 1 covered, how many organisations were allowed and how many postings rule 3
+  skipped. Everything else is revision 1: the three things scanned, the lists, locations without the matched text.
+- **Tried on a throwaway repository with planted synthetic cases:**
+  - the lower-case letters of a short name inside a regex: no match; the short name in capitals: a match;
+  - a long all-capital name written in mixed case: still a match;
+  - an allowed board's employer, title and job id: no match; another posting's: all three match;
+  - the product's name: a match without the new option, none with it.
+- **On this repository, without the private files:** the same result as revision 1, `RESULT: CLEAN`.
+
+**The reviewed file** (`push_scan_reviewed.txt`) now has six lines: the two earlier ones and four new ones.
+
+| Location | Why it is there |
+|---|---|
+| `tree agents/tests/cv/fixtures/registry_synthetic.json:349` and `:378` | the generic skills run in the synthetic registry fixture |
+| `commit 059bb5e +agents/tests/cv/test_c3_owner_evidence.py:30` and `tree …:30` | the same run in the new synthetic test constant the triage named |
+
+- **The builder could place four locations, not six.** The two fixture lines follow from the run they share with
+  the named test line. Any other location shows only in a run with the private registry.
+- **For the rest:** `--all-locations` prints each remaining location in the reviewed file's form, for the P4.4
+  session to add after its own look.
+
+**The corrected command** (it replaces section 5.2's; the P4.4 session runs it, because it reads private files):
+
+```zsh
+N="${HOME}/Library/Application Support/Claude/side-session-notes/local_5355269f-4413-4181-b6cb-c813bfb419ef/p55-ready"
+R=${HOME}/code/internpilot-ai
+/usr/bin/python3 -I "${N}/push_scan.py" --repo ${R}/build/p44-gate-d-tooling --base origin/p44/gate-d-tooling --head HEAD --owner-email "${OWNER_EMAIL}" --terms "${N}/push_terms_known.json" --registry ${R}/private/internpilot2/evidence_registry.json --postings ${R}/private/internpilot2/c2_postings.json --allow Stripe --allow-containing InternPilot --allow-email-host supabase.co --allow-email-host supabase.com --allow-email-host greenhouse.io --allow-email-host lever.co --allow-home /Users/Shared --allow-home /Users/alice --reviewed "${N}/push_scan_reviewed.txt" --all-locations
+```
+
+- **Expected:** employers 0 and other 0. `cv_phrases` lists only the generic lines the triage has not yet put on
+  the reviewed file, if any; once they are there, `RESULT: CLEAN`.
+- **This scan does not look for posting descriptions.** It checks employers, titles and job ids from the postings
+  file. The two lines of section 10.3 were found by the P4.4 session's supplementary scan, which stays part of
+  the check before a push.
+
+### 10.5 The review's other results, as relayed
+
+| Checked by the P4.4 session | Result |
+|---|---|
+| The suite, an independent clean run on `5caeb5b` | 1,377 passed, 40 skipped, 0 failed; the 010 tests on 2026 grants with 009: 10 passed |
+| Proposal 010 against the owner's wording | meets it: the Singapore date is computed in the database; one slot per CV version; the eleventh is refused under a row lock (14 concurrent callers take 10); a repeated reservation returns "already" |
+| The run's wiring | plans against the larger count, reserves before each CV, fails closed |
+| Helper v4 against v3 | only the Finder-metadata skip; any other extra file is still refused; the copy uses the filtered list |
+| Discovery helper v2 against V2 | only the pinned profile |
+| Scheduler wrapper v1, read in full | the lock, the cut-off rule, once a day, the pinned helper, the alert text made safe for `osascript`: no finding |
+| The helpers' and the sandbox profile's SHA-256 | equal section 2's |
+| The frozen copies `bcab860`, `1ddfc18`, `9ea55a5` and `7f40ab8` | each equals its commit's `agents/src` and `packages/cv-builder`, and its pinned digest (`9ea55a5` equals `cefc258`'s tree) |
+| The rewritten history | the trees of `cefc258` and `9516428` equal the former ones; the branch is a fast-forward of `44fc212`; `agents/src` is unchanged from `7f40ab8` to the head |
+| Credentials | no secret-shaped string is added by any commit in the range; the live project ref 0; deployment ids 0 |
+| Generated documents | no binary change in the range; none of the 42 added files is a document, archive, image or key file |
+| Identity | 0 for the candidate's name, login names, surname, phone, profile handle and contact address |
+| The redraft claim of section 3 | holds: a used `redraft_cv` decision is skipped, so posting 3 stays at version 2 |
+
+**Refs, checked by both sessions (read-only, local):**
+- no push setting exists: no `push.*`, no push refspec, no mirror;
+- one tag, an annotated backup tag, already reachable from the pushed head;
+- eight local branches, five of them local-only;
+- the S6 blocks push one explicit refspec, so no tag and no other branch goes.
+
+### 10.6 Where S6 stands, and what changes in the earlier sections
+
+| Section | As written | Now |
+|---|---|---|
+| 5.1 | 78 commits after the pushed head at `1f86ff6` | 81 with this note's commit; the scans are repeated on the final head |
+| 5.2 | the full run is expected to print `RESULT: CLEAN` | corrected in section 10.4: revision 2, a new command, and the reviewed file |
+| 5.4, S6-0 | the P4.4 session names the scanned head | unchanged, but only after the owner's decision on the two earlier lines |
+| 5.5 | the purge is optional | the owner: no unnecessary local history destruction; it stays unused unless they ask |
+| 9 | ten open points | two more, below |
+
+| | What | Who |
+|---|---|---|
+| 11 | Whether the two earlier lines in `40012bf` and `282244e` need a history rewrite before the push | the owner; the P4.4 session puts the question |
+| 12 | The private-list scan and the supplementary scan on the new head; the remaining generic lines onto the reviewed file | the P4.4 session |
 
 ## Appendix A: the scheduler wrapper, in full
 

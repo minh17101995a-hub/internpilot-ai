@@ -439,6 +439,16 @@ section 3).
   - (d) Controlled live discovery: discovery helper v2 with the profile pinned, and the blocks.
   - (e) Notification testing: the dry-run outbox checked; a real test email is blocked by E1 and E2.
   - (f) Daily automation (A1): scheduler wrapper v1 and the launchd entry, prepared, not installed.
+- **After the P4.4 review, 1 Dec 2026** (report 56, section 10). The package is sound. One privacy fix was made:
+  two posting texts in the screening tests were replaced with new synthetic wording (`5d53812`, tests only; the
+  source and the frozen copy `7f40ab8` are unchanged).
+  - The two earlier lines stay in two older commits of the push range. Whether to rewrite those is the owner's
+    decision. **S6 waits** for it, and for the P4.4 session's scans of the new head.
+  - The full term scan did not print clean as first written. The triage found no private data; the scan tool is
+    now revision 2.
+  - The owner's direction of 1 Dec: the closed items stay closed; the freeze tasks continue; the aim is qualified
+    application volume. Externally researched opportunities go through existing inputs and a separate conditional
+    review queue, with no change to scoring, mandatory requirements or eligibility logic.
 
 ## 7. Item 5: owner review and email notifications
 
@@ -492,6 +502,8 @@ tracking and a dry-run sender are tested; **no live sender exists** (`EMAIL_DELI
 2. S3 and S4: **done** (25 Nov 2026): the branch pushed, draft pull request #1, merged as merge commit `8cf8985`,
    every SHA kept. The record commits after `44fc212`: their own scanned push and pull request, a separate decision.
    **S6 prepared** (1 Dec 2026, report 56, section 5): the scans, the pull request text and the push blocks.
+   **It waits** for the owner's decision on two earlier test lines and for the scans of the new head (report 56,
+   section 10).
 3. D1 and D2: **done** (26 Nov 2026): the clean install and build (report 47, section 11); new sign-ups off on the
    live project (report 48, section 10); the Site URL and the one redirect URL (report 48, section 11).
 4. D3 and D4: the hosting project, then the preview and production. Approach B **decided** (26 Nov 2026,
