@@ -37,8 +37,9 @@ def test_deployment_order_is_baseline_then_009_007_008_and_versions_name_the_ord
     assert re.fullmatch(r"\d{14}_008_upload_verification\.sql", seq[8].filename)
     assert seq[8].version > seq[7].version                                          # 008 after 007
     assert dbcheck.staged_008_name() == seq[8].filename
-    assert m["planned"] == []                                                       # every proposal so far has its version
-    assert [e.id for e in m["reverts"]] == ["009_rollback", "007_rollback", "008_rollback"]
+    assert [e.id for e in m["planned"]] == ["010"]                                  # the daily CV cap: proposed, not approved
+    assert all(e.version is None for e in m["planned"])                             # a version is assigned only on approval
+    assert [e.id for e in m["reverts"]] == ["009_rollback", "007_rollback", "008_rollback", "010_rollback"]
     assert all(e.version is None for e in m["reverts"])                             # a revert's version is chosen when needed
     for e in m["reverts"]:
         later = e.with_version("20270101000000")
@@ -70,7 +71,10 @@ def test_the_manifest_says_what_was_validated_on_the_staging_project_that_no_lon
     assert "applied on staging" not in json.dumps(raw) and "how far staging is" not in raw["about"]      # no such project now
     assert all("on staging" not in e["status"] for e in raw["reverts"])
     assert {e["id"]: e["reverts"] for e in raw["reverts"]}["008_rollback"] == "008"
-    assert {e["id"]: e["reverts"] for e in raw["reverts"]} == {"009_rollback": "009", "007_rollback": "007", "008_rollback": "008"}
+    assert {e["id"]: e["reverts"] for e in raw["reverts"]} == {"009_rollback": "009", "007_rollback": "007", "008_rollback": "008",
+                                                                "010_rollback": "010"}
+    planned = {e["id"]: e["status"] for e in raw["planned"]}                                             # docs/v2/56, section 4
+    assert set(planned) == {"010"} and "not approved, not applied" in planned["010"]
 
 
 def test_every_sequence_entry_pins_the_statements_the_cli_recorded():
